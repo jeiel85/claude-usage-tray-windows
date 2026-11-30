@@ -38,7 +38,7 @@
 2. **펼친 본문** — `Margin="10,6,10,0"`, 펼침 상태(`IsXxxFocused`)일 때만 보인다. 한 번에 한 섹션만 펼친다(`FocusedProvider`).
 3. 본문 순서: 등급 배지 → 게이지 행들 → 부가 줄(한도 도달·크레딧) → 안내 → 출처 노트(10pt `#5A5F7A`). 크레딧 줄은 Style 트리거에 자기 표시 설정(`ShowClaudeExtraCredits`·`ShowConsoleCredits`·`ShowCodexCredits`·`ShowAntigravityCredits`) False → Collapsed 를 넣어 설정 `크레딧 표시` 체크박스를 따른다(#354). 새 크레딧 줄은 설정·체크박스를 하나 더하고 `CreditRows_FollowTheirOwnDisplaySetting` 에 넣는다.
 4. 섹션 사이 간격은 바깥 StackPanel `Margin="0,0,0,8"`.
-5. **간단히 보기** 목록(`IsCompact…` 영역)에도 같은 공급자 줄을 넣는다 — 이름 11pt 강조색 · 막대(스타일 기본 높이) · 퍼센트 11pt.
+5. **간단히 보기** 목록(`MiniUsageContent`, 작업 표시줄 위 고정)에도 같은 공급자 줄을 넣는다 — 이름 11pt 강조색 · 막대(스타일 기본 높이, 아래 시간선 틀 안) · 퍼센트 11pt. 막대의 시간선은 그 퍼센트를 낸 창의 것이다(여러 창을 묶은 값이면 `LeadRow` 처럼 값을 고른 행, #359).
 
 ## 3. 게이지
 
@@ -46,6 +46,7 @@
 - 높이는 막대 스타일의 값(4)을 그대로 쓴다. `ProgressBar` 에 `Height` 를 직접 주지 않는다.
 - 막대는 높이 8 틀 안에 두고(`<Grid Height="8" Margin="0,4,0,0" ToolTip="{…PaceTip}">`), 같은 틀에 시간선 마커를 겹친다: `<views:TimelineMarker Percent="{Binding …TimePercent}" Visibility="{Binding Has…Timeline, Converter={StaticResource BoolToVisibility}}"/>` (너비 1.5 · 높이 8 · `#E2E8F0` · 모서리 1 은 `Views/TimelineMarker.cs` 가 그린다, #237). 마커를 Grid 열로 손수 짜지 않는다 — `PopupGaugeBindingRuleTests` 가 막는다.
 - 창 길이를 모르면 마커를 숨긴다(`HasTimeline`).
+- **모든 막대에 시간선 틀을 둔다**(크레딧·간단히 보기 줄 포함, #359). 기간이 있는 값은 그 기간으로 그린다 — Console 크레딧은 지급(`granted_at`)부터 만료까지. 응답에 기간이 없는 막대(Claude 추가 사용)만 이름을 붙여 `PopupGaugeBindingRuleTests.EveryBar_SitsInATimelineFrame` 예외에 넣고, XAML 주석에 이유를 적는다.
 - 값은 `Value` 가 아니라 `views:GaugeAnimation.Value="{Binding …}"` 로 묶는다 — 값이 바뀌면 막대가 차오른다(#322). 겹친 막대(페이스 오버레이)도 둘 다 이렇게 묶어야 같이 움직인다.
 
 **행 — 두 종류만 쓴다**
@@ -97,6 +98,7 @@ Claude 마지막 크레딧 막대와 `7일 사용 추이` 사이에서 헷갈렸
 
 - 모든 문구는 `LocalizationService.cs` 에 ko·zh·ja·en 네 언어로(`AGENTS.md` 3).
 - 줄에 들어가는 이름은 짧게 — 서비스 이름처럼 긴 고유명사는 섹션 제목이나 출처 노트로 보낸다.
+- 게이지 창 이름은 기간만 쓴다 — `5시간`·`7일`·`주간`(창 길이를 모르면 `단기 한도`·`장기 한도`). 한·중·일에 "윈도우/窗口/ウィンドウ" 를 붙이지 않는다(영어 `window` 는 유지, #359, `LocalizationServiceTests.GaugeRowLabels_DoNotSayWindow`).
 
 ## 7. 확인
 

@@ -130,6 +130,9 @@ public partial class ClaudeViewModel : ObservableObject
     [ObservableProperty] private double _consoleCreditsPercent = 0;
     [ObservableProperty] private string _consoleCreditsLabel = "";
     [ObservableProperty] private bool _consoleNeedsReconnect = false;
+    // 시간선(#359) — 지급부터 만료까지 지난 비율. 지급 시각·만료일을 모르면 숨긴다.
+    [ObservableProperty] private double _consoleCreditsTimePercent = 0;
+    [ObservableProperty] private bool _hasConsoleCreditsTimeline = false;
     private ClaudeConsoleReadResult _consoleResult = ClaudeConsoleReadResult.NotConnected;
 
     internal void ApplyConsoleCredits(ClaudeConsoleReadResult result)
@@ -146,6 +149,16 @@ public partial class ClaudeViewModel : ObservableObject
         ConsoleCreditsPercent = credits?.UsedFraction ?? 0;
         ConsoleCreditsLabel = credits != null ? ClaudeExtraUsageText.DescribeConsoleCredits(credits) : "";
         ConsoleNeedsReconnect = _consoleResult.State == ClaudeConsoleSessionState.SignedOut;
+        UpdateConsoleCreditsTimeProgress(DateTimeOffset.Now);
+    }
+
+    /// <summary>매초 호출 — 다른 게이지의 시간선처럼 흐르게 한다.</summary>
+    internal void UpdateConsoleCreditsTimeProgress(DateTimeOffset now)
+    {
+        var credits = _consoleResult.State == ClaudeConsoleSessionState.Ok ? _consoleResult.Credits : null;
+        var progress = credits?.TimeProgress(now);
+        HasConsoleCreditsTimeline = progress.HasValue;
+        ConsoleCreditsTimePercent = progress ?? 0;
     }
     [ObservableProperty] private IReadOnlyList<DailyStats> _historyData = [];
     [ObservableProperty] private long[] _hourlyTokens = new long[24];

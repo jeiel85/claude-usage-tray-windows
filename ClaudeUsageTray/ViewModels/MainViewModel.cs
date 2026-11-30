@@ -3511,6 +3511,7 @@ namespace ClaudeUsageTray.ViewModels;
         // 시간 진행률은 리셋 시각만 있으면 매 순간 계산 가능 — 매초 갱신해 막대가 부드럽게 흐르게 한다.
         RecomputeClaudeTimeProgress(now);
         ClaudeVm.UpdateModelLimitTimeProgress(now, ShowAbsoluteResetTime);
+        ClaudeVm.UpdateConsoleCreditsTimeProgress(now);
         RecomputeCodexTimeProgress(now);
         UpdateCodexAdditionalTimeProgress(now);
         OpenCodeVm.UpdateTimeProgress(now);

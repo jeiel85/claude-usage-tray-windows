@@ -9,8 +9,18 @@ public sealed record ClaudeConsoleCredits(
     long GrantedMinor,
     int Exponent,
     string Currency,
-    DateTimeOffset? ExpiresAt)
+    DateTimeOffset? ExpiresAt,
+    DateTimeOffset? GrantedAt = null)
 {
+    /// <summary>
+    /// 시간선 위치(0..1, #359) — 지급 시각(<see cref="GrantedAt"/>)부터 만료(<see cref="ExpiresAt"/>)까지 지난 비율.
+    /// 둘 중 하나라도 없거나 기간 밖이면 null — 마커를 숨긴다(위치를 지어내지 않는다).
+    /// </summary>
+    public double? TimeProgress(DateTimeOffset now) =>
+        GrantedAt is { } granted && ExpiresAt is { } expires && expires > granted
+            ? Services.UsageCalculator.TimeProgress(expires, expires - granted, now)
+            : null;
+
     /// <summary>게이지 값(0..1) — 쓴 비율. 다른 게이지처럼 쓸수록 찬다.</summary>
     public double UsedFraction => GrantedMinor > 0
         ? Math.Clamp((GrantedMinor - RemainingMinor) / (double)GrantedMinor, 0, 1)

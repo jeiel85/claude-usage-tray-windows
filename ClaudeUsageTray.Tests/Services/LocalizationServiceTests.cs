@@ -125,15 +125,45 @@ public class LocalizationServiceTests
     // 완성형 음절뿐 아니라 자모(ㄱ·ㅏ 등 IME 실수로 섞이기 쉬운 글자)도 잡는다.
     private static readonly Regex Hangul = new("[ᄀ-ᇿ㄰-㆏가-힣]");
 
-    // window_minutes 를 창 길이에 맞는 라벨로 변환한다(주간/5시간/일 단위).
+    /// <summary>
+    /// #359: 게이지 행 이름에 "윈도우/窗口/ウィンドウ" 를 붙이지 않는다 — 막대 옆이라 기간만으로 뜻이 선다.
+    /// 영어 "window" 는 자연스러운 말이라 대상이 아니다.
+    /// </summary>
     [Theory]
-    [InlineData(10080, "ko", "주간 윈도우")]
+    [InlineData("ko", "윈도우")]
+    [InlineData("zh", "窗口")]
+    [InlineData("ja", "ウィンドウ")]
+    public void GaugeRowLabels_DoNotSayWindow(string lang, string word)
+    {
+        var originalLang = Loc.CurrentLang;
+        try
+        {
+            Loc.SetLanguage(lang);
+            string?[] labels =
+            [
+                Loc.FiveHourWindow, Loc.SevenDayWindow, Loc.ShortWindow, Loc.LongWindow, Loc.ThresholdsLabel,
+                Loc.CodexWindowLabel(300), Loc.CodexWindowLabel(10080), Loc.CodexWindowLabel(1440), Loc.CodexWindowLabel(null),
+                Loc.PaceTip(null, 0.5),
+            ];
+            foreach (var label in labels)
+                Assert.DoesNotContain(word, label);
+        }
+        finally
+        {
+            Loc.SetLanguage(originalLang);
+        }
+    }
+
+    // window_minutes 를 창 길이에 맞는 라벨로 변환한다(주간/5시간/일 단위). 한·중·일은 기간만(#359).
+    [Theory]
+    [InlineData(10080, "ko", "주간")]
     [InlineData(10080, "en", "Weekly window")]
-    [InlineData(10080, "ja", "週間ウィンドウ")]
-    [InlineData(300, "ko", "5시간 윈도우")]
+    [InlineData(10080, "ja", "週間")]
+    [InlineData(10080, "zh", "每周")]
+    [InlineData(300, "ko", "5시간")]
     [InlineData(300, "en", "5-hour window")]
-    [InlineData(1440, "ko", "1일 윈도우")]
-    [InlineData(20160, "ko", "2주 윈도우")]
+    [InlineData(1440, "ko", "1일")]
+    [InlineData(20160, "ko", "2주")]
     public void CodexWindowLabel_FormatsByWindowLength(int minutes, string lang, string expected)
     {
         var originalLang = Loc.CurrentLang;

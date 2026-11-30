@@ -26,6 +26,12 @@ public partial class AntigravityViewModel : ObservableObject
     [ObservableProperty] private bool _isEnabled = true;
     [ObservableProperty] private double _percent = 0.0;
 
+    /// <summary>
+    /// <see cref="Percent"/> 를 낸 행 — 접힌 줄 막대에 그 행의 시간선을 같이 그린다(#359).
+    /// 창 길이가 다른 행끼리 섞이지 않게, 값을 고른 바로 그 행을 가리킨다. 행이 없으면 null(마커 숨김).
+    /// </summary>
+    [ObservableProperty] private QuotaGaugeRow? _leadRow;
+
     /// <summary>설정 화면의 "초기화 절대 시간 표시" 토글 — Claude·Codex 와 같은 값을 MainViewModel 이 그대로 밀어 넣는다.</summary>
     [ObservableProperty] private bool _showAbsoluteResetTime = false;
 
@@ -102,6 +108,7 @@ public partial class AntigravityViewModel : ObservableObject
         AiCreditsText = "";
         AiCreditsNotice = "";
         Models = System.Array.Empty<QuotaGaugeRow>();
+        LeadRow = null;
     }
 
     /// <summary>
@@ -180,6 +187,7 @@ public partial class AntigravityViewModel : ObservableObject
         var ordered = SortBuckets(visible, models);
         var rows = new List<QuotaGaugeRow>(ordered.Count);
         string? previousGroup = null;
+        QuotaGaugeRow? leadAny = null, leadShared = null;
 
         foreach (var m in ordered)
         {
@@ -216,6 +224,9 @@ public partial class AntigravityViewModel : ObservableObject
             };
             row.UpdateTimeProgress(now, ShowAbsoluteResetTime);
             rows.Add(row);
+            // 같은 값이면 앞(짧은 창이 먼저) 행을 남긴다.
+            if (leadAny is null || used > leadAny.UsagePercent) leadAny = row;
+            if (IsSharedPoolBucket(m.ModelId) && (leadShared is null || used > leadShared.UsagePercent)) leadShared = row;
         }
 
         Models = rows;
@@ -227,6 +238,7 @@ public partial class AntigravityViewModel : ObservableObject
         // Codex 추가 한도(#182)도 같은 규칙이다. 공유 풀 행이 하나도 없으면(구버전이 동기화로 올린
         // 모델별 값, 버킷 이름 규칙이 바뀐 응답) 트레이가 0% 로 거짓말하지 않도록 전체 행으로 계산한다.
         Percent = hasSharedPool ? worstSharedUsed : worstUsed;
+        LeadRow = hasSharedPool ? leadShared : leadAny;
     }
 
     internal static string ResolveGroupHeader(AntigravityModelQuota quota)

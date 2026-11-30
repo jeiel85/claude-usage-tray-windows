@@ -3,6 +3,28 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.76.0] - 2026-11-30
+
+<!-- ko -->
+### 추가
+- **Console 크레딧 시간선 (#359)**: Console 크레딧 막대에 크레딧을 받은 날부터 만료일까지 지난 비율을 세로선으로 표시합니다. 막대(쓴 비율)가 선보다 앞서 있으면 만료 전에 바닥나는 속도입니다.
+- **간단히 보기 시간선 (#359)**: 작업 표시줄 위에 띄우는 간단히 보기의 공급자 줄(Claude·Codex·OpenCode·DeepSeek·Antigravity) 막대에도 시간선을 표시합니다. 여러 창을 묶어 보이는 Antigravity 는 퍼센트를 낸 창(가장 많이 쓴 창)의 시간선입니다.
+
+### 변경
+- **게이지 이름 정리 (#359)**: `5시간 윈도우`·`7일 윈도우`·`주간 윈도우` 를 `5시간`·`7일`·`주간` 으로, 창 길이를 모를 때의 `단기/장기 윈도우` 를 `단기/장기 한도` 로 줄였습니다. 설정의 `5시간 윈도우 임계값` 은 `5시간 한도 임계값` 입니다. 중국어·일본어도 같은 기준으로 바꿨고 영어는 그대로입니다.
+- Claude 추가 크레딧 막대는 사용량 응답에 기간·초기화 시각이 없어 시간선을 그리지 않습니다.
+<!-- /ko -->
+
+<!-- en -->
+### Added
+- **Console credit timeline (#359)**: The Console credit bar now shows a marker for how much of the time between the grant date and the expiry date has passed. If the bar (share used) is ahead of the marker, the credits will run out before they expire.
+- **Compact view timeline (#359)**: The provider rows in the compact view pinned above the taskbar (Claude, Codex, OpenCode, DeepSeek, Antigravity) now show the timeline marker too. For Antigravity, which rolls several windows into one figure, the marker belongs to the window that set the figure (the most used one).
+
+### Changed
+- **Shorter gauge names (#359)**: Korean, Chinese and Japanese gauge names drop the word "window" (for example `5시간 윈도우` → `5시간`, unknown-length windows → `단기/장기 한도`). English labels are unchanged.
+- The Claude extra credits bar has no timeline because the usage response carries no period or reset time.
+<!-- /en -->
+
 ## [1.75.1] - 2026-11-27
 
 <!-- ko -->

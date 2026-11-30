@@ -59,6 +59,11 @@ public class UiSnapshotTests : IDisposable
                 vm.FocusedProvider = UsageProviderKind.Antigravity;
                 Render(popup, "popup-antigravity");
                 vm.FocusedProvider = UsageProviderKind.Claude;
+                // 작업 표시줄 위에 띄우는 접힌 화면(#359) — 공급자마다 한 줄씩, 막대에 시간선.
+                vm.UsagePanelOpacity = 1.0;
+                vm.KeepPopupAboveTaskbar = true;
+                Render(popup, "popup-compact", "MiniUsageContent");
+                vm.KeepPopupAboveTaskbar = false;
                 popup.Close();
 
                 var settings = new SettingsWindow(vm);
@@ -95,7 +100,7 @@ public class UiSnapshotTests : IDisposable
     /// 화면 밖에 띄워 레이아웃을 끝낸 뒤 내용물(그림자 여백 포함 루트)을 JPEG 로 저장한다.
     /// 로그로 내보내므로(아티팩트를 받을 수 없는 환경) 크기를 줄이려고 JPEG 를 쓴다.
     /// </summary>
-    private static void Render(Window window, string name)
+    private static void Render(Window window, string name, string? elementName = null)
     {
         window.ShowActivated = false;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -107,7 +112,9 @@ public class UiSnapshotTests : IDisposable
         var until = DateTime.UtcNow.AddMilliseconds(400);
         while (DateTime.UtcNow < until) DoEvents();
 
-        if (window.Content is not FrameworkElement root) return;
+        // 이름을 주면 그 요소만 — 접힌 화면은 창 전체를 그리면 줄이 눌려 겹쳐 보인다.
+        var root = elementName != null ? window.FindName(elementName) as FrameworkElement : window.Content as FrameworkElement;
+        if (root is null) return;
         // 1.5배(144 DPI)로 그려 작은 글씨도 읽히게 한다.
         const double scale = 1.5;
         var width = Math.Max(1, (int)Math.Ceiling(root.ActualWidth));
@@ -189,9 +196,9 @@ public class UiSnapshotTests : IDisposable
         c.ExtraUsageVisible = ClaudeExtraUsageText.IsVisible(extra);
         c.ExtraCreditsLabel = ClaudeExtraUsageText.Describe(extra);
         c.ExtraUsagePercent = ClaudeExtraUsageText.Percent(extra);
-        // Console 프로모션 크레딧(#354) — 2026-11-27 실측과 같은 값.
+        // Console 프로모션 크레딧(#354) — 2026-11-27 실측과 같은 금액. 시간선(#359)이 보이게 지급·만료를 지금 기준으로 둔다.
         c.ApplyConsoleCredits(ClaudeConsoleReadResult.Ok(
-            new ClaudeConsoleCredits(5780, 10000, 2, "USD", new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero))));
+            new ClaudeConsoleCredits(5780, 10000, 2, "USD", DateTimeOffset.Now.AddDays(10), DateTimeOffset.Now.AddDays(-23))));
         vm.CodexVm.ApplyCredits(new CodexCredits(1234.5m, false));
 
         // 100milionseek(DeepSeek 무료 API) 일일 한도 — OpenCode 와 별도 섹션(#311).

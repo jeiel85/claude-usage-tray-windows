@@ -360,7 +360,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
     /// <summary>
     /// <c>prepaid/credits</c> 의 <c>promo_tranches</c> 를 합친다 — 잔액·지급액은 만료되지 않은 같은 통화 항목의 합,
-    /// 만료일은 잔액이 남은 항목 중 가장 이른 날. 프로모션 크레딧이 없으면 <paramref name="credits"/> 는 null(읽기는 성공).
+    /// 만료일은 잔액이 남은 항목 중 가장 이른 날, 지급 시각은 그 항목의 <c>granted_at</c>(시간선, #359). 프로모션 크레딧이 없으면 <paramref name="credits"/> 는 null(읽기는 성공).
     /// 구매한 크레딧(<c>tranches</c>)은 넣지 않는다 — Max 구독에 딸린 크레딧을 보려는 기능이다.
     /// </summary>
     internal static bool TryParseCredits(string? json, DateTimeOffset now, out ClaudeConsoleCredits? credits)
@@ -379,7 +379,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             string? currency = null;
             int? exponent = null;
             long remaining = 0, granted = 0;
-            DateTimeOffset? expiresAt = null;
+            DateTimeOffset? expiresAt = null, grantedAt = null;
             foreach (var tranche in tranches.EnumerateArray())
             {
                 if (tranche.ValueKind != JsonValueKind.Object) continue;
@@ -396,11 +396,15 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 exponent ??= ReadExponent(tranche);
                 remaining += left;
                 granted += given;
-                if (left > 0 && expiry is { } until && (expiresAt == null || until < expiresAt)) expiresAt = until;
+                if (left > 0 && expiry is { } until && (expiresAt == null || until < expiresAt))
+                {
+                    expiresAt = until;
+                    grantedAt = ReadDate(tranche, "granted_at");
+                }
             }
 
             if (currency != null)
-                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt);
+                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, grantedAt);
             return true;
         }
         catch (JsonException)
