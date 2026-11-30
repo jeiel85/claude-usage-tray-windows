@@ -521,9 +521,11 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Claude" Foreground="#A78BFA" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Column="1" views:GaugeAnimation.Value="{Binding ClaudeVm.ShortPercent}" Maximum="1"
-                                         Style="{StaticResource UsageBarStyle}" VerticalAlignment="Center"
-                                         Margin="8,0,8,0"/>
+                            <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
+                                <ProgressBar views:GaugeAnimation.Value="{Binding ClaudeVm.ShortPercent}" Maximum="1"
+                                             Style="{StaticResource UsageBarStyle}" VerticalAlignment="Center"/>
+                                <views:TimelineMarker Percent="{Binding ClaudeVm.ShortTimePercent}" Visibility="{Binding ClaudeVm.HasShortTimeline, Converter={StaticResource BoolToVisibility}}"/>
+                            </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding ClaudeVm.ShortPercentLabel}"
                                        Foreground="#A78BFA" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
@@ -538,9 +540,11 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Codex" Foreground="#6EE7B7" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Column="1" views:GaugeAnimation.Value="{Binding CodexPercent}" Maximum="1"
-                                         Style="{StaticResource CodexBarStyle}" VerticalAlignment="Center"
-                                         Margin="8,0,8,0"/>
+                            <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
+                                <ProgressBar views:GaugeAnimation.Value="{Binding CodexPercent}" Maximum="1"
+                                             Style="{StaticResource CodexBarStyle}" VerticalAlignment="Center"/>
+                                <views:TimelineMarker Percent="{Binding CodexShortTimePercent}" Visibility="{Binding HasCodexShortTimeline, Converter={StaticResource BoolToVisibility}}"/>
+                            </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding CodexPercent, StringFormat={}{0:P0}}"
                                        Foreground="#6EE7B7" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
@@ -555,10 +559,12 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="OpenCode" Foreground="#FB923C" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Column="1" views:GaugeAnimation.Value="{Binding OpenCodeVm.RollingPercent}" Maximum="1"
-                                         Style="{StaticResource OpenCodeBarStyle}" VerticalAlignment="Center"
-                                         Margin="8,0,8,0"
-                                         Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}"/>
+                            <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center"
+                                  Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}">
+                                <ProgressBar views:GaugeAnimation.Value="{Binding OpenCodeVm.RollingPercent}" Maximum="1"
+                                             Style="{StaticResource OpenCodeBarStyle}" VerticalAlignment="Center"/>
+                                <views:TimelineMarker Percent="{Binding OpenCodeVm.RollingTimePercent}" Visibility="{Binding OpenCodeVm.HasRollingTimeline, Converter={StaticResource BoolToVisibility}}"/>
+                            </Grid>
                             <TextBlock Grid.Column="1" Text="{Binding OpenCodeVm.QuotaStatusLabel}"
                                        Foreground="#8B92B3" FontSize="9" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" Margin="8,0,8,0"
@@ -583,9 +589,11 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="DeepSeek" Foreground="#93C5FD" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Column="1" views:GaugeAnimation.Value="{Binding HmsVm.Percent, Mode=OneWay}" Maximum="1"
-                                         Style="{StaticResource DeepSeekBarStyle}" VerticalAlignment="Center"
-                                         Margin="8,0,8,0"/>
+                            <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
+                                <ProgressBar views:GaugeAnimation.Value="{Binding HmsVm.Percent, Mode=OneWay}" Maximum="1"
+                                             Style="{StaticResource DeepSeekBarStyle}" VerticalAlignment="Center"/>
+                                <views:TimelineMarker Percent="{Binding HmsVm.LeadRow.TimePercent, FallbackValue=0}" Visibility="{Binding HmsVm.LeadRow.HasTimeline, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"/>
+                            </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding HmsVm.PercentLabel}"
                                        Foreground="#93C5FD" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
@@ -599,9 +607,12 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Antigravity" Foreground="#A5B4FC" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <ProgressBar Grid.Column="1" views:GaugeAnimation.Value="{Binding AntigravityPercent}" Maximum="1"
-                                         Style="{StaticResource AntigravityBarStyle}" VerticalAlignment="Center"
-                                         Margin="8,0,8,0"/>
+                            <!-- 대표값을 낸 행(가장 많이 쓴 창)의 시간선 — 창 길이가 다른 행의 위치를 섞지 않는다(#359). -->
+                            <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
+                                <ProgressBar views:GaugeAnimation.Value="{Binding AntigravityPercent}" Maximum="1"
+                                             Style="{StaticResource AntigravityBarStyle}" VerticalAlignment="Center"/>
+                                <views:TimelineMarker Percent="{Binding AntigravityVm.LeadRow.TimePercent, FallbackValue=0}" Visibility="{Binding AntigravityVm.LeadRow.HasTimeline, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"/>
+                            </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding AntigravityPercent, StringFormat={}{0:P0}}"
                                        Foreground="#A5B4FC" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
@@ -850,6 +861,7 @@
                                         <TextBlock x:Name="ClaudeExtraCreditsText" Text="{Binding ClaudeVm.ExtraCreditsLabel}" Foreground="#8B92B3" FontSize="10" Margin="6,0,0,0"/>
                                     </StackPanel>
                                 </Grid>
+                                <!-- 시간선 없음(#359): extra_usage·spend 응답에 기간·초기화 시각이 없다(2026-11-30 실측) — 위치를 지어내지 않는다. -->
                                 <ProgressBar x:Name="ClaudeExtraUsageBar" Grid.Row="1" views:GaugeAnimation.Value="{Binding ClaudeVm.ExtraUsagePercent}" Maximum="1" Style="{StaticResource ExtraBarStyle}" Margin="0,4,0,0"/>
                             </Grid>
 
@@ -884,7 +896,11 @@
                                                Foreground="#8B92B3" FontSize="10" Margin="8,0,0,0" TextWrapping="Wrap" TextAlignment="Right"
                                                HorizontalAlignment="Right" VerticalAlignment="Top"/>
                                 </Grid>
-                                <ProgressBar x:Name="ClaudeConsoleCreditsBar" Grid.Row="1" views:GaugeAnimation.Value="{Binding ClaudeVm.ConsoleCreditsPercent}" Maximum="1" Style="{StaticResource ExtraBarStyle}" Margin="0,4,0,0"/>
+                                <!-- 시간선(#359) = 지급(granted_at)부터 만료까지 지난 비율 — 막대(쓴 비율)가 앞서면 만료 전에 바닥난다. -->
+                                <Grid Grid.Row="1" Height="8" Margin="0,4,0,0">
+                                    <ProgressBar x:Name="ClaudeConsoleCreditsBar" views:GaugeAnimation.Value="{Binding ClaudeVm.ConsoleCreditsPercent}" Maximum="1" Style="{StaticResource ExtraBarStyle}" VerticalAlignment="Center"/>
+                                    <views:TimelineMarker x:Name="ClaudeConsoleCreditsTimelineMarker" Percent="{Binding ClaudeVm.ConsoleCreditsTimePercent}" Visibility="{Binding ClaudeVm.HasConsoleCreditsTimeline, Converter={StaticResource BoolToVisibility}}"/>
+                                </Grid>
                             </Grid>
 
                             <!-- Console 세션이 풀렸다 — 값을 지우고 다시 연결할 길을 둔다(#354). -->

@@ -76,6 +76,23 @@ public sealed class AntigravityApplyQuotaTests
             ], null, null);
 
             Assert.Equal(0.90, vm.Percent, 3);
+            // 접힌 줄 시간선은 그 값을 낸 행(주간)의 것 — 5시간 창 위치를 섞지 않는다(#359).
+            Assert.Same(vm.Models.Single(row => row.Key == "gemini-weekly"), vm.LeadRow);
+        }
+    }
+
+    [Fact]
+    public void LeadRow_IsClearedWithTheRows()
+    {
+        var vm = CreateVm(out var monitor);
+        using (monitor)
+        {
+            vm.ApplyQuota([Bucket("gemini-5h", 0.5)], null, null);
+            Assert.NotNull(vm.LeadRow);
+            Assert.Equal(vm.Percent, vm.LeadRow!.UsagePercent, 6);
+
+            vm.ApplyQuota([], null, null);
+            Assert.Null(vm.LeadRow);
         }
     }
 

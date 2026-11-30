@@ -66,7 +66,40 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Equal(2, credits.Exponent);
         Assert.Equal("USD", credits.Currency);
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), credits.ExpiresAt);
+        Assert.Equal(new DateTimeOffset(2026, 11, 7, 3, 15, 33, 865, TimeSpan.Zero), credits.GrantedAt);
         Assert.Equal(0.422, credits.UsedFraction, 3);
+    }
+
+    /// <summary>#359: 시간선 = 지급부터 만료까지 지난 비율. 지급 시각이나 만료일을 모르거나 기간 밖이면 그리지 않는다.</summary>
+    [Fact]
+    public void TimelineRunsFromGrantToExpiry()
+    {
+        var granted = new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero);
+        var expires = new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero);
+        var credits = new ClaudeConsoleCredits(5000, 10000, 2, "USD", expires, granted);
+
+        Assert.Equal(0.5, credits.TimeProgress(granted.AddDays(15))!.Value, 6);
+        Assert.Equal(0.0, credits.TimeProgress(granted)!.Value, 6);
+        Assert.Null(credits.TimeProgress(expires.AddMinutes(1)));
+        Assert.Null(credits.TimeProgress(granted.AddMinutes(-1)));
+        Assert.Null((credits with { GrantedAt = null }).TimeProgress(granted.AddDays(15)));
+        Assert.Null((credits with { ExpiresAt = null }).TimeProgress(granted.AddDays(15)));
+        Assert.Null((credits with { GrantedAt = expires }).TimeProgress(expires.AddDays(-1)));
+    }
+
+    [Fact]
+    public void GrantTimeComesFromTheTrancheThatSetsTheExpiry()
+    {
+        const string json = """
+            {"promo_tranches":[
+              {"currency":"USD","expires_at":"2027-01-10T00:00:00Z","granted_at":"2026-10-10T00:00:00Z","remaining_amount_minor_units":10000,"granted_amount_minor_units":10000},
+              {"currency":"USD","expires_at":"2026-12-10T00:00:00Z","granted_at":"2026-11-10T00:00:00Z","remaining_amount_minor_units":500,"granted_amount_minor_units":5000}]}
+            """;
+
+        Assert.True(ClaudeConsoleCreditService.TryParseCredits(json, Now, out var credits));
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), credits!.ExpiresAt);
+        Assert.Equal(new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero), credits.GrantedAt);
     }
 
     [Fact]
@@ -308,6 +341,7 @@ public class ClaudeConsoleCreditServiceTests
         vm.ApplyConsoleCredits(ClaudeConsoleReadResult.NotConnected);
         Assert.False(vm.ConsoleCreditsVisible);
         Assert.Equal("", vm.ConsoleCreditsLabel);
+        Assert.False(vm.HasConsoleCreditsTimeline);
     }
 
     [Fact]

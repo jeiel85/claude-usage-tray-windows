@@ -137,20 +137,21 @@ public static class Loc
         _ => "Today's Tokens"
     };
 
-    // Windows
+    // Windows — 게이지 행 이름. 한·중·일은 "윈도우/窗口/ウィンドウ" 를 붙이지 않는다(#359): 옆에 막대·"… 후 초기화" 가 있어
+    // 기간만으로 뜻이 서고, 같은 화면의 "Fable · 주간" 과 톤이 맞는다. 영어는 "window" 가 자연스러운 말이라 그대로 둔다.
     public static string FiveHourWindow => Lang switch
     {
-        "ko" => "5시간 윈도우",
-        "zh" => "5小时窗口",
-        "ja" => "5時間ウィンドウ",
+        "ko" => "5시간",
+        "zh" => "5小时",
+        "ja" => "5時間",
         _ => "5-Hour Window"
     };
 
     public static string SevenDayWindow => Lang switch
     {
-        "ko" => "7일 윈도우",
-        "zh" => "7天窗口",
-        "ja" => "7日間ウィンドウ",
+        "ko" => "7일",
+        "zh" => "7天",
+        "ja" => "7日間",
         _ => "7-Day Window"
     };
 
@@ -158,22 +159,22 @@ public static class Loc
     // Anthropic 의 5h/7d 처럼 시간 기반으로 단정할 수 없는 케이스에 사용.
     public static string ShortWindow => Lang switch
     {
-        "ko" => "단기 윈도우",
-        "zh" => "短期窗口",
-        "ja" => "短期ウィンドウ",
+        "ko" => "단기 한도",
+        "zh" => "短期额度",
+        "ja" => "短期枠",
         _ => "Short window"
     };
 
     public static string LongWindow => Lang switch
     {
-        "ko" => "장기 윈도우",
-        "zh" => "长期窗口",
-        "ja" => "長期ウィンドウ",
+        "ko" => "장기 한도",
+        "zh" => "长期额度",
+        "ja" => "長期枠",
         _ => "Long window"
     };
 
-    // window_minutes 를 사람이 읽는 창 라벨로 변환한다(예: 10080→"주간 윈도우", 300→"5시간 윈도우").
-    // 창 길이를 모르면 기존 "단기 윈도우"로 폴백한다.
+    // window_minutes 를 사람이 읽는 창 라벨로 변환한다(예: 10080→"주간", 300→"5시간"; 영어는 "Weekly window").
+    // 창 길이를 모르면 "단기 한도"로 폴백한다.
     public static string CodexWindowLabel(int? windowMinutes)
     {
         if (windowMinutes is not int m || m <= 0)
@@ -184,9 +185,9 @@ public static class Loc
             int weeks = m / 10080;
             return Lang switch
             {
-                "ko" => weeks == 1 ? "주간 윈도우" : $"{weeks}주 윈도우",
-                "zh" => weeks == 1 ? "每周窗口" : $"{weeks}周窗口",
-                "ja" => weeks == 1 ? "週間ウィンドウ" : $"{weeks}週間ウィンドウ",
+                "ko" => weeks == 1 ? "주간" : $"{weeks}주",
+                "zh" => weeks == 1 ? "每周" : $"{weeks}周",
+                "ja" => weeks == 1 ? "週間" : $"{weeks}週間",
                 _ => weeks == 1 ? "Weekly window" : $"{weeks}-week window"
             };
         }
@@ -195,9 +196,9 @@ public static class Loc
             int days = m / 1440;
             return Lang switch
             {
-                "ko" => $"{days}일 윈도우",
-                "zh" => $"{days}天窗口",
-                "ja" => $"{days}日ウィンドウ",
+                "ko" => $"{days}일",
+                "zh" => $"{days}天",
+                "ja" => $"{days}日",
                 _ => $"{days}-day window"
             };
         }
@@ -205,9 +206,9 @@ public static class Loc
         int hours = Math.Max(1, m / 60);
         return Lang switch
         {
-            "ko" => $"{hours}시간 윈도우",
-            "zh" => $"{hours}小时窗口",
-            "ja" => $"{hours}時間ウィンドウ",
+            "ko" => $"{hours}시간",
+            "zh" => $"{hours}小时",
+            "ja" => $"{hours}時間",
             _ => $"{hours}-hour window"
         };
     }
@@ -444,7 +445,7 @@ public static class Loc
     }
 
     /// <summary>
-    /// 창 이름 — 다른 provider 의 "5시간 윈도우 / 7일 윈도우" 와 같은 자리에 오므로 같은 톤으로 짧게 쓴다.
+    /// 창 이름 — 다른 provider 의 "5시간 / 7일" 과 같은 자리에 오므로 같은 톤으로 짧게 쓴다.
     /// 게이지가 사용률을 보여주므로 "잔여량"이라고 부르지 않는다(값의 방향이 반대로 읽힌다).
     /// </summary>
     public static string? AntigravityWindowLabel(string window) => (window ?? "").Trim().ToLowerInvariant() switch
@@ -568,8 +569,8 @@ public static class Loc
             return Lang switch
             {
                 "ko" => $"사용 {used:P0} · 창 진행률 알 수 없음",
-                "zh" => $"已用 {used:P0} · 无法确定窗口进度",
-                "ja" => $"使用 {used:P0} · ウィンドウの進捗は不明",
+                "zh" => $"已用 {used:P0} · 无法确定周期进度",
+                "ja" => $"使用 {used:P0} · 期間の進捗は不明",
                 _ => $"Used {used:P0} · window progress unknown"
             };
         }
@@ -619,7 +620,7 @@ public static class Loc
     // 잘려도 "Claude 90%" 는 남게 한다(에뮬레이터 API 36 에서 확인).
     public static string UsageAlertTitle(string agent, string window, int percent) => $"{agent} {percent}% · {window}";
 
-    /// <summary>알림 제목의 창 이름(UsageAlertTitle 의 window). 팝업의 "5시간 윈도우" 보다 짧은 말.</summary>
+    /// <summary>알림 제목의 창 이름(UsageAlertTitle 의 window). 앞에 기간뿐인 팝업 행 이름과 달리 "한도" 를 붙인다.</summary>
     public static string AlertWindowFiveHour => Lang switch
     {
         "ko" => "5시간 한도",
@@ -902,7 +903,7 @@ public static class Loc
     public static string AntigravityShowThirdPartyQuotaHint => Lang switch
     {
         "ko" => "끄면 Gemini 한도만 보여주고, 트레이 숫자에서도 Claude·GPT 창을 뺍니다.",
-        "zh" => "关闭时只显示 Gemini 额度，托盘数值也不计入 Claude 和 GPT 窗口。",
+        "zh" => "关闭时只显示 Gemini 额度，托盘数值也不计入 Claude 和 GPT 额度。",
         "ja" => "オフにすると Gemini の上限だけを表示し、トレイの数値からも Claude・GPT の枠を除きます。",
         _ => "When off, only Gemini limits are shown and the tray figure leaves out the Claude and GPT windows."
     };
@@ -941,9 +942,9 @@ public static class Loc
 
     public static string ThresholdsLabel => Lang switch
     {
-        "ko" => "5시간 윈도우 임계값",
-        "zh" => "5小时窗口阈值",
-        "ja" => "5時間ウィンドウ閾値",
+        "ko" => "5시간 한도 임계값",
+        "zh" => "5小时额度阈值",
+        "ja" => "5時間枠の閾値",
         _ => "5-Hour window thresholds"
     };
 

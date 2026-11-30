@@ -134,6 +134,32 @@ public class PopupGaugeBindingRuleTests
         Assert.DoesNotContain("ImageGenerationRemaining", text);
     }
 
+    /// <summary>
+    /// #359: 접힌 요약 줄·크레딧 줄까지 모든 막대가 시간선 틀(높이 8 Grid + 마커) 안에 있다 — 예전 규칙은 틀이 있는 막대만 봐서
+    /// 틀 없이 놓인 막대는 마커가 빠져도 걸리지 않았다. 기간을 알 수 없는 막대만 이름으로 뺀다(이유는 XAML 주석).
+    /// </summary>
+    [Fact]
+    public void EveryBar_SitsInATimelineFrame()
+    {
+        const string XamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+        const string ViewsNs = "clr-namespace:ClaudeUsageTray.Views";
+        // Claude 추가 사용: extra_usage·spend 응답에 기간·초기화 시각이 없다(2026-11-30 실측).
+        string[] noTimeline = ["ClaudeExtraUsageBar"];
+
+        var doc = XDocument.Load(PopupXamlPath(), LoadOptions.SetLineInfo);
+        foreach (var bar in doc.Descendants(XName.Get("ProgressBar", WpfNs)))
+        {
+            var name = (string?)bar.Attribute(XName.Get("Name", XamlNs));
+            if (name != null && noTimeline.Contains(name)) continue;
+
+            var line = ((System.Xml.IXmlLineInfo)bar).LineNumber;
+            var frame = bar.Parent;
+            Assert.True(frame?.Name == XName.Get("Grid", WpfNs) && (string?)frame.Attribute("Height") == "8"
+                        && frame.Elements(XName.Get("TimelineMarker", ViewsNs)).Count() == 1,
+                $"UsagePopup.xaml:{line} ProgressBar must sit in a Height=\"8\" Grid with one views:TimelineMarker");
+        }
+    }
+
     [Fact]
     public void TimelineMarkers_UseTheSharedElement()
     {
