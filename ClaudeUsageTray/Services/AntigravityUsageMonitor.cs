@@ -162,6 +162,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
             PaidTierName = tier.PaidTierName,
             AiCredits = tier.AiCredits,
             AiCreditsMinimum = tier.AiCreditsMinimum,
+            UserEmail = cred.AccountEmail,
             Models = buckets,
         };
     }
@@ -739,8 +740,9 @@ public sealed class AntigravityUsageMonitor : IDisposable
     }
 
     /// <summary>
-    /// 자격 증명 blob 은 <c>{"token":{"access_token":…,"refresh_token":…,"expiry":…},"id_token":…}</c> 형태다.
-    /// id_token 은 계정 신원이라 읽지 않는다.
+    /// 자격 증명 blob 은 <c>{"token":{"access_token":…,"refresh_token":…,"expiry":…},"id_token_email":…}</c> 형태다.
+    /// <c>id_token_email</c> 은 휴대폰이 같은 Google 계정의 PC 들을 한 카드로 합치는 데만 쓴다 — 휴대폰에는 원문이 아니라
+    /// <see cref="Mobile.MobileAccountHash"/> 해시로만 나간다. 비어 있으면 null(PC별 카드로 남는다).
     /// </summary>
     internal static StoredCredential? ParseCredentialBlob(string json)
     {
@@ -759,12 +761,19 @@ public sealed class AntigravityUsageMonitor : IDisposable
             expiry = parsed;
         }
 
-        return new StoredCredential(access, refresh, expiry);
+        string? email = null;
+        if (doc.RootElement.TryGetProperty("id_token_email", out var em) && em.ValueKind == JsonValueKind.String)
+        {
+            var value = em.GetString()?.Trim();
+            if (!string.IsNullOrEmpty(value)) email = value;
+        }
+
+        return new StoredCredential(access, refresh, expiry, email);
     }
 }
 
 /// <summary>자격 증명 관리자에 Antigravity 가 저장해 둔 토큰 묶음.</summary>
-internal sealed record StoredCredential(string? AccessToken, string? RefreshToken, DateTimeOffset? ExpiresAt);
+internal sealed record StoredCredential(string? AccessToken, string? RefreshToken, DateTimeOffset? ExpiresAt, string? AccountEmail = null);
 
 /// <summary>loadCodeAssist 응답에서 쓰는 값 — tier 이름과 Google AI 크레딧 잔액·최소 기준.</summary>
 internal sealed record CodeAssistTier(string? TierName, string? PaidTierName, long? AiCredits, long? AiCreditsMinimum = null)

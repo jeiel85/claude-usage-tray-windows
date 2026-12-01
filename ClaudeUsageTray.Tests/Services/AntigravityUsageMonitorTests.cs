@@ -549,7 +549,7 @@ public sealed class AntigravityUsageMonitorTests
             "refresh_token": "1//sample",
             "expiry": "2026-08-11T17:36:25Z"
           },
-          "id_token": "should-not-be-read",
+          "id_token_email": " me@example.com ",
           "auth_method": "consumer"
         }
         """);
@@ -558,6 +558,18 @@ public sealed class AntigravityUsageMonitorTests
         Assert.Equal("ya29.sample", cred!.AccessToken);
         Assert.Equal("1//sample", cred.RefreshToken);
         Assert.Equal(new DateTimeOffset(2026, 8, 11, 17, 36, 25, TimeSpan.Zero), cred.ExpiresAt);
+        Assert.Equal("me@example.com", cred.AccountEmail);
+    }
+
+    [Fact]
+    public void ParseCredentialBlob_LeavesEmailNull_WhenMissingOrBlank()
+    {
+        // 이메일이 없으면 계정을 모르는 것으로 둔다 — 휴대폰은 이 PC 를 따로 보여 준다.
+        var missing = AntigravityUsageMonitor.ParseCredentialBlob("""{"token": {"access_token": "ya29.sample"}}""");
+        var blank = AntigravityUsageMonitor.ParseCredentialBlob("""{"token": {"access_token": "ya29.sample"}, "id_token_email": " "}""");
+
+        Assert.Null(missing!.AccountEmail);
+        Assert.Null(blank!.AccountEmail);
     }
 
     [Fact]

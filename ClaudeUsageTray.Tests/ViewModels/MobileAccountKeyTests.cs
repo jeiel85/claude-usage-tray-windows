@@ -1,3 +1,4 @@
+using ClaudeUsageTray.Models;
 using ClaudeUsageTray.ViewModels;
 using Xunit;
 
@@ -41,5 +42,24 @@ public class MobileAccountKeyTests
         Assert.Null(MainViewModel.ResolveClaudeOrgUuid(null, hasCredentials: false, "org-profile"));
         Assert.Null(MainViewModel.ResolveClaudeOrgUuid(null, hasCredentials: true, null));
         Assert.Null(MainViewModel.ResolveClaudeOrgUuid(null, hasCredentials: true, " "));
+    }
+
+    // Antigravity: 같은 Google 계정을 쓰는 PC 들은 휴대폰에서 한 카드로 합쳐야 한다 — 이메일 대소문자·공백이 달라도 같은 키.
+    [Fact]
+    public void AntigravityKeyIsNormalizedEmail()
+    {
+        Assert.Equal("me@example.com",
+            MainViewModel.AntigravityMobileAccountKey(new AntigravitySnapshot { UserEmail = " Me@Example.com " }));
+        Assert.Equal(
+            MainViewModel.AntigravityMobileAccountKey(new AntigravitySnapshot { UserEmail = "me@example.com" }),
+            MainViewModel.AntigravityMobileAccountKey(new AntigravitySnapshot { UserEmail = "ME@example.com" }));
+    }
+
+    // 이메일을 모르면 키가 없어야 한다 — 그래야 서로 다른 계정의 PC 가 "모름" 으로 한 카드에 합쳐지지 않는다.
+    [Fact]
+    public void AntigravityKeyIsUnknownWithoutEmail()
+    {
+        Assert.Null(MainViewModel.AntigravityMobileAccountKey(new AntigravitySnapshot()));
+        Assert.Null(MainViewModel.AntigravityMobileAccountKey(new AntigravitySnapshot { UserEmail = "  " }));
     }
 }
