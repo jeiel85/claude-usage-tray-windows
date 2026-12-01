@@ -3,6 +3,20 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.76.1] - 2026-12-02
+
+<!-- ko -->
+### 수정
+- **같은 Google 계정을 쓰는 PC들의 Antigravity 카드가 휴대폰에서 한 카드로 합쳐집니다 (#362)** — PC가 휴대폰에 Antigravity 사용량을 보낼 때 계정 정보를 싣지 않아, 같은 계정이어도 PC마다 "계정을 확인할 수 없어 PC별로 표시" 카드로 따로 나왔습니다. 이제 Antigravity 로그인 정보의 Google 계정 이메일로 계정을 알아봅니다. 휴대폰에는 이메일 원문이 아니라 해시만 보냅니다. 같은 계정의 PC들이 모두 이 버전이어야 합쳐집니다.
+- 일시적인 조회 실패로 휴대폰 카드에서 그 PC 가 잠깐 사라지지 않게 했고, Antigravity 에서 계정을 바꾼 직후 예전 계정의 값이 새 계정 카드에 섞이지 않게 했습니다.
+<!-- /ko -->
+
+<!-- en -->
+### Fixed
+- **Antigravity cards from PCs on the same Google account now merge into one card on the phone (#362)** — PCs sent Antigravity usage to the phone without an account, so each PC showed its own "account unknown, shown per PC" card. The app now identifies the account by the Google account email in the Antigravity sign-in data; only a hash of it is sent to the phone. All PCs on the account need this version to merge.
+- A temporary fetch failure no longer drops that PC from the phone card, and switching accounts in Antigravity no longer labels the previous account's usage with the new account.
+<!-- /en -->
+
 ## [1.76.0] - 2026-11-30
 
 <!-- ko -->

@@ -589,4 +589,18 @@ public sealed class AntigravityUsageMonitorTests
         Assert.NotNull(cred);
         Assert.Equal("1//sample", cred!.RefreshToken);
     }
+
+    // 계정을 바꾸면 refresh_token 이 바뀐다 — 예전 계정의 토큰으로 받은 값에 새 계정 이메일을 붙이지 않게 캐시를 버린다.
+    [Fact]
+    public void CachedToken_IsUsedOnlyForTheRefreshTokenThatIssuedIt()
+    {
+        var now = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        var expires = now.AddHours(1);
+
+        Assert.True(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, "1//a", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, "1//b", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, null, now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", now.AddMinutes(1), "1//a", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor(null, "1//a", expires, "1//a", now));
+    }
 }
