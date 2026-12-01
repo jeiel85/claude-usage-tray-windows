@@ -3973,9 +3973,20 @@ namespace ClaudeUsageTray.ViewModels;
         if (!IsMobileProviderVisible(UsageProviderKind.Antigravity)) return;
         var mobileLocal = AntigravityVm.LastSnapshot;
         var showThirdParty = ShowAntigravityThirdPartyQuota;
-        PublishMobile(UsageProviderKind.Antigravity, null, "",
+        PublishMobile(UsageProviderKind.Antigravity, AntigravityMobileAccountKey(mobileLocal), "",
             () => CreateAntigravityMobileQuotaSnapshot(mobileLocal, showThirdParty), null,
             mobileLocal.HasData ? "" : ClassifyProviderError(mobileLocal.ErrorMessage));
+    }
+
+    /// <summary>
+    /// Antigravity 의 휴대폰용 계정 키 — 로그인한 Google 계정 이메일을 소문자로 맞춘 것. 같은 계정을 쓰는 PC 들이
+    /// 휴대폰에서 한 카드로 합쳐진다. 이메일을 모르면 null 이라 예전처럼 PC별 카드로 남는다(다른 계정을 합치지 않게).
+    /// 원문은 휴대폰으로 가지 않는다: 피드가 <see cref="MobileAccountHash"/> 로 해시해 보낸다.
+    /// </summary>
+    internal static string? AntigravityMobileAccountKey(AntigravitySnapshot snapshot)
+    {
+        var email = snapshot.UserEmail?.Trim();
+        return string.IsNullOrEmpty(email) ? null : email.ToLowerInvariant();
     }
 
     /// <summary>

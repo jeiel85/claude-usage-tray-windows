@@ -549,7 +549,7 @@ public sealed class AntigravityUsageMonitorTests
             "refresh_token": "1//sample",
             "expiry": "2026-08-11T17:36:25Z"
           },
-          "id_token": "should-not-be-read",
+          "id_token_email": " me@example.com ",
           "auth_method": "consumer"
         }
         """);
@@ -558,6 +558,18 @@ public sealed class AntigravityUsageMonitorTests
         Assert.Equal("ya29.sample", cred!.AccessToken);
         Assert.Equal("1//sample", cred.RefreshToken);
         Assert.Equal(new DateTimeOffset(2026, 8, 11, 17, 36, 25, TimeSpan.Zero), cred.ExpiresAt);
+        Assert.Equal("me@example.com", cred.AccountEmail);
+    }
+
+    [Fact]
+    public void ParseCredentialBlob_LeavesEmailNull_WhenMissingOrBlank()
+    {
+        // 이메일이 없으면 계정을 모르는 것으로 둔다 — 휴대폰은 이 PC 를 따로 보여 준다.
+        var missing = AntigravityUsageMonitor.ParseCredentialBlob("""{"token": {"access_token": "ya29.sample"}}""");
+        var blank = AntigravityUsageMonitor.ParseCredentialBlob("""{"token": {"access_token": "ya29.sample"}, "id_token_email": " "}""");
+
+        Assert.Null(missing!.AccountEmail);
+        Assert.Null(blank!.AccountEmail);
     }
 
     [Fact]
@@ -576,5 +588,19 @@ public sealed class AntigravityUsageMonitorTests
 
         Assert.NotNull(cred);
         Assert.Equal("1//sample", cred!.RefreshToken);
+    }
+
+    // 계정을 바꾸면 refresh_token 이 바뀐다 — 예전 계정의 토큰으로 받은 값에 새 계정 이메일을 붙이지 않게 캐시를 버린다.
+    [Fact]
+    public void CachedToken_IsUsedOnlyForTheRefreshTokenThatIssuedIt()
+    {
+        var now = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        var expires = now.AddHours(1);
+
+        Assert.True(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, "1//a", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, "1//b", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", expires, null, now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", now.AddMinutes(1), "1//a", now));
+        Assert.False(AntigravityUsageMonitor.IsCachedTokenFor(null, "1//a", expires, "1//a", now));
     }
 }

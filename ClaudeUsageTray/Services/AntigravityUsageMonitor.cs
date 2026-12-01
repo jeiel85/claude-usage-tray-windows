@@ -76,6 +76,10 @@ public sealed class AntigravityUsageMonitor : IDisposable
     // refresh 로 받은 access_token 은 메모리에만 둔다 (자격 증명 관리자 쪽은 Antigravity 가 관리한다).
     private string? _accessToken;
     private DateTimeOffset _accessExpiresAt = DateTimeOffset.MinValue;
+
+    // 위 access_token 을 받아 낸 refresh_token. Antigravity 에서 계정을 바꾸면 저장된 refresh_token 도 바뀌므로,
+    // 다르면 캐시를 쓰지 않는다 — 예전 계정의 토큰으로 받은 값에 새 계정 이메일을 붙여 휴대폰 카드에 섞지 않게.
+    private string? _accessTokenSource;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     /// <summary>
@@ -138,7 +142,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
         }
         catch (Exception ex)
         {
-            return Failure($"token refresh failed: {ex.Message}");
+            return Failure($"token refresh failed: {ex.Message}", cred.AccountEmail);
         }
 
         // 3. tier 와 사용량 요약을 받는다.
@@ -147,11 +151,11 @@ public sealed class AntigravityUsageMonitor : IDisposable
         using var tierDoc = tierResult;
 
         if (summaryDoc is null)
-            return Failure("retrieveUserQuotaSummary returned no data");
+            return Failure("retrieveUserQuotaSummary returned no data", cred.AccountEmail);
 
         var buckets = ParseSummary(summaryDoc);
         if (buckets.Count == 0)
-            return Failure("retrieveUserQuotaSummary returned no usable buckets");
+            return Failure("retrieveUserQuotaSummary returned no usable buckets", cred.AccountEmail);
 
         var tier = tierDoc is null ? CodeAssistTier.Empty : ParseCodeAssistTier(tierDoc);
 
@@ -162,6 +166,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
             PaidTierName = tier.PaidTierName,
             AiCredits = tier.AiCredits,
             AiCreditsMinimum = tier.AiCreditsMinimum,
+            UserEmail = cred.AccountEmail,
             Models = buckets,
         };
     }
@@ -169,8 +174,12 @@ public sealed class AntigravityUsageMonitor : IDisposable
     private static AntigravitySnapshot Informational(string message) =>
         new() { ErrorMessage = message, IsInformational = true };
 
-    private static AntigravitySnapshot Failure(string message) =>
-        new() { ErrorMessage = message };
+    /// <summary>
+    /// 조회 실패 스냅샷. 자격 증명은 읽었으면 그 이메일을 그대로 싣는다 — 계정 키가 비면 휴대폰 피드가 직전 값을
+    /// 잇지 못하고(키가 같을 때만 잇는다) 카드에서 이 PC 가 잠시 사라진다.
+    /// </summary>
+    private static AntigravitySnapshot Failure(string message, string? accountEmail = null) =>
+        new() { ErrorMessage = message, UserEmail = accountEmail };
 
     // ---------- 응답 파싱 ----------
 
@@ -518,7 +527,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
     /// </summary>
     private async Task<string?> ResolveAccessTokenAsync(StoredCredential cred, CancellationToken ct)
     {
-        if (IsCachedTokenUsable())
+        if (IsCachedTokenUsable(cred))
             return _accessToken;
 
         // Antigravity 가 직접 갱신해 둔 토큰이 아직 살아 있으면 그대로 쓴다. 가장 흔한 경로다.
@@ -536,7 +545,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
         await _refreshLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (IsCachedTokenUsable())
+            if (IsCachedTokenUsable(cred))
                 return _accessToken;
 
             foreach (var client in await LoadClientCandidatesAsync().ConfigureAwait(false))
@@ -557,8 +566,18 @@ public sealed class AntigravityUsageMonitor : IDisposable
         }
     }
 
-    private bool IsCachedTokenUsable() =>
-        !string.IsNullOrEmpty(_accessToken) && DateTimeOffset.UtcNow + TokenRefreshSkew < _accessExpiresAt;
+    private bool IsCachedTokenUsable(StoredCredential cred) =>
+        IsCachedTokenFor(_accessToken, _accessTokenSource, _accessExpiresAt, cred.RefreshToken, DateTimeOffset.UtcNow);
+
+    /// <summary>
+    /// 메모리에 둔 access_token 을 지금 자격 증명에 쓸 수 있는가 — 만료 전이고, 같은 refresh_token 으로 받은 것이어야 한다.
+    /// </summary>
+    internal static bool IsCachedTokenFor(
+        string? cachedToken, string? cachedSource, DateTimeOffset cachedExpiresAt, string? currentRefreshToken, DateTimeOffset now) =>
+        !string.IsNullOrEmpty(cachedToken) &&
+        !string.IsNullOrEmpty(currentRefreshToken) &&
+        string.Equals(cachedSource, currentRefreshToken, StringComparison.Ordinal) &&
+        now + TokenRefreshSkew < cachedExpiresAt;
 
     /// <summary>사용자가 적어 둔 값을 먼저 쓰고, 없으면 설치된 바이너리에서 찾아낸 후보를 뒤에 붙인다.</summary>
     private async Task<IReadOnlyList<AntigravityOAuthClient>> LoadClientCandidatesAsync()
@@ -630,6 +649,7 @@ public sealed class AntigravityUsageMonitor : IDisposable
             : 3600;
 
         _accessToken = token;
+        _accessTokenSource = refreshToken;
         _accessExpiresAt = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(expiresIn);
         return token;
     }
@@ -739,8 +759,9 @@ public sealed class AntigravityUsageMonitor : IDisposable
     }
 
     /// <summary>
-    /// 자격 증명 blob 은 <c>{"token":{"access_token":…,"refresh_token":…,"expiry":…},"id_token":…}</c> 형태다.
-    /// id_token 은 계정 신원이라 읽지 않는다.
+    /// 자격 증명 blob 은 <c>{"token":{"access_token":…,"refresh_token":…,"expiry":…},"id_token_email":…}</c> 형태다.
+    /// <c>id_token_email</c> 은 휴대폰이 같은 Google 계정의 PC 들을 한 카드로 합치는 데만 쓴다 — 휴대폰에는 원문이 아니라
+    /// <see cref="Mobile.MobileAccountHash"/> 해시로만 나간다. 비어 있으면 null(PC별 카드로 남는다).
     /// </summary>
     internal static StoredCredential? ParseCredentialBlob(string json)
     {
@@ -759,12 +780,19 @@ public sealed class AntigravityUsageMonitor : IDisposable
             expiry = parsed;
         }
 
-        return new StoredCredential(access, refresh, expiry);
+        string? email = null;
+        if (doc.RootElement.TryGetProperty("id_token_email", out var em) && em.ValueKind == JsonValueKind.String)
+        {
+            var value = em.GetString()?.Trim();
+            if (!string.IsNullOrEmpty(value)) email = value;
+        }
+
+        return new StoredCredential(access, refresh, expiry, email);
     }
 }
 
 /// <summary>자격 증명 관리자에 Antigravity 가 저장해 둔 토큰 묶음.</summary>
-internal sealed record StoredCredential(string? AccessToken, string? RefreshToken, DateTimeOffset? ExpiresAt);
+internal sealed record StoredCredential(string? AccessToken, string? RefreshToken, DateTimeOffset? ExpiresAt, string? AccountEmail = null);
 
 /// <summary>loadCodeAssist 응답에서 쓰는 값 — tier 이름과 Google AI 크레딧 잔액·최소 기준.</summary>
 internal sealed record CodeAssistTier(string? TierName, string? PaidTierName, long? AiCredits, long? AiCreditsMinimum = null)

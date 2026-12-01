@@ -71,6 +71,10 @@ public sealed class AntigravitySnapshot
     /// </summary>
     public long? AiCreditsMinimum { get; init; }
 
+    /// <summary>
+    /// 로그인한 Google 계정 이메일(자격 증명의 <c>id_token_email</c>). 휴대폰 카드를 계정별로 합치는 키로만 쓴다.
+    /// 읽지 못하면 null.
+    /// </summary>
     public string? UserEmail { get; init; }
     public IReadOnlyList<AntigravityModelQuota> Models { get; init; } = Array.Empty<AntigravityModelQuota>();
 }
