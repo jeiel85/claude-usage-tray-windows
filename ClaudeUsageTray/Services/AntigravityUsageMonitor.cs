@@ -136,7 +136,8 @@ public sealed class AntigravityUsageMonitor : IDisposable
             {
                 // 저장된 토큰이 만료됐는데 갱신에 쓸 client 자격 증명을 찾지 못한 상태.
                 // Antigravity 를 한 번 실행하면 앱이 토큰을 새로 발급해 두므로 오류로 취급하지 않는다.
-                return Informational("Antigravity session expired");
+                // 자격 증명은 읽었으므로 이메일을 싣는다 — 비우면 휴대폰 카드가 그동안 PC별 키로 갈라진다(#363).
+                return Informational("Antigravity session expired", cred.AccountEmail);
             }
             accessToken = resolved;
         }
@@ -171,8 +172,12 @@ public sealed class AntigravityUsageMonitor : IDisposable
         };
     }
 
-    private static AntigravitySnapshot Informational(string message) =>
-        new() { ErrorMessage = message, IsInformational = true };
+    /// <summary>
+    /// 오류가 아닌 안내 스냅샷(미로그인·세션 만료). 자격 증명을 읽었으면 그 이메일을 싣는다 — <see cref="Failure"/> 와 같은 이유로,
+    /// 계정 키가 비면 휴대폰 피드가 같은 계정의 카드를 잇지 못한다.
+    /// </summary>
+    internal static AntigravitySnapshot Informational(string message, string? accountEmail = null) =>
+        new() { ErrorMessage = message, IsInformational = true, UserEmail = accountEmail };
 
     /// <summary>
     /// 조회 실패 스냅샷. 자격 증명은 읽었으면 그 이메일을 그대로 싣는다 — 계정 키가 비면 휴대폰 피드가 직전 값을

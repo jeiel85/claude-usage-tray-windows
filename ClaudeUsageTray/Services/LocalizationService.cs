@@ -1239,7 +1239,7 @@ public static class Loc
 
     public static string StartWithWindows => Lang switch
     {
-        "ko" => "윈도우 시작 시 자동 실행",
+        "ko" => "Windows 시작 시 자동 실행",
         "zh" => "随 Windows 启动",
         "ja" => "Windows 起動時に自動起動",
         _ => "Start with Windows"

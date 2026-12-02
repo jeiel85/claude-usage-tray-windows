@@ -573,6 +573,18 @@ public sealed class AntigravityUsageMonitorTests
     }
 
     [Fact]
+    public void SessionExpiredSnapshot_KeepsTheAccountKey()
+    {
+        // 세션 만료(안내) 상태에서도 계정 키가 남아야 휴대폰 카드가 PC별로 갈라지지 않는다(#363).
+        var expired = AntigravityUsageMonitor.Informational("Antigravity session expired", "Me@Example.com");
+        var signedOut = AntigravityUsageMonitor.Informational("Antigravity not signed in");
+
+        Assert.True(expired.IsInformational);
+        Assert.Equal("me@example.com", ClaudeUsageTray.ViewModels.MainViewModel.AntigravityMobileAccountKey(expired));
+        Assert.Null(ClaudeUsageTray.ViewModels.MainViewModel.AntigravityMobileAccountKey(signedOut));
+    }
+
+    [Fact]
     public void ParseCredentialBlob_ReturnsNull_WhenTokenObjectMissing()
     {
         Assert.Null(AntigravityUsageMonitor.ParseCredentialBlob("""{"auth_method":"consumer"}"""));

@@ -95,6 +95,33 @@ public class CreditDisplayTests
         Assert.False(ClaudeExtraUsageText.IsVisible(null));
     }
 
+    // 꺼진 이유 줄도 다른 PC·휴대폰으로 건너간다(#353) — 예전에는 켜져 있을 때만 실어 받는 쪽에서 줄이 숨었다.
+    // 켜짐 여부·한도 표시는 그대로 꺼짐이라 받는 쪽의 알림·추가 사용 전용 모드는 켜지지 않는다.
+    [Fact]
+    public void SyncSnapshotCarriesTheDisabledReasonLine() => InLanguage("ko", () =>
+    {
+        var quota = MainViewModel.CreateClaudeQuotaSnapshot(
+            new UsageResponse { FiveHour = new UsageWindow { Utilization = 10 }, ExtraUsage = Parse(OutOfCreditsJson) }, []);
+
+        Assert.NotNull(quota);
+        Assert.Equal("$0.00 / $23.00 · 크레딧 없음", quota!.ExtraCreditsLabel);
+        Assert.False(quota.ExtraUsageEnabled);
+        Assert.False(quota.ExtraHasLimit);
+    });
+
+    [Fact]
+    public void SyncSnapshotLeavesTheLineEmptyForAnAccountThatNeverEnabledExtraUsage()
+    {
+        var quota = MainViewModel.CreateClaudeQuotaSnapshot(
+            new UsageResponse
+            {
+                FiveHour = new UsageWindow { Utilization = 10 },
+                ExtraUsage = new ExtraUsage { IsEnabled = false, MonthlyLimit = 2300, Currency = "USD", CreditsEverEnabled = false },
+            }, []);
+
+        Assert.Equal("", quota!.ExtraCreditsLabel);
+    }
+
     [Fact]
     public void ResponseWithoutCurrencyKeepsTheCreditCount() => InLanguage("en", () =>
     {
