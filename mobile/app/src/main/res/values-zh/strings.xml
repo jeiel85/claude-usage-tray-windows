@@ -77,13 +77,13 @@
     <string name="push_err_temp">推送服务器暂时不可用。</string>
     <string name="push_err_removed">推送应用已被卸载。</string>
     <string name="cat_usage">用量警告</string>
-    <string name="cat_usage_desc">窗口达到 50/75/90/100%</string>
+    <string name="cat_usage_desc">额度达到 50/75/90/100%</string>
     <string name="cat_exhaustion">提前耗尽预测</string>
     <string name="cat_exhaustion_desc">预计在重置前用完</string>
     <string name="cat_rate_limit">速率限制</string>
     <string name="cat_rate_limit_desc">Claude Code 达到限制</string>
     <string name="cat_reset">配额重置</string>
-    <string name="cat_reset_desc">窗口已重新填充</string>
+    <string name="cat_reset_desc">额度已恢复</string>
     <string name="cat_weather">天气</string>
     <string name="cat_weather_desc">如在电脑上开启，则为预报和预警</string>
     <string name="cat_test">测试</string>

@@ -2305,7 +2305,8 @@ namespace ClaudeUsageTray.ViewModels;
         var extraUsagePercent = extraHasLimit
             ? ClaudeExtraUsageText.Percent(extra)
             : (double?)null;
-        // 켜져 있을 때만 싣는다 — 꺼짐 이유 줄(#351)은 이 PC 화면 전용이고, 받는 PC 는 비어 있으면 줄을 숨긴다.
+        // 꺼져 있어도 켠 적 있는 계정이면 "금액 · 꺼진 이유" 를 싣는다(#353) — 받는 PC·휴대폰도 이 PC 와 같은 줄을 보인다.
+        // 추가 사용을 써 본 적 없는 계정이면 Describe 가 "" 라 받는 쪽은 줄을 숨긴다(예전과 같음).
         var extraCreditsLabel = ClaudeExtraUsageText.Describe(extra);
 
         return new UsageSyncQuotaSnapshot
@@ -2318,7 +2319,7 @@ namespace ClaudeUsageTray.ViewModels;
             ExtraUsageEnabled = extra?.IsEnabled == true,
             ExtraHasLimit = extra?.IsEnabled == true && extraHasLimit,
             ExtraUsagePercent = extraUsagePercent,
-            ExtraCreditsLabel = extra?.IsEnabled == true ? extraCreditsLabel : "",
+            ExtraCreditsLabel = extraCreditsLabel,
             AdditionalQuotas = ToSyncAdditionalQuotas(modelLimits),
         };
     }
