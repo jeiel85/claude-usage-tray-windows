@@ -32,6 +32,14 @@ public sealed class UsageSyncSnapshot
     /// 필드 추가라 <see cref="UsageSyncSchema.CurrentVersion"/> 은 올리지 않는다(예전 PC 는 무시한다).
     /// </summary>
     public UsageSyncAccountAlias? AccountAlias { get; set; }
+
+    /// <summary>
+    /// 보낸 PC 가 로그인한 계정 식별자의 해시(#113·#363, Codex·Antigravity) — <c>UsageSyncService.BuildAccountIdHash</c>.
+    /// 이 provider 들은 로그인하지 않은 PC 도 읽을 수 있게 폴더(<see cref="AccountHash"/>)를 계정 없이 묶으므로, 받는 PC 가
+    /// 자기 계정과 다른 값을 이 필드로 거른다. 모르면(로그인 안 함·예전 PC) null — 받는 쪽은 같은 계정으로 본다.
+    /// 필드 추가라 스키마 버전은 그대로다.
+    /// </summary>
+    public string? AccountIdHash { get; set; }
 }
 
 /// <summary>
@@ -101,7 +109,10 @@ public sealed class UsageSyncQuotaSnapshot
     /// </summary>
     public UsageSyncConsoleCredits? ConsoleCredits { get; set; }
 
-    /// <summary>Codex 크레딧 잔액(#365). 휴대폰 피드에만 싣는다. Direct API 로 읽지 못했으면 null.</summary>
+    /// <summary>
+    /// Codex 크레딧 잔액(#365). 휴대폰 피드와 공유 폴더·PC 직접 동기화(#353)에 싣는다 — 계정 단위라 Direct API 로 읽지 못한 PC 가
+    /// 같은 계정 PC 의 값을 보인다. 이 PC 가 Direct API 로 읽지 못했으면 null.
+    /// </summary>
     public UsageSyncCodexCredits? CodexCredits { get; set; }
 }
 

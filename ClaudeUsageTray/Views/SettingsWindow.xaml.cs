@@ -82,6 +82,11 @@ public partial class SettingsWindow : Window, IDisposable
         {
             Dispatcher.Invoke(() => UpdateClaudeAccountAliasField(force: false));
         }
+        // 동기화 결과(실패 이유 포함, #113)는 갱신 중 백그라운드에서 바뀐다 — 창이 열려 있으면 바로 보인다.
+        else if (e.PropertyName == nameof(MainViewModel.UsageSyncStatusLabel))
+        {
+            Dispatcher.BeginInvoke(() => LblUsageSyncStatus.Text = _vm.UsageSyncStatusLabel);
+        }
     }
 
     /// <summary>

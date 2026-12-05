@@ -85,6 +85,17 @@ public class UsageSyncService
         Directory.CreateDirectory(directory);
 
         var destinationPath = Path.Combine(directory, $"{SanitizePathPart(snapshot.DeviceId)}.json");
+        var now = _now();
+        var fingerprint = UnchangedFingerprint(snapshot);
+        if (fingerprint != null && File.Exists(destinationPath))
+        {
+            lock (_lastWrites)
+            {
+                if (_lastWrites.TryGetValue(destinationPath, out var last) &&
+                    last.Fingerprint == fingerprint && now - last.WrittenAt < UnchangedRewriteInterval && now >= last.WrittenAt)
+                    return destinationPath;
+            }
+        }
         PreservePreviousQuotaIfNeeded(destinationPath, snapshot);
         var tempPath = Path.Combine(directory, $"{SanitizePathPart(snapshot.DeviceId)}.{Guid.NewGuid():N}.tmp");
 
@@ -94,9 +105,40 @@ public class UsageSyncService
         }
 
         File.Move(tempPath, destinationPath, overwrite: true);
+        lock (_lastWrites)
+        {
+            if (fingerprint != null) _lastWrites[destinationPath] = (fingerprint, now);
+            else _lastWrites.Remove(destinationPath);
+        }
         PruneOncePerDay(syncRoot, snapshot);
         return destinationPath;
     }
+
+    /// <summary>
+    /// 할당량 없이 내용이 같은 스냅샷을 다시 쓰는 간격(#113). 새로고침(기본 2분)마다 provider 5종을 모두 쓰면 하루 수천 번
+    /// 클라우드 동기화 폴더로 업로드가 나가는데, 대부분은 이 PC 가 쓰지 않는 provider 의 빈 스냅샷이다.
+    /// 읽는 쪽이 보는 신선도는 둘이다: 할당량은 <c>Quota.ObservedAtUtc</c>(API 신선도, 최소 1분)라 할당량이 든 스냅샷은 늘 쓰고,
+    /// 토큰 합산은 스냅샷 <c>ObservedAtUtc</c> 를 로컬 신선도(최소 1시간, <see cref="DefaultLocalSnapshotTtlHours"/>)로 보므로
+    /// 그보다 짧은 간격으로 하트비트처럼 다시 쓴다 — 그래야 변화 없는 PC 의 토큰이 합산에서 빠지지 않는다.
+    /// </summary>
+    public static readonly TimeSpan UnchangedRewriteInterval = TimeSpan.FromMinutes(30);
+
+    private readonly Dictionary<string, (string Fingerprint, DateTimeOffset WrittenAt)> _lastWrites = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 건너뛸 수 있는 스냅샷의 내용 지문 — 할당량이 없는 것만(있으면 새 관측이라 늘 쓴다). 쓸 때마다 바뀌는 관측 시각은 뺀다.
+    /// 할당량이 없으면 쓰기 전에 파일의 직전 할당량을 이어 붙이므로(<see cref="PreservePreviousQuotaIfNeeded"/>), 건너뛰어도
+    /// 파일에 남는 할당량은 같다.
+    /// </summary>
+    private static string? UnchangedFingerprint(UsageSyncSnapshot snapshot) =>
+        snapshot.Quota is not null
+            ? null
+            : JsonSerializer.Serialize(new
+            {
+                snapshot.SchemaVersion, snapshot.AccountHash, snapshot.Provider, snapshot.DeviceId, snapshot.DeviceName,
+                snapshot.LocalDate, snapshot.LocalTotals, snapshot.ErrorKind, snapshot.Source, snapshot.AccountAlias,
+                snapshot.AccountIdHash,
+            }, JsonOptions);
 
     /// <summary>
     /// 이보다 오래된 날짜 폴더는 지운다(#113). 읽는 쪽은 오늘·어제 폴더만 보므로(<see cref="SelectQuotaCandidates"/>,
@@ -254,21 +296,29 @@ public class UsageSyncService
         string? accountKey,
         DateOnly today,
         IReadOnlyList<UsageSyncSnapshot> todaySnapshots,
-        TimeSpan freshTtl)
+        TimeSpan freshTtl,
+        string? accountIdHash = null)
     {
         // 오늘 폴더에 있다고 오늘 관측은 아니다 — OpenCode 처럼 캐시된 값의 원래 관측 시각을 보존해
         // 쓰는 경우 00:05 에 쓴 스냅샷이 어제 23:20 관측을 담을 수 있다. 오늘 자정 이후 관측이
         // 있어야만 어제 폴더(모두 자정 전 관측)보다 새롭다고 확정할 수 있다.
+        // 단, 시간대가 이 PC 보다 늦은 PC 는 지금도 "어제" 폴더에 쓴다(#158) — 그 폴더에 오늘 자정 뒤에 쓰인 파일이
+        // 있으면 오늘 관측이 있어도 읽는다(파일 수정 시각만 보므로 내용을 내려받지 않는다).
         var todayStart = new DateTimeOffset(DateTime.SpecifyKind(today.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local));
-        IReadOnlyList<UsageSyncSnapshot> pool = todaySnapshots;
-        if (!todaySnapshots.Any(snapshot =>
-                snapshot.Quota is { HasData: true } quota &&
-                (quota.ObservedAtUtc ?? snapshot.ObservedAtUtc) >= todayStart))
+        var pool = new List<UsageSyncSnapshot>(todaySnapshots);
+        if (!string.IsNullOrWhiteSpace(syncRoot))
         {
-            var yesterday = ReadSnapshots(syncRoot, provider, accountKey, today.AddDays(-1));
-            if (yesterday.Snapshots.Count > 0)
-                pool = [.. todaySnapshots, .. yesterday.Snapshots];
+            var hasTodayObservation = todaySnapshots.Any(snapshot =>
+                snapshot.Quota is { HasData: true } quota &&
+                (quota.ObservedAtUtc ?? snapshot.ObservedAtUtc) >= todayStart);
+            if (!hasTodayObservation || HasFilesWrittenSince(syncRoot, provider, accountKey, today.AddDays(-1), todayStart))
+                pool.AddRange(ReadSnapshots(syncRoot, provider, accountKey, today.AddDays(-1)).Snapshots);
+            // 시간대가 이 PC 보다 앞선 PC 는 이 PC 의 "내일" 폴더에 쓴다(#158). 할당량은 계정 단위라 그 값도 지금 값이다.
+            // 그런 PC 가 없으면 폴더가 없어 바로 끝난다.
+            pool.AddRange(ReadSnapshots(syncRoot, provider, accountKey, today.AddDays(1)).Snapshots);
         }
+        // 다른 계정에 로그인한 PC 의 값은 뺀다(#113·#363). 계정을 모르는 쪽(이 PC 또는 그 스냅샷)이 있으면 가를 수 없어 둔다.
+        pool.RemoveAll(snapshot => !IsSameAccountOrUnknown(snapshot, accountIdHash));
 
         // 신선한 값도 창 검사를 거친다 — 몇 분 전 관측이라도 그 사이 리셋을 지났다면(13:58 관측,
         // 14:00 리셋, 14:01 조회) 리셋 전 %를 그대로 보여주게 된다.
@@ -280,6 +330,44 @@ public class UsageSyncService
         var lastResort = IsQuotaWindowStillActive(lastObserved, now) ? lastObserved : null;
         return new UsageSyncQuotaCandidates(fresh, lastObserved, lastResort);
     }
+
+    /// <summary>
+    /// 그 날짜 폴더에 <paramref name="since"/> 이후 수정된 스냅샷 파일이 있는가 — 시간대가 늦은 PC 가 아직 그 날짜로 쓰고 있는지 본다.
+    /// 목록·수정 시각만 읽는다. 폴더가 없거나 읽을 수 없으면 false(지금까지처럼 그 폴더를 건너뛴다).
+    /// </summary>
+    private static bool HasFilesWrittenSince(string syncRoot, string provider, string? accountKey, DateOnly date, DateTimeOffset since)
+    {
+        var normalizedProvider = NormalizeProvider(provider);
+        var directory = GetSnapshotDirectory(syncRoot, BuildAccountHash(normalizedProvider, accountKey), normalizedProvider,
+            date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        try
+        {
+            if (!Directory.Exists(directory)) return false;
+            var sinceUtc = since.UtcDateTime;
+            return Directory.EnumerateFiles(directory, "*.json").Any(path => File.GetLastWriteTimeUtc(path) >= sinceUtc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GC.KeepAlive(ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 로그인 계정 식별자의 해시(#113·#363) — 공유 폴더를 계정 없이 묶는 provider(Codex·Antigravity)가 스냅샷에 싣는다.
+    /// 식별자를 모르면 null. 원문은 싣지 않는다.
+    /// </summary>
+    public static string? BuildAccountIdHash(string provider, string? accountId) =>
+        string.IsNullOrWhiteSpace(accountId) ? null : BuildAccountHash(provider, "id:" + accountId.Trim());
+
+    /// <summary>
+    /// 같은 계정의 값인가 — 이 PC 의 계정(<paramref name="accountIdHash"/>)과 스냅샷의 계정이 둘 다 알려져 있고 다를 때만 거짓.
+    /// 로그인하지 않은 PC(이 기능이 필요한 바로 그 PC)·이 필드가 없던 버전의 스냅샷은 지금까지처럼 같은 계정으로 본다.
+    /// </summary>
+    internal static bool IsSameAccountOrUnknown(UsageSyncSnapshot snapshot, string? accountIdHash) =>
+        string.IsNullOrEmpty(accountIdHash) ||
+        string.IsNullOrEmpty(snapshot.AccountIdHash) ||
+        string.Equals(snapshot.AccountIdHash, accountIdHash, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 최후 폴백 후보로 볼 관측의 최대 나이. 신선도 기준(최대 60분)을 넘긴 값이라도 이 안이면
@@ -489,8 +577,16 @@ public class UsageSyncService
         }
 
         var sanitized = builder.ToString();
-        if (sanitized.Length == 0 || sanitized is "." or ".." || sanitized.Contains("..", StringComparison.Ordinal))
+        if (sanitized.Length == 0)
             return "_";
+        // "."·".." 가 든 값은 경로 탐색을 막으려 점을 바꾸되, 원래 값의 짧은 해시를 붙여 서로 다른 값이 한 이름으로
+        // 겹치지 않게 한다(#344) — 예전에는 모두 "_" 로 접혀 그런 ID 를 가진 기기끼리 스냅샷을 덮어썼다.
+        // 정상 ID(32자리 hex 기기 ID·계정 해시·provider·날짜)에는 점이 둘 이어지지 않으므로 파일 이름이 그대로다.
+        if (sanitized == "." || sanitized.Contains("..", StringComparison.Ordinal))
+            return sanitized.Replace('.', '_') + "-" + ShortHash(value);
         return sanitized;
     }
+
+    private static string ShortHash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)), 0, 6).ToLowerInvariant();
 }
