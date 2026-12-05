@@ -937,14 +937,62 @@ namespace ClaudeUsageTray.ViewModels;
             return;
         }
 
-        UsageSyncStatusLabel = System.IO.Directory.Exists(UsageSyncFolderPath)
-            ? Loc.UsageSyncReady
-            : Loc.UsageSyncFolderWillBeCreated;
+        // 동기화가 실패한 provider 가 남아 있으면 그 이유를 보인다(#113) — 설정 창을 열 때마다 이 함수가 불려 예전에는
+        // 실패 문구가 늘 "준비됨" 으로 덮여, 공유 폴더가 오프라인·권한 없음이어도 설정 화면에서는 알 수 없었다.
+        string? failure;
+        lock (_usageSyncFailures) failure = _usageSyncFailures.Values.LastOrDefault();
+        UsageSyncStatusLabel = failure != null
+            ? Loc.UsageSyncFailed(failure)
+            : System.IO.Directory.Exists(UsageSyncFolderPath)
+                ? Loc.UsageSyncReady
+                : Loc.UsageSyncFolderWillBeCreated;
     }
 
-    partial void OnUsageSyncEnabledChanged(bool value) => RefreshUsageSyncStatus();
+    partial void OnUsageSyncEnabledChanged(bool value)
+    {
+        ClearUsageSyncFailures();
+        RefreshUsageSyncStatus();
+    }
 
-    partial void OnUsageSyncFolderPathChanged(string value) => RefreshUsageSyncStatus();
+    partial void OnUsageSyncFolderPathChanged(string value)
+    {
+        ClearUsageSyncFailures();
+        RefreshUsageSyncStatus();
+    }
+
+    /// <summary>
+    /// 동기화에 실패한 provider 와 그 이유(#113). 공급자마다 따로 쓰고 읽으므로 한 provider 의 실패를 다음 provider 의 성공이
+    /// 덮지 않게 provider 별로 들고, 그 provider 가 다시 성공하면 지운다. 공유 폴더·PC 직접 동기화 어느 쪽 실패든 담는다.
+    /// </summary>
+    private readonly Dictionary<string, string> _usageSyncFailures = new(StringComparer.OrdinalIgnoreCase);
+
+    private void ClearUsageSyncFailures()
+    {
+        lock (_usageSyncFailures) _usageSyncFailures.Clear();
+    }
+
+    private void MarkUsageSyncFailed(string provider, Exception ex)
+    {
+        lock (_usageSyncFailures)
+        {
+            _usageSyncFailures.Remove(provider);
+            _usageSyncFailures[provider] = ex.Message;
+        }
+        // 같은 이유는 실행 중 한 번만 — 폴더가 오프라인이면 2분마다 같은 예외가 난다.
+        DiagnosticLog.Once($"sync-failed:{provider}:{ex.GetType().Name}:{ex.Message}",
+            $"usage sync failed for {provider}: {ex.GetType().Name}: {ex.Message}");
+#if DEBUG
+        Debug.WriteLine($"[MainViewModel] {provider} usage sync failed: {ex}");
+#endif
+        RefreshUsageSyncStatus();
+    }
+
+    private void MarkUsageSyncSucceeded(string provider)
+    {
+        bool removed;
+        lock (_usageSyncFailures) removed = _usageSyncFailures.Remove(provider);
+        if (removed || UsageSyncStatusLabel != Loc.UsageSyncReady) RefreshUsageSyncStatus();
+    }
 
     // 로딩 상태가 바뀌면 placeholder 문구(조회 중 ↔ 오늘 사용 없음)를 다시 계산한다.
     partial void OnIsCodexLoadingChanged(bool value) => OnPropertyChanged(nameof(LblCodexNoUsage));
@@ -2025,11 +2073,56 @@ namespace ClaudeUsageTray.ViewModels;
     {
         if (_consoleCredits == null) return;
         var result = await _consoleCredits.TryGetCreditsAsync();
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ClaudeVm.ApplyConsoleCredits(result));
+        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ApplyConsoleCreditsResult(result));
+    }
+
+    private void ApplyConsoleCreditsResult(ClaudeConsoleReadResult result)
+    {
+        ClaudeVm.ApplyConsoleCredits(result);
+        RepublishClaudeMobileIfConsoleCreditsChanged();
+    }
+
+    /// <summary>
+    /// 휴대폰 Claude 피드에 마지막으로 실은 재료(#367). Console 크레딧은 Claude 사용량과 따로(병렬로) 읽히므로, 크레딧만 바뀌었을 때
+    /// 다음 Claude 갱신(최대 한 주기)을 기다리지 않고 같은 재료에 새 크레딧을 얹어 다시 보낸다.
+    /// </summary>
+    private sealed record ClaudeMobilePublish(
+        string? AccountKey,
+        string AccountLabel,
+        UsageResponse? Usage,
+        IReadOnlyList<AdditionalQuotaWindow> ModelLimits,
+        UsageSyncLocalTotals? Today,
+        string ErrorKind,
+        DateTimeOffset QuotaObservedAtUtc,
+        ClaudeConsoleCredits? ConsoleCredits);
+
+    private ClaudeMobilePublish? _lastClaudeMobilePublish;
+
+    private void PublishClaudeMobile(ClaudeMobilePublish publish) =>
+        PublishMobile(UsageProviderKind.Claude, publish.AccountKey, publish.AccountLabel, () =>
+        {
+            var quota = CreateClaudeQuotaSnapshot(publish.Usage, publish.ModelLimits);
+            // 다시 보낼 때도 할당량은 처음 읽은 시각 그대로 — 새로 찍으면 휴대폰이 낡은 값을 "방금 관측" 으로 고른다.
+            if (quota is { HasData: true }) quota.ObservedAtUtc = publish.QuotaObservedAtUtc;
+            return WithMobileCredits(quota, publish.ConsoleCredits, null);
+        }, publish.Today, publish.ErrorKind);
+
+    /// <summary>Console 크레딧이 마지막으로 휴대폰에 보낸 값과 다르면 Claude 피드를 바로 다시 보낸다(#367). UI 스레드에서 부른다.</summary>
+    private void RepublishClaudeMobileIfConsoleCreditsChanged()
+    {
+        if (_lastClaudeMobilePublish is not { } last || !IsMobileProviderVisible(UsageProviderKind.Claude)) return;
+        var current = ClaudeVm.CurrentConsoleCredits;
+        if (Equals(last.ConsoleCredits, current)) return;
+        var updated = last with { ConsoleCredits = current };
+        _lastClaudeMobilePublish = updated;
+        PublishClaudeMobile(updated);
     }
 
     /// <summary>이 PC 에서 Console 크레딧을 연결해 두었는가 — 설정 화면의 상태 문구용.</summary>
     public bool IsConsoleCreditsConnected => _consoleCredits?.HasSavedSession == true;
+
+    /// <summary>마지막 Console 크레딧 조회가 실패한 이유(#356) — 형식 변화·응답 없음 등. 성공했으면 null.</summary>
+    public string? ConsoleCreditsLastError => _consoleCredits?.LastError;
 
     /// <summary>
     /// 로그인 창을 열어 Console 을 연결한다. 실패하면 이유 문구를, 성공하면 null 을 돌려준다.
@@ -2040,7 +2133,7 @@ namespace ClaudeUsageTray.ViewModels;
         var result = await _consoleCredits.TryGetCreditsAsync(interactive: true);
         if (result.State != ClaudeConsoleSessionState.Ok)
             return _consoleCredits.LastError ?? Loc.ConsoleConnectCancelled;
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ClaudeVm.ApplyConsoleCredits(result));
+        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ApplyConsoleCreditsResult(result));
         return null;
     }
 
@@ -2049,7 +2142,7 @@ namespace ClaudeUsageTray.ViewModels;
         if (_consoleCredits == null) return;
         await _consoleCredits.DisconnectAsync();
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(
-            () => ClaudeVm.ApplyConsoleCredits(ClaudeConsoleReadResult.NotConnected));
+            () => ApplyConsoleCreditsResult(ClaudeConsoleReadResult.NotConnected));
     }
 
     /// <summary>DeepSeek(100milionseek) 일일 한도를 읽고 휴대폰 피드에 싣는다(#318).</summary>
@@ -2270,8 +2363,12 @@ namespace ClaudeUsageTray.ViewModels;
         if (IsUsageSyncReady)
         {
             _usageSync.WriteSnapshot(UsageSyncFolderPath, local);
-            collected.AddRange(_usageSync.ReadSnapshots(UsageSyncFolderPath, provider, accountKey, today).Snapshots);
-            UsageSyncStatusLabel = Loc.UsageSyncReady;
+            var read = _usageSync.ReadSnapshots(UsageSyncFolderPath, provider, accountKey, today);
+            collected.AddRange(read.Snapshots);
+            // 읽지 못한 파일(깨진 JSON·다른 계약)은 건너뛰되 진단 로그에 파일마다 한 번 남긴다(#113).
+            foreach (var diagnostic in read.Diagnostics)
+                DiagnosticLog.Once($"sync-read:{diagnostic.Path}:{diagnostic.Reason}",
+                    $"usage sync: skipped {diagnostic.Path} ({diagnostic.Reason})");
         }
         else
         {
@@ -2289,7 +2386,10 @@ namespace ClaudeUsageTray.ViewModels;
             .GroupBy(s => s.DeviceId, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(s => s.ObservedAtUtc).First())
             .ToList();
-        IReadOnlyList<UsageSyncSnapshot> pool = [.. todaySnapshots, .. peers.Read(provider, hash, today.AddDays(-1))];
+        // 할당량 후보에는 어제·내일 날짜의 값도 넣는다 — 시간대가 다른 PC 는 다른 날짜로 쓴다(#158). 할당량은 계정 단위라
+        // 그 PC 의 날짜와 상관없이 지금 값이다. 토큰 합산(todaySnapshots)은 그 날짜의 값만 더한다.
+        IReadOnlyList<UsageSyncSnapshot> pool =
+            [.. todaySnapshots, .. peers.Read(provider, hash, today.AddDays(-1)), .. peers.Read(provider, hash, today.AddDays(1))];
         return (todaySnapshots, pool);
     }
 
@@ -2321,9 +2421,10 @@ namespace ClaudeUsageTray.ViewModels;
         var mobileKey = BuildClaudeMobileAccountKey(accountKey, _claudeAccount.GetAccountUuid());
         if (IsMobileProviderVisible(UsageProviderKind.Claude))
         {
-            PublishMobile(UsageProviderKind.Claude, mobileKey, ClaudeMobileAccountLabel(mobileKey),
-                () => WithMobileCredits(CreateClaudeQuotaSnapshot(usage, modelLimits), ClaudeVm.CurrentConsoleCredits, null),
-                CreateLocalTotals(sessionStats), errorKind);
+            var publish = new ClaudeMobilePublish(mobileKey, ClaudeMobileAccountLabel(mobileKey), usage, modelLimits,
+                CreateLocalTotals(sessionStats), errorKind, DateTimeOffset.UtcNow, ClaudeVm.CurrentConsoleCredits);
+            _lastClaudeMobilePublish = publish;
+            PublishClaudeMobile(publish);
         }
         if (!IsAnySyncActive)
             return UsageSyncQuotaCandidates.None;
@@ -2342,6 +2443,7 @@ namespace ClaudeUsageTray.ViewModels;
             // Claude Code 에 로그인하지 않은 PC(계정 키 없음)도 그룹의 다른 PC 가 본 계정을 보여 준다(#223).
             var (todaySnapshots, quotaPool) = GatherSyncSnapshots(snapshot, UsageProviderKind.Claude, accountKey, today,
                 fallbackToAnyAccount: true);
+            MarkUsageSyncSucceeded(UsageProviderKind.Claude);
             AdoptSyncedClaudeAlias(mobileKey, quotaPool);
             mergedTotals = _usageSync.MergeLocalTotals(todaySnapshots, UsageSyncLocalTtl);
             // 신선한 값과 최후 폴백(로컬 API 가 실패/쿨다운 중일 때만 쓴다)을 함께 고른다.
@@ -2351,10 +2453,7 @@ namespace ClaudeUsageTray.ViewModels;
         }
         catch (Exception ex)
         {
-            UsageSyncStatusLabel = Loc.UsageSyncFailed(ex.Message);
-#if DEBUG
-            Debug.WriteLine($"[MainViewModel] Claude usage sync failed: {ex}");
-#endif
+            MarkUsageSyncFailed(UsageProviderKind.Claude, ex);
             return UsageSyncQuotaCandidates.None;
         }
     }
@@ -2381,30 +2480,33 @@ namespace ClaudeUsageTray.ViewModels;
 
         try
         {
+            // 폴더는 계정 없이 묶고(로그인 없는 PC 도 읽게), 다른 계정에 로그인한 PC 의 할당량은 계정 식별자 해시로 거른다(#113).
+            var accountIdHash = provider == UsageProviderKind.Codex
+                ? UsageSyncService.BuildAccountIdHash(provider, CodexUsageMonitor.GetCurrentAccountIdentity())
+                : null;
             var localSnapshot = _usageSync.CreateSnapshot(
                 provider,
                 null,
-                CreateProviderQuotaSnapshot(provider, snapshot),
+                CreateProviderSyncQuotaSnapshot(provider, snapshot),
                 CreateLocalTotals(snapshot),
                 ClassifyProviderError(snapshot.ErrorMessage));
+            localSnapshot.AccountIdHash = accountIdHash;
             var today = DateOnly.FromDateTime(DateTime.Now);
             var (todaySnapshots, quotaPool) = GatherSyncSnapshots(localSnapshot, provider, null, today, fallbackToAnyAccount: false);
+            MarkUsageSyncSucceeded(provider);
             return new UsageSyncProviderResult(
                 _usageSync.MergeLocalTotals(todaySnapshots, UsageSyncLocalTtl),
                 // 할당량은 합산하지 않는다 — 계정 단위 값이라 가장 최근에 관측한 PC 것을 쓴다.
                 // OpenCode 는 공식 웹 할당량만 공유한다.
                 UsageSyncSharesAccountQuota(provider)
                     ? _usageSync.SelectQuotaCandidates(
-                        SyncFolderOrEmpty, provider, null, today, quotaPool, UsageSyncQuotaTtl(provider))
+                        SyncFolderOrEmpty, provider, null, today, quotaPool, UsageSyncQuotaTtl(provider), accountIdHash)
                     : UsageSyncQuotaCandidates.None,
-                todaySnapshots);
+                [.. todaySnapshots.Where(s => UsageSyncService.IsSameAccountOrUnknown(s, accountIdHash))]);
         }
         catch (Exception ex)
         {
-            UsageSyncStatusLabel = Loc.UsageSyncFailed(ex.Message);
-#if DEBUG
-            Debug.WriteLine($"[MainViewModel] {provider} usage sync failed: {ex}");
-#endif
+            MarkUsageSyncFailed(provider, ex);
             return UsageSyncProviderResult.Empty;
         }
     }
@@ -2462,6 +2564,7 @@ namespace ClaudeUsageTray.ViewModels;
             ExtraHasLimit = extra?.IsEnabled == true && extraHasLimit,
             ExtraUsagePercent = extraUsagePercent,
             ExtraCreditsLabel = extraCreditsLabel,
+            ExtraUsage = ClaudeExtraUsageText.IsVisible(extra) ? UsageSyncExtraUsage.From(extra) : null,
             AdditionalQuotas = ToSyncAdditionalQuotas(modelLimits),
         };
     }
@@ -2475,10 +2578,46 @@ namespace ClaudeUsageTray.ViewModels;
     internal static UsageSyncQuotaSnapshot? WithMobileCredits(
         UsageSyncQuotaSnapshot? quota, ClaudeConsoleCredits? console, CodexCredits? codex)
     {
-        if (quota is null) return null;
+        if (console is null && codex is null) return quota;
+        // 할당량이 없어도(Codex 리셋 시각 없음·조회 실패) 크레딧은 보낸다(#367) — HasData=false 라 게이지는 없고, 피드는 직전 할당량이
+        // 있으면 그것을 잇는다(그 할당량에도 크레딧이 실려 있다). 직전 할당량이 없을 때만 크레딧 줄이 이 값으로 보인다.
+        quota ??= new UsageSyncQuotaSnapshot { HasData = false };
         quota.ConsoleCredits = UsageSyncConsoleCredits.From(console);
         quota.CodexCredits = UsageSyncCodexCredits.From(codex);
         return quota;
+    }
+
+    /// <summary>
+    /// 공유 폴더·PC 직접 동기화에 싣는 provider 할당량. Codex 는 이 PC 가 Direct API 로 읽은 크레딧 잔액도 싣는다(#353) —
+    /// 크레딧은 계정 단위라, Direct API 로 읽지 못한 PC(로그 폴백·로그인 없음)가 다른 PC 값을 보여 줄 수 있다.
+    /// 할당량(리셋 시각)이 없어도 크레딧만 담은 쿼터(HasData=false)로 보낸다.
+    /// </summary>
+    internal static UsageSyncQuotaSnapshot? CreateProviderSyncQuotaSnapshot(string provider, ProviderUsageSnapshot snapshot)
+    {
+        var quota = CreateProviderQuotaSnapshot(provider, snapshot);
+        if (provider != UsageProviderKind.Codex || snapshot.Credits is not { } credits) return quota;
+        quota ??= new UsageSyncQuotaSnapshot { HasData = false };
+        quota.CodexCredits = UsageSyncCodexCredits.From(credits);
+        return quota;
+    }
+
+    /// <summary>
+    /// 보여 줄 Codex 크레딧(#353). 이 PC 가 Direct API 로 읽었으면 없어도(null) 그것이 정답이다 — 지금 계정에 크레딧이 없다는 뜻.
+    /// 그렇지 않으면 같은 계정 PC 들의 동기화 값 중 가장 최근에 관측된 것(하루 안).
+    /// </summary>
+    internal static CodexCredits? SelectCodexCredits(
+        ProviderUsageSnapshot local, IEnumerable<UsageSyncSnapshot> syncedSnapshots, DateTimeOffset now)
+    {
+        if (local.DataSource == CodexUsageMonitor.DirectApiSource || local.Credits is not null)
+            return local.Credits;
+
+        return syncedSnapshots
+            .Where(s => s.Quota?.CodexCredits is not null)
+            .Select(s => (Credits: s.Quota!.CodexCredits!, ObservedAt: s.Quota.ObservedAtUtc ?? s.ObservedAtUtc))
+            .Where(c => c.ObservedAt <= now.AddMinutes(5) && now - c.ObservedAt <= UsageSyncService.LastResortMaxAge)
+            .OrderByDescending(c => c.ObservedAt)
+            .Select(c => new CodexCredits(c.Credits.Balance, c.Credits.Unlimited))
+            .FirstOrDefault();
     }
 
     private static UsageSyncAdditionalQuota[] ToSyncAdditionalQuotas(IEnumerable<AdditionalQuotaWindow> windows) =>
@@ -2703,12 +2842,14 @@ namespace ClaudeUsageTray.ViewModels;
         _lastKnownLongPercent = quota.LongUsagePercent;
         _lastKnownLongReset = ClaudeVm.LongReset;
 
-        _lastClaudeExtraUsage = null; // 다른 PC 가 만든 문구 — 원재료가 없어 언어가 바뀌어도 다시 만들지 않는다.
+        // 원재료가 실려 왔으면(#353) 이 PC 언어로 문구를 만들고, 언어를 바꿀 때도 그것으로 다시 만든다.
+        // 원재료가 없는 옛 PC 스냅샷이면 보낸 PC 가 만든 문구를 그대로 쓴다(언어가 바뀌어도 다음 조회까지 그대로).
+        _lastClaudeExtraUsage = quota.ExtraUsage?.ToExtraUsage();
         SetClaudeExtraUsage(
             quota.ExtraUsageEnabled,
             quota.ExtraHasLimit,
             quota.ExtraUsagePercent ?? 0,
-            quota.ExtraCreditsLabel);
+            _lastClaudeExtraUsage is { } syncedExtra ? ClaudeExtraUsageText.Describe(syncedExtra) : quota.ExtraCreditsLabel);
         SetClaudeExtraOnlyMode(ExtraUsageEnabled && ClaudeVm.ShortPercent >= 1.0);
 
         // 모델 한정 한도(#187)는 기본 창과 같은 조회에서 함께 온 값이라, 같은 스냅샷의 것을 그대로 쓴다
@@ -3440,6 +3581,8 @@ namespace ClaudeUsageTray.ViewModels;
             }
 
             ApplyCodexAdditionalLimits(SelectCodexAdditionalQuotas(CodexVm.LastSnapshot, sync.Snapshots, DateTimeOffset.Now));
+            // Direct API 로 읽지 못한 PC 도 같은 계정 PC 가 읽은 크레딧 잔액을 보인다(#353).
+            CodexVm.ApplyCredits(SelectCodexCredits(CodexVm.LastSnapshot, sync.Snapshots, DateTimeOffset.Now));
             RecomputeCodexTimeProgress(DateTimeOffset.Now);
             CodexInputLabel = CodexVm.InputLabel;
             CodexOutputLabel = CodexVm.OutputLabel;
@@ -4126,23 +4269,26 @@ namespace ClaudeUsageTray.ViewModels;
         try
         {
             var local = AntigravityVm.LastSnapshot;
+            // 휴대폰 피드와 같은 계정 키(로그인한 Google 계정 이메일, #362)의 해시를 싣고, 다른 계정 PC 의 값은 거른다(#363).
+            // 폴더는 계속 계정 없이 묶는다 — 로그인하지 않은 PC 가 읽을 수 있어야 하고, 예전 PC 와도 같은 폴더를 쓴다.
+            var accountIdHash = UsageSyncService.BuildAccountIdHash(
+                UsageProviderKind.Antigravity, AntigravityMobileAccountKey(local));
             var snapshot = _usageSync.CreateSnapshot(
                 UsageProviderKind.Antigravity,
                 null,
                 CreateAntigravityQuotaSnapshot(local),
                 new UsageSyncLocalTotals(),
                 local.HasData ? "" : ClassifyProviderError(local.ErrorMessage));
+            snapshot.AccountIdHash = accountIdHash;
             var today = DateOnly.FromDateTime(DateTime.Now);
             var (_, quotaPool) = GatherSyncSnapshots(snapshot, UsageProviderKind.Antigravity, null, today, fallbackToAnyAccount: false);
+            MarkUsageSyncSucceeded(UsageProviderKind.Antigravity);
             return _usageSync.SelectQuotaCandidates(
-                SyncFolderOrEmpty, UsageProviderKind.Antigravity, null, today, quotaPool, UsageSyncApiTtl);
+                SyncFolderOrEmpty, UsageProviderKind.Antigravity, null, today, quotaPool, UsageSyncApiTtl, accountIdHash);
         }
         catch (Exception ex)
         {
-            UsageSyncStatusLabel = Loc.UsageSyncFailed(ex.Message);
-#if DEBUG
-            Debug.WriteLine($"[MainViewModel] Antigravity usage sync failed: {ex}");
-#endif
+            MarkUsageSyncFailed(UsageProviderKind.Antigravity, ex);
             return UsageSyncQuotaCandidates.None;
         }
     }

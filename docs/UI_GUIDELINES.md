@@ -38,7 +38,7 @@
 2. **펼친 본문** — `Margin="10,6,10,0"`, 펼침 상태(`IsXxxFocused`)일 때만 보인다. 한 번에 한 섹션만 펼친다(`FocusedProvider`).
 3. 본문 순서: 등급 배지 → 게이지 행들 → 부가 줄(한도 도달·크레딧) → 안내 → 출처 노트(10pt `#5A5F7A`). 크레딧 줄은 Style 트리거에 자기 표시 설정(`ShowClaudeExtraCredits`·`ShowConsoleCredits`·`ShowCodexCredits`·`ShowAntigravityCredits`) False → Collapsed 를 넣어 설정 `크레딧 표시` 체크박스를 따른다(#354). 새 크레딧 줄은 설정·체크박스를 하나 더하고 `CreditRows_FollowTheirOwnDisplaySetting` 에 넣는다.
 4. 섹션 사이 간격은 바깥 StackPanel `Margin="0,0,0,8"`.
-5. **간단히 보기** 목록(`MiniUsageContent`, 작업 표시줄 위 고정)에도 같은 공급자 줄을 넣는다 — 이름 11pt 강조색 · 막대(스타일 기본 높이, 아래 시간선 틀 안) · 퍼센트 11pt. 막대의 시간선은 그 퍼센트를 낸 창의 것이다(여러 창을 묶은 값이면 `LeadRow` 처럼 값을 고른 행, #359).
+5. **간단히 보기** 목록(`MiniUsageContent`, 작업 표시줄 위 고정)에도 같은 공급자 줄을 넣는다 — 이름 11pt 강조색 · 막대(스타일 기본 높이, 아래 시간선 틀 안) · 퍼센트 11pt. 막대의 시간선은 그 퍼센트를 낸 창의 것이다(여러 창을 묶은 값이면 `LeadRow` 처럼 값을 고른 행, #359). 마커는 null 이 될 수 있는 행에 직접 묶지 않고 `MarkerRow`(행이 없으면 시간선 없는 빈 행 `QuotaGaugeRow.NoTimeline`)에 묶는다 — null 경로는 디버그 출력에 바인딩 진단을 남긴다(#361, `PopupBindingTraceTests`).
 
 ## 3. 게이지
 

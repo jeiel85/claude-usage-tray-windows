@@ -27,6 +27,14 @@ public class UsageResponse
     /// </summary>
     [JsonPropertyName("limits")]
     public JsonElement Limits { get; set; }
+
+    /// <summary>
+    /// 추가 사용 금액의 새 자리(<c>spend</c>, 2026-11-27 실측 — <c>spend.limit.amount_minor</c> 가 <c>extra_usage.monthly_limit</c> 와 같은 값).
+    /// 전체 모양의 실측 샘플이 없어 읽어서 그리지는 않고, <see cref="Services.ClaudeUsageShape"/> 가 <c>extra_usage</c> 가 빠지고
+    /// 이것만 오는 변화를 감지하는 데만 쓴다(#353).
+    /// </summary>
+    [JsonPropertyName("spend")]
+    public JsonElement Spend { get; set; }
 }
 
 public class UsageWindow
@@ -82,6 +90,10 @@ public class ExtraUsage
     /// <summary>추가 사용을 한 번이라도 켰던 계정인가 — 꺼져 있어도 줄을 보일지 가르는 기준(#351).</summary>
     [JsonPropertyName("credits_ever_enabled")]
     public bool CreditsEverEnabled { get; set; }
+
+    /// <summary>속성으로 받지 않은 필드 — 형식 변화 감지용(<see cref="Services.ClaudeUsageShape"/>, #361: 기간 필드가 생기는지).</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
 
 public class SessionStats

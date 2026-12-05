@@ -109,8 +109,12 @@ public class UsageApiService
 
             ResetFailureBackoff();
             LastError = null;
-            return JsonSerializer.Deserialize<UsageResponse>(LastRawResponse,
+            var usage = JsonSerializer.Deserialize<UsageResponse>(LastRawResponse,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            // 응답 모양이 바뀌어 줄·시간선이 조용히 사라지는 경우를 진단 로그에 한 번 남긴다(#353, #361).
+            foreach (var (key, message) in ClaudeUsageShape.Describe(usage))
+                DiagnosticLog.Once(key, message);
+            return usage;
         }
         catch (Exception ex)
         {

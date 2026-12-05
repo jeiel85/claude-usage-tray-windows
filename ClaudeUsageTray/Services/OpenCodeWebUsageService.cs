@@ -4,8 +4,6 @@ using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Threading;
 using ClaudeUsageTray.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -57,7 +55,7 @@ public sealed class OpenCodeWebUsageService : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _dataRoot;
     private readonly string _orgIdPath;
-    private readonly Dictionary<string, TaskCompletionSource<ConsoleResponse>> _pendingFetches = new();
+    private readonly WebDocumentFetcher _fetcher = new(IsConsoleOrigin, ConsoleFetchTimeout, "OpenCode console");
     private Window? _window;
     private WebView2? _webView;
     private bool _allowClose;
@@ -189,32 +187,7 @@ public sealed class OpenCodeWebUsageService : IDisposable
         await EnsureWebViewAsync(interactive);
         if (_window == null || _webView?.CoreWebView2 == null) return OpenCodeWebReadResult.Unavailable;
 
-        if (interactive)
-        {
-            var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-            var dpi = VisualTreeHelper.GetDpi(_window);
-            var workingArea = new Rect(
-                screen.WorkingArea.Left / dpi.DpiScaleX,
-                screen.WorkingArea.Top / dpi.DpiScaleY,
-                screen.WorkingArea.Width / dpi.DpiScaleX,
-                screen.WorkingArea.Height / dpi.DpiScaleY);
-            var bounds = CenterWithinWorkArea(workingArea, new System.Windows.Size(_window.Width, _window.Height));
-
-            _window.WindowState = WindowState.Normal;
-            _window.Width = bounds.Width;
-            _window.Height = bounds.Height;
-            _window.Left = bounds.Left;
-            _window.Top = bounds.Top;
-            _window.Opacity = 1;
-            _window.ShowInTaskbar = true;
-            _window.Topmost = true;
-            _window.Show();
-            _window.Activate();
-            _ = _window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
-            {
-                if (_window != null) _window.Topmost = false;
-            });
-        }
+        if (interactive) WebDocumentFetcher.ShowLoginWindow(_window);
 
         var timeout = interactive ? TimeSpan.FromMinutes(3) : TimeSpan.FromSeconds(20);
         using var cts = new CancellationTokenSource(timeout);
@@ -234,8 +207,7 @@ public sealed class OpenCodeWebUsageService : IDisposable
         finally
         {
             _activeRead = null;
-            foreach (var pending in _pendingFetches.Values) pending.TrySetResult(ConsoleResponse.NoResponse);
-            _pendingFetches.Clear();
+            _fetcher.AbandonPending();
             // 앱 종료(Dispose)로 취소됐으면 창은 이미 닫혀 null 이다.
             if (_window is { IsVisible: true } window) window.Hide();
         }
@@ -311,103 +283,26 @@ public sealed class OpenCodeWebUsageService : IDisposable
     private async Task<bool> OpenConsoleDocumentAsync(Uri uri, CancellationToken cancellationToken)
     {
         var core = _webView!.CoreWebView2;
-        var completion = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        ulong? navigationId = null;
-
-        // 직전 문서의 늦은 탐색이 끝나며 오는 완료 이벤트를 이번 탐색으로 착각하지 않도록 ID 로 짝짓는다.
-        void OnStarting(object? sender, CoreWebView2NavigationStartingEventArgs args)
+        var args = await WebDocumentFetcher.NavigateAsync(core, uri, cancellationToken);
+        if (args.HttpStatusCode == 0)
         {
-            if (navigationId == null && args.Uri == uri.AbsoluteUri) navigationId = args.NavigationId;
+            LastError = Loc.OpenCodeWebNavigationFailed(args.WebErrorStatus.ToString());
+            return false;
         }
-
-        void OnCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs args)
+        if (!IsConsoleOrigin(core.Source))
         {
-            if (args.NavigationId == navigationId) completion.TrySetResult(args);
+            LastError = Loc.OpenCodeWebQuotaNotFound(SafeSource(core.Source));
+            return false;
         }
-
-        core.NavigationStarting += OnStarting;
-        core.NavigationCompleted += OnCompleted;
-        try
-        {
-            // Source dependency property에 현재 주소와 같은 값을 다시 넣으면 WPF가 변경으로 보지 않아
-            // 탐색 이벤트가 발생하지 않는다(#130). CoreWebView2에 매번 명시적으로 탐색을 요청한다.
-            core.Navigate(uri.AbsoluteUri);
-            using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
-            var args = await completion.Task;
-            if (args.HttpStatusCode == 0)
-            {
-                LastError = Loc.OpenCodeWebNavigationFailed(args.WebErrorStatus.ToString());
-                return false;
-            }
-            if (!IsConsoleOrigin(core.Source))
-            {
-                LastError = Loc.OpenCodeWebQuotaNotFound(SafeSource(core.Source));
-                return false;
-            }
-            return true;
-        }
-        finally
-        {
-            core.NavigationStarting -= OnStarting;
-            core.NavigationCompleted -= OnCompleted;
-        }
+        return true;
     }
 
     /// <summary>
     /// 지금 열린 opencode.ai 문서 안에서 콘솔 API 하나를 부르고, 결과를 웹 메시지로 받는다.
     /// 응답을 못 받으면(네트워크·시간 초과·문서 전환) 상태 0 을 돌려준다.
     /// </summary>
-    private async Task<ConsoleResponse> FetchConsoleAsync(string path, string? orgId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var core = _webView?.CoreWebView2;
-        if (core == null || !IsConsoleOrigin(core.Source)) return ConsoleResponse.NoResponse;
-
-        var id = Guid.NewGuid().ToString("N");
-        var completion = new TaskCompletionSource<ConsoleResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pendingFetches[id] = completion;
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(ConsoleFetchTimeout);
-            using var registration = timeout.Token.Register(() => completion.TrySetResult(ConsoleResponse.NoResponse));
-            try
-            {
-                await core.ExecuteScriptAsync(BuildFetchScript(id, ConsoleApiBase + path, orgId));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // 문서 교체·렌더러 재시작 중 실행이 거절될 수 있다. 로그인 창이 이 한 번 때문에 닫히지 않도록
-                // 응답 없음으로 돌려 다음 확인에서 다시 본다.
-                Trace.TraceWarning($"OpenCode console script could not run: {ex.Message}");
-                return ConsoleResponse.NoResponse;
-            }
-            var response = await completion.Task;
-            cancellationToken.ThrowIfCancellationRequested();
-            return response;
-        }
-        finally
-        {
-            _pendingFetches.Remove(id);
-        }
-    }
-
-    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
-    {
-        if (!IsConsoleOrigin(args.Source)) return;
-        string message;
-        try
-        {
-            message = args.TryGetWebMessageAsString();
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-        if (ParseFetchMessage(message) is { } fetched && _pendingFetches.Remove(fetched.Id, out var completion))
-            completion.TrySetResult(fetched.Response);
-    }
+    private Task<ConsoleResponse> FetchConsoleAsync(string path, string? orgId, CancellationToken cancellationToken) =>
+        _fetcher.FetchAsync(_webView?.CoreWebView2, id => BuildFetchScript(id, ConsoleApiBase + path, orgId), cancellationToken);
 
     /// <summary>
     /// 문서 안에서 실행할 fetch 스크립트. 값은 JSON 으로 넣어 따옴표가 섞여도 깨지지 않게 하고, 주소는
@@ -433,29 +328,6 @@ public sealed class OpenCodeWebUsageService : IDisposable
                 .catch(() => post(0, ""));
             })();
             """;
-    }
-
-    internal static (string Id, ConsoleResponse Response)? ParseFetchMessage(string? message)
-    {
-        if (string.IsNullOrWhiteSpace(message)) return null;
-        try
-        {
-            using var document = JsonDocument.Parse(message);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String
-                || !root.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Number
-                || !status.TryGetInt32(out var code))
-                return null;
-            var body = root.TryGetProperty("body", out var text) && text.ValueKind == JsonValueKind.String
-                ? text.GetString() ?? ""
-                : "";
-            return (id.GetString()!, new ConsoleResponse(code, body));
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     /// <summary>
@@ -790,19 +662,8 @@ public sealed class OpenCodeWebUsageService : IDisposable
         _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
         _webView.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
         _webView.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
-        _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        _webView.CoreWebView2.WebMessageReceived += _fetcher.OnWebMessageReceived;
         if (!interactive) _window.Hide();
-    }
-
-    internal static Rect CenterWithinWorkArea(Rect workArea, System.Windows.Size requestedSize)
-    {
-        var width = Math.Min(requestedSize.Width, workArea.Width);
-        var height = Math.Min(requestedSize.Height, workArea.Height);
-        return new Rect(
-            workArea.Left + Math.Max(0, (workArea.Width - width) / 2),
-            workArea.Top + Math.Max(0, (workArea.Height - height) / 2),
-            width,
-            height);
     }
 
     /// <summary>콘솔 API 를 쿠키와 함께 부를 수 있는 문서인가 — https://opencode.ai 의 기본 포트만 허용한다.</summary>
@@ -816,6 +677,58 @@ public sealed class OpenCodeWebUsageService : IDisposable
         Uri.TryCreate(source, UriKind.Absolute, out var uri) ? $"{uri.Host}{uri.AbsolutePath}" : "?";
 
     internal static bool IsValidOrgId(string? orgId) => orgId != null && OrgIdPattern.IsMatch(orgId);
+
+    /// <summary>
+    /// 연결을 끊는다(#118) — 저장한 작업공간·읽어 둔 값과 앱 전용 세션 쿠키를 지운다. 다른 계정으로 바꾸려면 끊고 다시 로그인한다.
+    /// 브라우저의 OpenCode 로그인에는 영향이 없다(브라우저 쿠키는 처음부터 쓰지 않는다).
+    /// </summary>
+    public async Task DisconnectAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            _orgId = null;
+            _cachedUsage = null;
+            _cacheExpiresAt = default;
+            _retryAfter = default;
+            _lastFailureState = OpenCodeWebSessionState.Unknown;
+            _lastInactive = null;
+            _consecutiveUnavailable = 0;
+            LastError = null;
+            try
+            {
+                if (File.Exists(_orgIdPath)) File.Delete(_orgIdPath);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"OpenCode console workspace file could not be removed: {ex.Message}");
+            }
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            var cleared = dispatcher != null && await dispatcher.InvokeAsync(() =>
+            {
+                if (_webView?.CoreWebView2 is not { } core) return false;
+                core.CookieManager.DeleteAllCookies();
+                return true;
+            });
+            // 이번 실행에서 WebView2 를 만든 적이 없으면 폴더가 잠겨 있지 않다 — 세션 데이터를 통째로 지운다.
+            if (!cleared)
+            {
+                try
+                {
+                    if (Directory.Exists(_dataRoot)) Directory.Delete(_dataRoot, recursive: true);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceWarning($"OpenCode web session folder could not be removed: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            if (!_disposed) _gate.Release();
+        }
+    }
 
     internal static string? ReadOrgId(string path)
     {
@@ -884,12 +797,6 @@ public sealed class OpenCodeWebUsageService : IDisposable
             _window = null;
         });
     }
-}
-
-/// <summary>콘솔 API 한 번의 응답. 네트워크·시간 초과·문서 전환으로 응답을 못 받았으면 상태 0.</summary>
-internal readonly record struct ConsoleResponse(int Status, string Body)
-{
-    public static ConsoleResponse NoResponse => new(0, "");
 }
 
 internal enum ConsoleReadKind

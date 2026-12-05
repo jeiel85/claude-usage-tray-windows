@@ -87,8 +87,11 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Null((credits with { GrantedAt = expires }).TimeProgress(expires.AddDays(-1)));
     }
 
+    // #361: 예전 이름 GrantTimeComesFromTheTrancheThatSetsTheExpiry 는 기간이 다른 두 항목에서도 먼저 만료되는 항목의 지급 시각을
+    // 시간선으로 썼다 — 막대(두 항목 합계의 쓴 비율)와 다른 기준이라 페이스 비교가 틀린다(하드닝 #361 첫 항목). 기대값을 고쳐
+    // 기간이 섞이면 시간선을 숨기도록 바꿨다. 만료일 문구는 그대로다.
     [Fact]
-    public void GrantTimeComesFromTheTrancheThatSetsTheExpiry()
+    public void MixedGrantWindowsHideTheTimelineButKeepTheExpiry()
     {
         const string json = """
             {"promo_tranches":[
@@ -99,7 +102,24 @@ public class ClaudeConsoleCreditServiceTests
         Assert.True(ClaudeConsoleCreditService.TryParseCredits(json, Now, out var credits));
 
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), credits!.ExpiresAt);
-        Assert.Equal(new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero), credits.GrantedAt);
+        Assert.Null(credits.GrantedAt);
+        Assert.Null(credits.TimeProgress(new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void SameGrantWindowKeepsTheTimeline()
+    {
+        // 같은 날 같은 기간으로 나뉘어 지급된 항목들 — 막대와 시간선이 같은 기간을 말한다.
+        const string json = """
+            {"promo_tranches":[
+              {"currency":"USD","expires_at":"2026-12-10T00:00:00Z","granted_at":"2026-11-10T00:00:00Z","remaining_amount_minor_units":5000,"granted_amount_minor_units":5000},
+              {"currency":"USD","expires_at":"2026-12-10T00:00:00Z","granted_at":"2026-11-10T00:00:00Z","remaining_amount_minor_units":0,"granted_amount_minor_units":5000}]}
+            """;
+
+        Assert.True(ClaudeConsoleCreditService.TryParseCredits(json, Now, out var credits));
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero), credits!.GrantedAt);
+        Assert.Equal(0.5, credits.UsedFraction, 6);
     }
 
     [Fact]
@@ -247,6 +267,41 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Equal(ClaudeConsoleSessionState.Unavailable, outcome.State);
     }
 
+    /// <summary>#356: promo_tranches 가 사라지는 등 형식이 바뀌면 "HTTP 200"·"API 조직 없음" 이 아니라 형식 변화로 안내한다.</summary>
+    [Fact]
+    public async Task ChangedResponseFormatIsReportedAsSuch()
+    {
+        const string changed = """{"credit_grants":[{"amount":100}]}""";
+        var expected = InLanguageValue("en", () => Loc.ConsoleCreditsReadFailed("unexpected format"));
+
+        foreach (var saved in new[] { null, ApiOrg })
+        {
+            var outcome = await InLanguageAsync("en", () => ClaudeConsoleCreditService.ReadCreditsAsync(Server(new()
+            {
+                [ClaudeConsoleCreditService.OrganizationsPath] = new(200, OrganizationsJson),
+                [ClaudeConsoleCreditService.CreditsPath(ChatOrg)] = new(403, PermissionDeniedBody),
+                [ClaudeConsoleCreditService.CreditsPath(ApiOrg)] = new(200, changed),
+            }), saved, Now));
+
+            Assert.Equal(ClaudeConsoleSessionState.Unavailable, outcome.State);
+            Assert.Equal(expected, outcome.Error);
+        }
+    }
+
+    private static T InLanguageValue<T>(string lang, Func<T> read)
+    {
+        var original = Loc.CurrentLang;
+        try { Loc.SetLanguage(lang); return read(); }
+        finally { Loc.SetLanguage(original); }
+    }
+
+    private static async Task<T> InLanguageAsync<T>(string lang, Func<Task<T>> read)
+    {
+        var original = Loc.CurrentLang;
+        try { Loc.SetLanguage(lang); return await read(); }
+        finally { Loc.SetLanguage(original); }
+    }
+
     [Fact]
     public async Task NoResponseIsUnavailable()
     {
@@ -342,6 +397,44 @@ public class ClaudeConsoleCreditServiceTests
         Assert.False(vm.ConsoleCreditsVisible);
         Assert.Equal("", vm.ConsoleCreditsLabel);
         Assert.False(vm.HasConsoleCreditsTimeline);
+    }
+
+    [Fact]
+    public void ViewModelKeepsLastCreditsThroughATemporaryFailure()
+    {
+        // #367: 일시 실패(Unavailable)마다 줄·휴대폰 크레딧이 사라졌다 나타나면 안 된다.
+        var vm = new ClaudeViewModel();
+        var credits = new ClaudeConsoleCredits(5780, 10000, 2, "USD", null);
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.Ok(credits));
+
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.Unavailable);
+        Assert.True(vm.ConsoleCreditsVisible);
+        Assert.Same(credits, vm.CurrentConsoleCredits);
+
+        // 로그아웃은 일시 실패가 아니다 — 그대로 반영한다.
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.SignedOut);
+        Assert.False(vm.ConsoleCreditsVisible);
+        Assert.Null(vm.CurrentConsoleCredits);
+
+        // Ok 를 한 번도 받지 못한 상태의 실패는 보일 값이 없다.
+        var fresh = new ClaudeViewModel();
+        fresh.ApplyConsoleCredits(ClaudeConsoleReadResult.Unavailable);
+        Assert.False(fresh.ConsoleCreditsVisible);
+    }
+
+    [Fact]
+    public void ReconnectErrorStaysUntilANewResultArrives()
+    {
+        // #356: 팝업 '다시 연결' 실패 이유는 다음 조회가 같은 로그아웃 상태면 남고, 연결되면 지운다.
+        var vm = new ClaudeViewModel();
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.SignedOut);
+        vm.ConsoleReconnectError = "Sign-in was not completed. Try again.";
+
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.SignedOut);
+        Assert.Equal("Sign-in was not completed. Try again.", vm.ConsoleReconnectError);
+
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.Ok(new ClaudeConsoleCredits(1, 2, 2, "USD", null)));
+        Assert.Equal("", vm.ConsoleReconnectError);
     }
 
     [Fact]

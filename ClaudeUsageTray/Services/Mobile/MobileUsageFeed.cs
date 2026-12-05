@@ -68,11 +68,27 @@ public sealed class MobileUsageFeed
                 && string.Equals(previous.AccountKey, entry.AccountKey, StringComparison.Ordinal)
                 && _time.GetUtcNow() - previousObservedAt <= MaxAge)
             {
-                entry = entry with { Quota = previousQuota };
+                entry = entry with { Quota = WithIncomingCredits(previousQuota, entry.Quota) };
             }
             _entries[entry.Provider] = entry;
             Notify();
         }
+    }
+
+    /// <summary>
+    /// 이어 붙이는 직전 쿼터에 이번에 새로 읽은 크레딧을 얹는다(#367) — 할당량 조회는 실패했어도 Console·Codex 크레딧은
+    /// 따로 읽혀 크레딧만 담긴 쿼터(HasData=false)로 온다. 직전 쿼터를 그대로 이으면 그 안의 옛 크레딧이 보인다.
+    /// 직전 쿼터 객체는 이미 보낸 항목이 들고 있으므로 고치지 않고 복사본에 얹는다. 새 크레딧이 없으면 직전 값 그대로.
+    /// </summary>
+    private static Models.UsageSyncQuotaSnapshot WithIncomingCredits(
+        Models.UsageSyncQuotaSnapshot previous, Models.UsageSyncQuotaSnapshot? incoming)
+    {
+        if (incoming is null || (incoming.ConsoleCredits is null && incoming.CodexCredits is null))
+            return previous;
+        var copy = previous.ShallowCopy();
+        copy.ConsoleCredits = incoming.ConsoleCredits ?? previous.ConsoleCredits;
+        copy.CodexCredits = incoming.CodexCredits ?? previous.CodexCredits;
+        return copy;
     }
 
     /// <summary>provider 하나를 뺀다(DeepSeek 키를 지웠을 때, #318).</summary>

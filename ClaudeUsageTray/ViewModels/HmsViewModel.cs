@@ -63,6 +63,9 @@ public sealed partial class HmsViewModel : ObservableObject
     /// <summary>접힌 줄 막대가 보여 주는 행 — 그 행의 시간선을 같이 그린다(#359). 없으면 null(마커 숨김).</summary>
     public QuotaGaugeRow? LeadRow => Rows.Count > 0 ? Rows[0] : null;
 
+    /// <summary>간단히 보기 마커가 묶는 행 — 행이 없으면 시간선 없는 빈 행(#361, null 경로 바인딩 진단 방지).</summary>
+    public QuotaGaugeRow MarkerRow => LeadRow ?? QuotaGaugeRow.NoTimeline;
+
     public string SourceNote => Loc.HmsSourceNote;
 
     partial void OnRowsChanged(IReadOnlyList<QuotaGaugeRow> value)
@@ -72,6 +75,7 @@ public sealed partial class HmsViewModel : ObservableObject
         OnPropertyChanged(nameof(PercentLabel));
         OnPropertyChanged(nameof(Percent));
         OnPropertyChanged(nameof(LeadRow));
+        OnPropertyChanged(nameof(MarkerRow));
     }
 
     partial void OnNoticeChanged(string value) => OnPropertyChanged(nameof(HasContent));

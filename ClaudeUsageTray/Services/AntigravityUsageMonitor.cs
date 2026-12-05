@@ -157,6 +157,10 @@ public sealed class AntigravityUsageMonitor : IDisposable
         var buckets = ParseSummary(summaryDoc);
         if (buckets.Count == 0)
             return Failure("retrieveUserQuotaSummary returned no usable buckets", cred.AccountEmail);
+        // 모르는 창 종류는 시간선 없이 그려진다(위치를 지어내지 않음) — 회귀인지 새 창인지 가릴 수 있게 한 번 남긴다(#141).
+        foreach (var unknown in UnknownWindows(buckets))
+            DiagnosticLog.Once("antigravity-window:" + unknown,
+                $"Antigravity: 모르는 창 '{unknown}' — 시간선 마커 없이 표시(ResolveWindowLength 에 추가 검토, #141).");
 
         var tier = tierDoc is null ? CodeAssistTier.Empty : ParseCodeAssistTier(tierDoc);
 
@@ -393,6 +397,15 @@ public sealed class AntigravityUsageMonitor : IDisposable
             return trimmed[GroupModelsPrefix.Length..].Trim();
         return trimmed;
     }
+
+    /// <summary>
+    /// 창 길이를 모르는 버킷의 창 이름(#141) — 서버가 준 <c>window</c>, 없으면 버킷 ID("bucket:…"). 중복 없이.
+    /// </summary>
+    internal static IReadOnlyList<string> UnknownWindows(IEnumerable<AntigravityModelQuota> buckets) =>
+        [.. buckets
+            .Where(b => ResolveWindowLength(b.TokenType, b.ModelId) is null)
+            .Select(b => string.IsNullOrWhiteSpace(b.TokenType) ? "bucket:" + b.ModelId.Trim() : b.TokenType.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal)];
 
     /// <summary>창 문자열("weekly"·"5h") 또는 버킷 ID 접미사에서 알려진 창 길이를 반환. 모르면 null.</summary>
     internal static TimeSpan? ResolveWindowLength(string? window, string? bucketId)
