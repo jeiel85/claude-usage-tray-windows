@@ -1936,7 +1936,49 @@ namespace ClaudeUsageTray.ViewModels;
     {
         if (_consoleCredits == null) return;
         var result = await _consoleCredits.TryGetCreditsAsync();
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ClaudeVm.ApplyConsoleCredits(result));
+        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ApplyConsoleCreditsResult(result));
+    }
+
+    private void ApplyConsoleCreditsResult(ClaudeConsoleReadResult result)
+    {
+        ClaudeVm.ApplyConsoleCredits(result);
+        RepublishClaudeMobileIfConsoleCreditsChanged();
+    }
+
+    /// <summary>
+    /// 휴대폰 Claude 피드에 마지막으로 실은 재료(#367). Console 크레딧은 Claude 사용량과 따로(병렬로) 읽히므로, 크레딧만 바뀌었을 때
+    /// 다음 Claude 갱신(최대 한 주기)을 기다리지 않고 같은 재료에 새 크레딧을 얹어 다시 보낸다.
+    /// </summary>
+    private sealed record ClaudeMobilePublish(
+        string? AccountKey,
+        string AccountLabel,
+        UsageResponse? Usage,
+        IReadOnlyList<AdditionalQuotaWindow> ModelLimits,
+        UsageSyncLocalTotals? Today,
+        string ErrorKind,
+        DateTimeOffset QuotaObservedAtUtc,
+        ClaudeConsoleCredits? ConsoleCredits);
+
+    private ClaudeMobilePublish? _lastClaudeMobilePublish;
+
+    private void PublishClaudeMobile(ClaudeMobilePublish publish) =>
+        PublishMobile(UsageProviderKind.Claude, publish.AccountKey, publish.AccountLabel, () =>
+        {
+            var quota = CreateClaudeQuotaSnapshot(publish.Usage, publish.ModelLimits);
+            // 다시 보낼 때도 할당량은 처음 읽은 시각 그대로 — 새로 찍으면 휴대폰이 낡은 값을 "방금 관측" 으로 고른다.
+            if (quota is { HasData: true }) quota.ObservedAtUtc = publish.QuotaObservedAtUtc;
+            return WithMobileCredits(quota, publish.ConsoleCredits, null);
+        }, publish.Today, publish.ErrorKind);
+
+    /// <summary>Console 크레딧이 마지막으로 휴대폰에 보낸 값과 다르면 Claude 피드를 바로 다시 보낸다(#367). UI 스레드에서 부른다.</summary>
+    private void RepublishClaudeMobileIfConsoleCreditsChanged()
+    {
+        if (_lastClaudeMobilePublish is not { } last || !IsMobileProviderVisible(UsageProviderKind.Claude)) return;
+        var current = ClaudeVm.CurrentConsoleCredits;
+        if (Equals(last.ConsoleCredits, current)) return;
+        var updated = last with { ConsoleCredits = current };
+        _lastClaudeMobilePublish = updated;
+        PublishClaudeMobile(updated);
     }
 
     /// <summary>이 PC 에서 Console 크레딧을 연결해 두었는가 — 설정 화면의 상태 문구용.</summary>
@@ -1951,7 +1993,7 @@ namespace ClaudeUsageTray.ViewModels;
         var result = await _consoleCredits.TryGetCreditsAsync(interactive: true);
         if (result.State != ClaudeConsoleSessionState.Ok)
             return _consoleCredits.LastError ?? Loc.ConsoleConnectCancelled;
-        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ClaudeVm.ApplyConsoleCredits(result));
+        await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ApplyConsoleCreditsResult(result));
         return null;
     }
 
@@ -1960,7 +2002,7 @@ namespace ClaudeUsageTray.ViewModels;
         if (_consoleCredits == null) return;
         await _consoleCredits.DisconnectAsync();
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(
-            () => ClaudeVm.ApplyConsoleCredits(ClaudeConsoleReadResult.NotConnected));
+            () => ApplyConsoleCreditsResult(ClaudeConsoleReadResult.NotConnected));
     }
 
     /// <summary>DeepSeek(100milionseek) 일일 한도를 읽고 휴대폰 피드에 싣는다(#318).</summary>
@@ -2239,9 +2281,10 @@ namespace ClaudeUsageTray.ViewModels;
         var mobileKey = BuildClaudeMobileAccountKey(accountKey, _claudeAccount.GetAccountUuid());
         if (IsMobileProviderVisible(UsageProviderKind.Claude))
         {
-            PublishMobile(UsageProviderKind.Claude, mobileKey, ClaudeMobileAccountLabel(mobileKey),
-                () => WithMobileCredits(CreateClaudeQuotaSnapshot(usage, modelLimits), ClaudeVm.CurrentConsoleCredits, null),
-                CreateLocalTotals(sessionStats), errorKind);
+            var publish = new ClaudeMobilePublish(mobileKey, ClaudeMobileAccountLabel(mobileKey), usage, modelLimits,
+                CreateLocalTotals(sessionStats), errorKind, DateTimeOffset.UtcNow, ClaudeVm.CurrentConsoleCredits);
+            _lastClaudeMobilePublish = publish;
+            PublishClaudeMobile(publish);
         }
         if (!IsAnySyncActive)
             return UsageSyncQuotaCandidates.None;
@@ -2381,6 +2424,7 @@ namespace ClaudeUsageTray.ViewModels;
             ExtraHasLimit = extra?.IsEnabled == true && extraHasLimit,
             ExtraUsagePercent = extraUsagePercent,
             ExtraCreditsLabel = extraCreditsLabel,
+            ExtraUsage = ClaudeExtraUsageText.IsVisible(extra) ? UsageSyncExtraUsage.From(extra) : null,
             AdditionalQuotas = ToSyncAdditionalQuotas(modelLimits),
         };
     }
@@ -2658,12 +2702,14 @@ namespace ClaudeUsageTray.ViewModels;
         _lastKnownLongPercent = quota.LongUsagePercent;
         _lastKnownLongReset = ClaudeVm.LongReset;
 
-        _lastClaudeExtraUsage = null; // 다른 PC 가 만든 문구 — 원재료가 없어 언어가 바뀌어도 다시 만들지 않는다.
+        // 원재료가 실려 왔으면(#353) 이 PC 언어로 문구를 만들고, 언어를 바꿀 때도 그것으로 다시 만든다.
+        // 원재료가 없는 옛 PC 스냅샷이면 보낸 PC 가 만든 문구를 그대로 쓴다(언어가 바뀌어도 다음 조회까지 그대로).
+        _lastClaudeExtraUsage = quota.ExtraUsage?.ToExtraUsage();
         SetClaudeExtraUsage(
             quota.ExtraUsageEnabled,
             quota.ExtraHasLimit,
             quota.ExtraUsagePercent ?? 0,
-            quota.ExtraCreditsLabel);
+            _lastClaudeExtraUsage is { } syncedExtra ? ClaudeExtraUsageText.Describe(syncedExtra) : quota.ExtraCreditsLabel);
         SetClaudeExtraOnlyMode(ExtraUsageEnabled && ClaudeVm.ShortPercent >= 1.0);
 
         // 모델 한정 한도(#187)는 기본 창과 같은 조회에서 함께 온 값이라, 같은 스냅샷의 것을 그대로 쓴다

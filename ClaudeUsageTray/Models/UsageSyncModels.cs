@@ -76,6 +76,13 @@ public sealed class UsageSyncQuotaSnapshot
     public bool ExtraUsageEnabled { get; set; }
     public bool ExtraHasLimit { get; set; }
     public string ExtraCreditsLabel { get; set; } = "";
+
+    /// <summary>
+    /// Claude <c>extra_usage</c> 원재료(#353). 받는 PC 가 <see cref="ExtraCreditsLabel"/>(보낸 PC 의 언어로 만든 완성 문구) 대신
+    /// 자기 언어로 문구를 만들고, 언어를 바꾸면 다음 조회를 기다리지 않고 다시 만든다. 줄을 보이지 않을 계정이거나
+    /// 이 필드가 없던 버전이 올린 스냅샷이면 null — 그때는 <see cref="ExtraCreditsLabel"/> 을 그대로 쓴다.
+    /// </summary>
+    public UsageSyncExtraUsage? ExtraUsage { get; set; }
     public string PlanType { get; set; } = "";
 
     // 창 길이 — 시간선 마커 위치는 (리셋 시각 - 창 길이) 로 역산하므로 받는 쪽에서도 반드시 필요하다.
@@ -114,6 +121,52 @@ public sealed class UsageSyncQuotaSnapshot
     /// 같은 계정 PC 의 값을 보인다. 이 PC 가 Direct API 로 읽지 못했으면 null.
     /// </summary>
     public UsageSyncCodexCredits? CodexCredits { get; set; }
+
+    /// <summary>얕은 복사 — 배열·하위 객체는 함께 쓴다(이 타입을 다루는 코드는 그것들을 고치지 않고 새로 만든다).</summary>
+    public UsageSyncQuotaSnapshot ShallowCopy() => (UsageSyncQuotaSnapshot)MemberwiseClone();
+}
+
+/// <summary>Claude 추가 사용 원재료 — <see cref="Models.ExtraUsage"/> 의 표시에 쓰는 값만(금액은 통화 최소 단위).</summary>
+public sealed class UsageSyncExtraUsage
+{
+    public bool IsEnabled { get; set; }
+    public double? Utilization { get; set; }
+    public double? UsedCredits { get; set; }
+    public double? MonthlyLimit { get; set; }
+    public string? Currency { get; set; }
+    public int? DecimalPlaces { get; set; }
+    public string? DisabledReason { get; set; }
+    public bool UserDisabled { get; set; }
+    public bool SpendLimitReached { get; set; }
+    public bool CreditsEverEnabled { get; set; }
+
+    public static UsageSyncExtraUsage? From(ExtraUsage? extra) => extra is null ? null : new()
+    {
+        IsEnabled = extra.IsEnabled,
+        Utilization = extra.Utilization,
+        UsedCredits = extra.UsedCredits,
+        MonthlyLimit = extra.MonthlyLimit,
+        Currency = extra.Currency,
+        DecimalPlaces = extra.DecimalPlaces,
+        DisabledReason = extra.DisabledReason,
+        UserDisabled = extra.UserDisabled,
+        SpendLimitReached = extra.SpendLimitReached,
+        CreditsEverEnabled = extra.CreditsEverEnabled,
+    };
+
+    public ExtraUsage ToExtraUsage() => new()
+    {
+        IsEnabled = IsEnabled,
+        Utilization = Utilization,
+        UsedCredits = UsedCredits,
+        MonthlyLimit = MonthlyLimit,
+        Currency = Currency,
+        DecimalPlaces = DecimalPlaces,
+        DisabledReason = DisabledReason,
+        UserDisabled = UserDisabled,
+        SpendLimitReached = SpendLimitReached,
+        CreditsEverEnabled = CreditsEverEnabled,
+    };
 }
 
 /// <summary>Console 프로모션 크레딧 합계 — <see cref="ClaudeConsoleCredits"/> 와 같은 값(금액은 통화 최소 단위).</summary>

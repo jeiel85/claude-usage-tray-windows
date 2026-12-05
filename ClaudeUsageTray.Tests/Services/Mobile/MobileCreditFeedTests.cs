@@ -1,12 +1,13 @@
 using ClaudeUsageTray.Models;
+using ClaudeUsageTray.Services.Mobile;
 using ClaudeUsageTray.ViewModels;
 using Xunit;
 
 namespace ClaudeUsageTray.Tests.Services.Mobile;
 
 /// <summary>
-/// 휴대폰 피드의 크레딧(#365). PC 팝업에만 있던 Console 크레딧·Codex 크레딧 잔액을 휴대폰 할당량에 싣고,
-/// 공유 폴더·PC 동기화 스냅샷에는 싣지 않는다.
+/// 휴대폰 피드의 크레딧(#365). PC 팝업에만 있던 Console 크레딧·Codex 크레딧 잔액을 휴대폰 할당량에 싣는다.
+/// Claude 공유 폴더·PC 동기화 스냅샷에는 Console 크레딧을 싣지 않는다(Codex 크레딧은 #353 부터 동기화 — UsageSyncHardeningTests).
 /// </summary>
 public class MobileCreditFeedTests
 {
@@ -41,9 +42,43 @@ public class MobileCreditFeedTests
         Assert.Null(quota.ConsoleCredits);
     }
 
+    // #367 로 바뀐 동작: 예전에는 할당량이 없으면(조회 실패·Codex 리셋 시각 없음) 크레딧도 빠진 채 null 이었다
+    // (옛 테스트 MissingQuotaStaysMissing_SoTheFeedKeepsThePreviousOne). 이제는 크레딧만 담은 쿼터(HasData=false)를 보내고,
+    // "피드가 직전 쿼터를 잇는다" 는 동작은 그대로 지키면서 그 위에 새 크레딧을 얹는다(아래 두 번째 테스트).
     [Fact]
-    public void MissingQuotaStaysMissing_SoTheFeedKeepsThePreviousOne() =>
-        Assert.Null(MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(1, 2, 2, "USD", null), null));
+    public void MissingQuotaStillCarriesCredits()
+    {
+        var quota = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(1, 2, 2, "USD", null), null);
+
+        Assert.NotNull(quota);
+        Assert.False(quota!.HasData);
+        Assert.Equal(1, quota.ConsoleCredits!.RemainingMinor);
+        Assert.Null(MainViewModel.WithMobileCredits(null, null, null));
+    }
+
+    [Fact]
+    public void FeedKeepsThePreviousQuotaButShowsTheNewCredits()
+    {
+        var feed = new MobileUsageFeed();
+        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null), null)!;
+        previous.ObservedAtUtc = DateTimeOffset.UtcNow;
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "", previous, null));
+
+        // 다음 갱신: 사용량 조회는 실패, Console 크레딧은 새로 읽음.
+        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null), null);
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "rate_limited", creditsOnly, null));
+
+        var sent = feed.Current("pc-a").Single().Quota!;
+        Assert.True(sent.HasData);
+        Assert.Equal(0.3, sent.ShortUsagePercent);
+        Assert.Equal(4000, sent.ConsoleCredits!.RemainingMinor);
+        // 이미 보낸 직전 쿼터 객체는 고치지 않는다.
+        Assert.Equal(5000, previous.ConsoleCredits!.RemainingMinor);
+
+        // 새 크레딧이 없으면 직전 쿼터의 크레딧 그대로.
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "rate_limited", null, null));
+        Assert.Equal(4000, feed.Current("pc-a").Single().Quota!.ConsoleCredits!.RemainingMinor);
+    }
 
     [Fact]
     public void SyncSnapshotsCarryNoCredits()

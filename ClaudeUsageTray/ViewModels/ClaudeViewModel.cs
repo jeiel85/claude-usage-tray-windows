@@ -144,6 +144,11 @@ public partial class ClaudeViewModel : ObservableObject
 
     internal void ApplyConsoleCredits(ClaudeConsoleReadResult result)
     {
+        // 일시 조회 실패(Unavailable)면 직전 Ok 값을 계속 보인다(#367) — 줄과 휴대폰 크레딧이 실패마다 사라졌다 나타나지 않게.
+        // 서비스도 직전 Ok 를 돌려주지만(ClaudeConsoleCreditService.RegisterFailure) 그 캐시가 없는 경로(디스패처 없음 등)까지 여기서 지킨다.
+        // 로그아웃(SignedOut)·연결 해제(NotConnected)는 그대로 반영한다.
+        if (result.State == ClaudeConsoleSessionState.Unavailable && _consoleResult.State == ClaudeConsoleSessionState.Ok)
+            return;
         _consoleResult = result;
         RefreshConsoleCredits();
     }

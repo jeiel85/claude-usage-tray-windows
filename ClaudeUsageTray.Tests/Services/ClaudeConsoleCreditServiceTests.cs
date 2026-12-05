@@ -345,6 +345,29 @@ public class ClaudeConsoleCreditServiceTests
     }
 
     [Fact]
+    public void ViewModelKeepsLastCreditsThroughATemporaryFailure()
+    {
+        // #367: 일시 실패(Unavailable)마다 줄·휴대폰 크레딧이 사라졌다 나타나면 안 된다.
+        var vm = new ClaudeViewModel();
+        var credits = new ClaudeConsoleCredits(5780, 10000, 2, "USD", null);
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.Ok(credits));
+
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.Unavailable);
+        Assert.True(vm.ConsoleCreditsVisible);
+        Assert.Same(credits, vm.CurrentConsoleCredits);
+
+        // 로그아웃은 일시 실패가 아니다 — 그대로 반영한다.
+        vm.ApplyConsoleCredits(ClaudeConsoleReadResult.SignedOut);
+        Assert.False(vm.ConsoleCreditsVisible);
+        Assert.Null(vm.CurrentConsoleCredits);
+
+        // Ok 를 한 번도 받지 못한 상태의 실패는 보일 값이 없다.
+        var fresh = new ClaudeViewModel();
+        fresh.ApplyConsoleCredits(ClaudeConsoleReadResult.Unavailable);
+        Assert.False(fresh.ConsoleCreditsVisible);
+    }
+
+    [Fact]
     public void OldSettingsFileKeepsCreditsVisible()
     {
         var settings = JsonSerializer.Deserialize<NotificationSettings>("{}")!;
