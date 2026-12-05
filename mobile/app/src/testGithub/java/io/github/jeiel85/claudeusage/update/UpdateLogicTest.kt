@@ -1,5 +1,6 @@
 package io.github.jeiel85.claudeusage.update
 
+import android.content.pm.PackageInstaller
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -84,6 +85,42 @@ class UpdateLogicTest {
         assertFalse(UpdateDecision.shouldAutoInstall(autoInstallEnabled = true, offeredVersionCode = 15500, attemptedVersionCode = 15500))
         assertTrue(UpdateDecision.shouldAutoInstall(autoInstallEnabled = true, offeredVersionCode = 15600, attemptedVersionCode = 15500))
         assertFalse(UpdateDecision.shouldAutoInstall(autoInstallEnabled = false, offeredVersionCode = 15600, attemptedVersionCode = 0))
+    }
+
+    @Test
+    fun an_install_put_off_for_the_open_app_is_retried_once_the_app_leaves() {
+        // #283: someone who opens the app often would otherwise wait for a 12-hour job that never finds it closed.
+        assertTrue(UpdateDecision.shouldRetryDeferred(true, true, deferredVersionCode = 15500, attemptedVersionCode = 0))
+        assertFalse(UpdateDecision.shouldRetryDeferred(true, true, deferredVersionCode = 0, attemptedVersionCode = 0))
+        assertFalse(UpdateDecision.shouldRetryDeferred(true, true, deferredVersionCode = 15500, attemptedVersionCode = 15500))
+        assertFalse(UpdateDecision.shouldRetryDeferred(updatesEnabled = false, autoInstallEnabled = true, deferredVersionCode = 15500, attemptedVersionCode = 0))
+        assertFalse(UpdateDecision.shouldRetryDeferred(updatesEnabled = true, autoInstallEnabled = false, deferredVersionCode = 15500, attemptedVersionCode = 0))
+    }
+
+    @Test
+    fun session_results_that_settings_remember() {
+        assertEquals(UpdateDecision.AutoInstallResult.NEEDS_CONFIRM, UpdateDecision.resultOfSessionStatus(PackageInstaller.STATUS_PENDING_USER_ACTION))
+        assertEquals(UpdateDecision.AutoInstallResult.FAILED, UpdateDecision.resultOfSessionStatus(PackageInstaller.STATUS_FAILURE_STORAGE))
+        assertEquals(UpdateDecision.AutoInstallResult.FAILED, UpdateDecision.resultOfSessionStatus(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE))
+        // Success is recorded by the replaced process; ABORTED also comes for the old session we abandon ourselves.
+        assertNull(UpdateDecision.resultOfSessionStatus(PackageInstaller.STATUS_SUCCESS))
+        assertNull(UpdateDecision.resultOfSessionStatus(PackageInstaller.STATUS_FAILURE_ABORTED))
+    }
+
+    @Test
+    fun settings_show_a_waiting_or_failed_install_only_until_that_version_is_in() {
+        fun record(result: UpdateDecision.AutoInstallResult) = UpdateDecision.AutoInstallRecord(result, 15500, "1.55.0", 1L)
+        val installed = record(UpdateDecision.AutoInstallResult.INSTALLED)
+        val waiting = record(UpdateDecision.AutoInstallResult.NEEDS_CONFIRM)
+        val failed = record(UpdateDecision.AutoInstallResult.FAILED)
+        assertNull(UpdateDecision.lastAutoInstallToShow(null, 15400))
+        assertEquals(installed, UpdateDecision.lastAutoInstallToShow(installed, 15500))
+        assertEquals(installed, UpdateDecision.lastAutoInstallToShow(installed, 15600))
+        assertEquals(waiting, UpdateDecision.lastAutoInstallToShow(waiting, 15400))
+        assertEquals(failed, UpdateDecision.lastAutoInstallToShow(failed, 15400))
+        // Finished from the notification or installed by hand: "waiting" / "failed" would be wrong now.
+        assertNull(UpdateDecision.lastAutoInstallToShow(waiting, 15500))
+        assertNull(UpdateDecision.lastAutoInstallToShow(failed, 15600))
     }
 
     @Test

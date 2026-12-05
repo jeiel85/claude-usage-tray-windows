@@ -172,6 +172,12 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_HISTORY_OPEN, historyOpen)
     }
 
+    override fun onStop() {
+        super.onStop()
+        // A rotation stops and restarts the activity; only a real leave may let an update replace the app (#283).
+        if (!isChangingConfigurations) AppUpdates.onBackground(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.pairingLink()?.let { pairingLink = it }

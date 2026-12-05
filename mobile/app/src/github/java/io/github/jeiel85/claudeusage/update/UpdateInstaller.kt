@@ -27,6 +27,8 @@ internal object UpdateInstaller {
      *           뒤에 읽는다. 남은 파일은 다음에 [deleteLeftovers] 가 치운다. 띄우지 못했으면 읽을 쪽이 없으니 바로 지운다.
      */
     fun install(context: Context, apkFile: File): Boolean {
+        // 직접 설치하기로 했으니 자동 설치가 확인을 기다리며 남긴 세션(받은 APK 전체)은 버린다(#283).
+        UpdateAutoInstaller.abandonLeftoverSessions(context)
         val uri = try {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         } catch (_: IllegalArgumentException) {
