@@ -38,7 +38,15 @@
             "windowMinutes": 10080,
             "observedAt": "2026-11-14T02:59:30+00:00"
           }
-        ]
+        ],
+        "consoleCredits": {
+          "remainingMinor": 5780,
+          "grantedMinor": 10000,
+          "exponent": 2,
+          "currency": "USD",
+          "expiresAt": "2026-12-04T03:00:00+00:00",
+          "grantedAt": "2026-11-04T03:00:00+00:00"
+        }
       },
       "today": {
         "date": "2026-11-14",
@@ -75,7 +83,11 @@
         "tierName": "",
         "paidTierName": "",
         "models": [],
-        "additionalQuotas": []
+        "additionalQuotas": [],
+        "codexCredits": {
+          "balance": 12.5,
+          "unlimited": false
+        }
       }
     },
     {

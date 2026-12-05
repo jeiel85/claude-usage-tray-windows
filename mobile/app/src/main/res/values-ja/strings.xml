@@ -17,6 +17,12 @@
     <string name="gauge_unused">未使用</string>
     <string name="antigravity_ai_credits">Google AI クレジット</string>
     <string name="antigravity_ai_credits_min">超過利用には %1$s 以上が必要</string>
+    <string name="console_credits">Console クレジット</string>
+    <string name="console_credits_amount">残り %1$s / %2$s</string>
+    <string name="console_credits_expires">%1$s 失効</string>
+    <string name="codex_credits">Codex クレジット</string>
+    <string name="codex_credits_balance">%1$s クレジット</string>
+    <string name="codex_credits_unlimited">無制限</string>
     <string name="antigravity_group_gemini">Gemini モデル</string>
     <string name="antigravity_group_3p">Claude・GPT モデル</string>
     <string name="antigravity_group_image">画像生成</string>

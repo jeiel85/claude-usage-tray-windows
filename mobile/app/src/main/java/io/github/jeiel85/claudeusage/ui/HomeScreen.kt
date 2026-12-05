@@ -83,9 +83,12 @@ import io.github.jeiel85.claudeusage.data.AppPrefs
 import io.github.jeiel85.claudeusage.data.PcNames
 import io.github.jeiel85.claudeusage.domain.AccountAggregator
 import io.github.jeiel85.claudeusage.domain.AccountCard
+import io.github.jeiel85.claudeusage.domain.CreditText
 import io.github.jeiel85.claudeusage.domain.PcConnection
 import io.github.jeiel85.claudeusage.domain.PcStatus
 import io.github.jeiel85.claudeusage.domain.PcVersions
+import io.github.jeiel85.claudeusage.net.CodexCredits
+import io.github.jeiel85.claudeusage.net.ConsoleCredits
 import io.github.jeiel85.claudeusage.net.Gauge
 import io.github.jeiel85.claudeusage.net.GaugeKind
 import io.github.jeiel85.claudeusage.push.NotificationHistory
@@ -313,7 +316,9 @@ private fun AccountCardView(card: AccountCard, now: Long) {
             val authFailed = AccountAggregator.authFailedOn(card)
             if (card.gauges.isEmpty()) {
                 // A rejected key says why there is nothing better than "no quota yet" does.
-                if (authFailed.isEmpty() && card.quota?.aiCredits == null) {
+                if (authFailed.isEmpty() && card.quota?.aiCredits == null &&
+                    card.consoleCredits == null && card.codexCredits == null
+                ) {
                     Text(stringResource(R.string.no_quota), color = Palette.TextDim, fontSize = 12.sp)
                 }
             } else if (card.gauges.any { it.group.isNotBlank() }) {
@@ -358,6 +363,8 @@ private fun AccountCardView(card: AccountCard, now: Long) {
             card.quota?.extraCreditsLabel?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Palette.TextSoft, fontSize = 12.sp)
             }
+            card.consoleCredits?.let { ConsoleCreditsRow(it, now) }
+            card.codexCredits?.let { CodexCreditsRow(it) }
             card.quota?.aiCredits?.let { credits ->
                 val formattedCredits = remember(credits) { NumberFormat.getIntegerInstance().format(credits) }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -409,6 +416,68 @@ private fun AccountCardView(card: AccountCard, now: Long) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Console promotional credits (#365), as the PC popup shows them: name and expiry, "remaining / granted" at the
+ * right, and a bar of the used share with the grant→expiry time-line.
+ */
+@Composable
+private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
+    val amount = stringResource(
+        R.string.console_credits_amount,
+        CreditText.money(credits.remainingMinor, credits.currency, credits.exponent),
+        CreditText.money(credits.grantedMinor, credits.currency, credits.exponent),
+    )
+    val expiry = credits.expiresAtMs?.let { stringResource(R.string.console_credits_expires, CreditText.monthDay(it)) }
+    val label = buildAnnotatedString {
+        withStyle(SpanStyle(color = Palette.Text, fontWeight = FontWeight.Medium, fontSize = 14.sp)) {
+            append(stringResource(R.string.console_credits))
+        }
+        if (expiry != null) {
+            append("   ")
+            withStyle(SpanStyle(color = Palette.TextDim, fontSize = 12.sp)) { append(expiry) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(label, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                amount,
+                color = Palette.Text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+        }
+        UsageBar(credits.usedFraction, credits.timeProgress(now))
+    }
+}
+
+/** Codex credit balance (#365) — one line like the Google AI credits row. */
+@Composable
+private fun CodexCreditsRow(credits: CodexCredits) {
+    val value = if (credits.unlimited) {
+        stringResource(R.string.codex_credits_unlimited)
+    } else {
+        stringResource(R.string.codex_credits_balance, CreditText.balance(credits.balance))
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.codex_credits),
+            color = Palette.TextSoft,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            color = Palette.Text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
     }
 }
 

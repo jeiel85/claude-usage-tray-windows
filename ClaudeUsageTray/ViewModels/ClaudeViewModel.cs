@@ -135,6 +135,13 @@ public partial class ClaudeViewModel : ObservableObject
     [ObservableProperty] private bool _hasConsoleCreditsTimeline = false;
     private ClaudeConsoleReadResult _consoleResult = ClaudeConsoleReadResult.NotConnected;
 
+    /// <summary>
+    /// 지금 줄에 보이는 Console 크레딧(#365) — 휴대폰 피드가 같은 값을 싣는다. 사용량 갱신은 백그라운드 스레드에서
+    /// 읽으므로 결과 레코드 참조 하나만 읽는다(레코드는 바뀌지 않음).
+    /// </summary>
+    internal ClaudeConsoleCredits? CurrentConsoleCredits =>
+        _consoleResult is { State: ClaudeConsoleSessionState.Ok, Credits: { } credits } ? credits : null;
+
     internal void ApplyConsoleCredits(ClaudeConsoleReadResult result)
     {
         _consoleResult = result;
