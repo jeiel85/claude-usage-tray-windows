@@ -2,8 +2,10 @@ package io.github.jeiel85.claudeusage.push
 
 import android.content.Context
 import android.util.Log
+import io.github.jeiel85.claudeusage.R
 import io.github.jeiel85.claudeusage.data.PcEntry
 import io.github.jeiel85.claudeusage.data.PcStore
+import io.github.jeiel85.claudeusage.net.PushHostNotAllowedException
 import io.github.jeiel85.claudeusage.net.UnauthorizedException
 import io.github.jeiel85.claudeusage.net.UsageApi
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +64,11 @@ object PushRegistrar {
                 state.markRegistered(pc.pcId, true)
             } catch (e: UnauthorizedException) {
                 state.markRegistered(pc.pcId, false)
+            } catch (e: PushHostNotAllowedException) {
+                // A self-hosted push server on the LAN/Tailscale (#344): the PC never sends there, so say why
+                // instead of silently showing "registered with 0 of N PCs".
+                state.markRegistered(pc.pcId, false)
+                state.lastError = context.getString(R.string.push_err_private_host, pc.displayName)
             } catch (e: Exception) {
                 Log.i(TAG, "push registration with ${pc.name} deferred: ${e.message}")
             }

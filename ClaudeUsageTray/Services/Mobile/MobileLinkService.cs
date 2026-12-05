@@ -16,8 +16,13 @@ public sealed class MobileLinkService : IDisposable, IAppPushSender
     /// <summary>
     /// 푸시 발송용 HttpClient(#340): 자동 리다이렉트를 끄고, DNS 해석 뒤 실제 접속 대상 IP 가 공인 IP 일 때만
     /// 연결한다(사설망·루프백 SSRF 및 DNS Rebinding 차단).
+    /// 시스템 프록시를 거칠 때(#344)는 <c>ConnectCallback</c> 의 접속 대상이 프록시라, 프록시 주소를 공인 IP 로 검사하면
+    /// 사내 프록시(10.x 등) 뒤의 PC 는 모든 푸시가 막힌다. 그래서 접속 대상이 이 요청에 설정된 프록시와 정확히 같을 때만
+    /// 프록시 자체는 허용하고, 대신 실제 목적지 호스트(CONNECT 의 Host)를 같은 규칙으로 검사한다 — 목적지가 사설 IP 로 풀리거나
+    /// 이 PC 에서 이름을 풀 수 없으면 프록시에 연결하지 않는다(검사를 건너뛰지 않음). 프록시는 사용자가 OS 에 정한 것이라
+    /// 휴대폰이 보낸 주소로 바꿀 수 없다. <paramref name="proxy"/> 는 테스트용이며 null 이면 시스템 프록시다.
     /// </summary>
-    internal static HttpClient CreatePushHttpClient()
+    internal static HttpClient CreatePushHttpClient(IWebProxy? proxy = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -25,9 +30,13 @@ public sealed class MobileLinkService : IDisposable, IAppPushSender
             ConnectTimeout = TimeSpan.FromSeconds(10),
             ConnectCallback = async (context, ct) =>
             {
-                var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
-                if (addresses.Length == 0 || addresses.Any(a => !MobileNetwork.IsPublicAddress(a)))
-                    throw new HttpRequestException($"Blocked non-public push endpoint host '{context.DnsEndPoint.Host}'.");
+                var destination = ProxiedDestination(context.InitialRequestMessage, context.DnsEndPoint, proxy ?? HttpClient.DefaultProxy);
+                // 검사한 주소로만 연결한다 — 다시 풀면 그 사이 DNS 가 바뀔 수 있다(Rebinding).
+                var checkHost = destination?.DnsSafeHost ?? context.DnsEndPoint.Host;
+                var checkedAddresses = await Dns.GetHostAddressesAsync(checkHost, ct);
+                if (checkedAddresses.Length == 0 || checkedAddresses.Any(a => !MobileNetwork.IsPublicAddress(a)))
+                    throw new HttpRequestException($"Blocked non-public push endpoint host '{checkHost}'.");
+                var addresses = destination is null ? checkedAddresses : await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
 
                 Exception? last = null;
                 foreach (var ip in addresses)
@@ -48,8 +57,39 @@ public sealed class MobileLinkService : IDisposable, IAppPushSender
                 throw last ?? new HttpRequestException($"Could not connect to '{context.DnsEndPoint.Host}'.");
             },
         };
+        if (proxy is not null) handler.Proxy = proxy;
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
     }
+
+    /// <summary>
+    /// 이 연결이 목적지가 아니라 그 목적지에 설정된 프록시로 가는 것이면 실제 목적지, 아니면 null(#344).
+    /// https 요청은 프록시에 CONNECT 터널을 여는데, 이때 <c>ConnectCallback</c> 이 받는 요청은 처리기가 만든
+    /// <c>CONNECT &lt;프록시 URI&gt;</c> 이고 목적지는 Host 헤더("호스트:포트")에 있다. 목적지 자신에게 가는 연결,
+    /// 프록시를 우회하는 목적지, 설정된 프록시와 호스트·포트가 다른 연결은 모두 null — 직접 연결 규칙(더 엄격)으로 검사한다.
+    /// </summary>
+    internal static Uri? ProxiedDestination(HttpRequestMessage initial, DnsEndPoint connectTo, IWebProxy? proxy)
+    {
+        Uri? destination;
+        if (initial.Method == HttpMethod.Connect)
+        {
+            if (initial.Headers.Host is not { Length: > 0 } authority
+                || !Uri.TryCreate("https://" + authority + "/", UriKind.Absolute, out destination))
+                return null;
+        }
+        else
+        {
+            destination = initial.RequestUri;
+        }
+        if (destination is null || (SameHost(connectTo.Host, destination.IdnHost) && connectTo.Port == destination.Port)) return null;
+        if (proxy is null || proxy.IsBypassed(destination)) return null;
+        var proxyUri = proxy.GetProxy(destination);
+        return proxyUri is not null && SameHost(connectTo.Host, proxyUri.IdnHost) && connectTo.Port == proxyUri.Port
+            ? destination
+            : null;
+    }
+
+    private static bool SameHost(string a, string b) =>
+        string.Equals(a.Trim('[', ']'), b.Trim('[', ']'), StringComparison.OrdinalIgnoreCase);
 
     private readonly object _gate = new();
     private readonly Func<MobileDeviceStore> _storeFactory;

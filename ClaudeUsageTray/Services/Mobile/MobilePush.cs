@@ -144,6 +144,15 @@ public static class PushPayload
 {
     public const int MaxEndpointBytes = 1000;
 
+    /// <summary>
+    /// 엔드포인트 호스트가 로컬·사설망이라 거부할 때의 문구. 서버는 이 경우만 오류 코드 <see cref="HostNotAllowedError"/> 로 따로
+    /// 알려(#344) 휴대폰이 "자체 호스팅 푸시 서버는 PC 가 보낼 수 없다" 를 사용자 문구로 보이게 한다. 문구 자체도 바꾸지 않는다 —
+    /// v1.72.13~v1.77.0 PC 는 코드 없이 <c>invalid_subscription</c> 과 이 문구만 보내고, 휴대폰은 그 조합도 같은 원인으로 본다.
+    /// </summary>
+    public const string HostNotAllowedMessage = "Endpoint host is not allowed.";
+
+    public const string HostNotAllowedError = "push_host_not_allowed";
+
     private const string Ellipsis = "…";
 
     /// <summary>
@@ -189,7 +198,7 @@ public static class PushPayload
             || !string.IsNullOrEmpty(uri.UserInfo))
             return "Endpoint must be an https URL.";
         if (!IsAllowedPushHost(uri.DnsSafeHost))
-            return "Endpoint host is not allowed.";
+            return HostNotAllowedMessage;
         try
         {
             WebPushEncryption.ValidateSubscriptionKeys(Base64Url.Decode(request.P256dh), Base64Url.Decode(request.Auth));

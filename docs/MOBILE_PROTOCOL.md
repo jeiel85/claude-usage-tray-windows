@@ -76,7 +76,7 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 | DELETE | `/api/v1/pair` | Bearer | 200 `{schema, deviceId, paired: false}` · 401 (#285) |
 | GET | `/api/v1/endpoints` | Bearer | 200 `{schema, endpoints}`([`endpoints.v1.json`](mobile-protocol/endpoints.v1.json)) · 401 |
 | GET | `/api/v1/usage` | Bearer | 200 `UsageSnapshot` · 401 |
-| POST | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: true}` · 400 `invalid_subscription` · 401 |
+| POST | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: true}` · 400 `invalid_subscription` · 400 `push_host_not_allowed`(#344) · 401 |
 | DELETE | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: false}` · 401 |
 | GET (WS) | `/api/v1/sync` | Bearer | PC 동기화 WebSocket(아래) |
 
@@ -117,6 +117,8 @@ QR로 PC를 연결하면 알림도 함께 연결됩니다. 토픽 이름을 정�
 3. PC는 알림마다 RFC 8291(`aes128gcm`)로 암호화해 엔드포인트로 POST합니다. 중계 서버(ntfy.sh)는 암호문만 봅니다. `TTL` 86400초, `Urgency`는 경고·심각이면 `high`.
    - 429: `Retry-After`(기본 60초, 최대 1시간) 동안 그 엔드포인트를 쉼. 404·410: 구독 삭제(앱이 다음 연결 때 다시 등록).
    - 같은 엔드포인트를 가진 다른 기기 항목은 같은 휴대폰의 옛 페어링이므로 철회합니다(알림 중복 방지).
+   - PC 는 공인 호스트로만 보냅니다(#340, SSRF 방지): 엔드포인트가 로컬·사설 주소(`localhost`·`.local`·`.internal`, 사설·CGNAT·링크 로컬 IP)면 등록을 `400 push_host_not_allowed` 로 거부하고(v1.72.13~v1.77.0 PC 는 `invalid_subscription` + 메시지 `Endpoint host is not allowed.`), 앱은 두 응답 모두 "사설망의 자체 호스팅 푸시 서버로는 보내지 않음, 공개 서버를 쓰라" 는 안내로 알림 설정에 보입니다. 보낼 때도 DNS 를 푼 실제 접속 IP 를 다시 검사합니다(이름이 사설 IP 로 풀리면 거부).
+   - 시스템 프록시(#344): 프록시를 거치면 PC 가 직접 닿는 곳은 프록시라, 그 연결이 OS 에 설정된 프록시와 호스트·포트가 같을 때만 프록시 자체(사내 10.x 등)는 허용하고 **목적지 호스트**를 같은 규칙으로 검사합니다. 목적지를 이 PC 에서 풀 수 없거나 사설 IP 로 풀리면 프록시에 연결하지 않습니다.
 4. **기존 ntfy 토픽 이전**: 앱 푸시를 등록한 휴대폰이 있으면 PC는 평문 토픽으로 보내지 않습니다. 앱 푸시가 모두 실패했거나 등록된 휴대폰이 없을 때만 토픽으로 보냅니다(iOS·앱 미설치 호환). 휴대폰이 그 범주를 껐으면 토픽으로도 보내지 않습니다.
 
 복호화된 메시지([`push-message.v1.json`](mobile-protocol/push-message.v1.json)):
