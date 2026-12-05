@@ -2198,6 +2198,15 @@ public static class Loc
         _ => "OpenCode local database was not found."
     };
 
+    /// <summary>OpenCode 로컬 DB 형식이 바뀌어 집계를 못 할 때(#115) — 조용히 "사용 없음" 으로 보이지 않게.</summary>
+    public static string OpenCodeDbFormatChanged => Lang switch
+    {
+        "ko" => "OpenCode 기록 형식이 바뀌어 사용량을 읽지 못했습니다. 앱 업데이트를 확인하세요.",
+        "zh" => "OpenCode 记录格式已更改，无法读取用量。请检查应用更新。",
+        "ja" => "OpenCode の記録形式が変わったため使用量を読み取れませんでした。アプリの更新を確認してください。",
+        _ => "OpenCode's record format changed, so usage could not be read. Check for an app update."
+    };
+
     public static string OpenCodeNoUsageToday => Lang switch
     {
         "ko" => "오늘 OpenCode 사용 기록이 아직 없습니다.",

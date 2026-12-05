@@ -615,4 +615,21 @@ public sealed class AntigravityUsageMonitorTests
         Assert.False(AntigravityUsageMonitor.IsCachedTokenFor("ya29.a", "1//a", now.AddMinutes(1), "1//a", now));
         Assert.False(AntigravityUsageMonitor.IsCachedTokenFor(null, "1//a", expires, "1//a", now));
     }
+
+    /// <summary>#141: 모르는 창은 시간선 없이 그려지므로 진단 로그에 남길 이름을 고른다 — 아는 창은 빼고, 같은 창은 한 번만.</summary>
+    [Fact]
+    public void UnknownWindowsAreNamedOnce()
+    {
+        var buckets = new[]
+        {
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "gemini-5h", TokenType = "5h" },
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "gemini-weekly", TokenType = "WEEKLY" },
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "gemini-monthly", TokenType = "monthly" },
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "3p-monthly", TokenType = "Monthly" },
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "3p-5h", TokenType = "" },
+            new ClaudeUsageTray.Models.AntigravityModelQuota { ModelId = "gemini-daily-pool", TokenType = "" },
+        };
+
+        Assert.Equal(["monthly", "bucket:gemini-daily-pool"], AntigravityUsageMonitor.UnknownWindows(buckets));
+    }
 }
