@@ -3,6 +3,36 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.77.0] - 2026-12-05
+
+<!-- ko -->
+### 추가
+- **휴대폰 앱에 크레딧 표시 (#365)**: PC 팝업에만 보이던 크레딧을 휴대폰 계정 카드에도 보입니다.
+  - Claude 카드: **Console 크레딧**(Max 의 "API credit" 같은 Console 프로모션 크레딧) — 남은 금액 / 지급액, 만료일, 쓴 비율 막대와 지급일→만료일 시간선. Console 을 연결한 PC 가 있어야 보입니다.
+  - Codex 카드: **Codex 크레딧** 잔액(또는 무제한).
+  - 같은 계정의 PC 가 여럿이면 크레딧은 그 값을 보낸 PC 중 가장 최근 것을 씁니다(사용량 막대를 보낸 PC 와 달라도 됩니다). 문구는 휴대폰 언어로 표시합니다.
+  - PC 와 휴대폰 앱이 모두 이 버전이어야 보입니다. PC 설정의 크레딧 줄 숨김은 PC 화면에만 적용됩니다.
+
+### 수정
+- **Claude 추가 사용이 꺼져 있어도 휴대폰·다른 PC 에 금액과 꺼진 이유가 보입니다 (#353)** — 추가 사용을 한 번이라도 켠 계정이면 PC 팝업처럼 "금액 · 꺼진 이유" 줄을 함께 보냅니다.
+- 휴대폰에서 Antigravity 로그인이 만료된 PC 가 같은 계정 카드에서 갈라져 나오지 않습니다 (#363).
+- 설정 '윈도우 시작 시 자동 실행' 을 'Windows 시작 시 자동 실행' 으로 고쳤고, 휴대폰 중국어 알림 분류 설명의 용어를 PC 와 맞췄습니다 (#361).
+<!-- /ko -->
+
+<!-- en -->
+### Added
+- **Credits on the phone app (#365)**: Credits that only the PC popup showed now appear on the phone's account cards.
+  - Claude card: **Console credits** (Console promotional credits such as Max's "API credit") — remaining / granted, expiry date, a bar of the share used and a grant-to-expiry timeline. Needs a PC connected to Console.
+  - Codex card: **Codex credits** balance (or unlimited).
+  - With several PCs on one account, the credits come from the most recent PC that sent them (it may differ from the PC that supplied the usage bars). Text follows the phone's language.
+  - Both the PC and the phone app need this version. Hiding credit rows in the PC settings affects the PC screen only.
+
+### Fixed
+- **Claude extra usage shows its amount and why it is off on the phone and other PCs even when it is disabled (#353)**, for accounts that ever enabled it — the same row as the PC popup.
+- On the phone, a PC whose Antigravity sign-in expired no longer splits off from the account card (#363).
+- Settings now say "Windows" instead of "윈도우" for start-up in Korean, and a Chinese notification category description on the phone uses the PC's term (#361).
+<!-- /en -->
+
 ## [1.76.1] - 2026-12-02
 
 <!-- ko -->

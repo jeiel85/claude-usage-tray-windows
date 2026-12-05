@@ -1,6 +1,8 @@
 package io.github.jeiel85.claudeusage.domain
 
 import io.github.jeiel85.claudeusage.data.PcEntry
+import io.github.jeiel85.claudeusage.net.CodexCredits
+import io.github.jeiel85.claudeusage.net.ConsoleCredits
 import io.github.jeiel85.claudeusage.net.Endpoint
 import io.github.jeiel85.claudeusage.net.Gauge
 import io.github.jeiel85.claudeusage.net.GaugeKind
@@ -21,7 +23,9 @@ import java.time.LocalDate
 object SampleData {
     fun status(now: Long): Map<String, PcStatus> {
         val today = LocalDate.now().toString()
-        fun claude(observed: Long, short: Double, long: Double) = ProviderUsage(
+        // Console credits come from the laptop only (the PC connected to Console) — the card still shows them
+        // although the desktop's quota is fresher (#365).
+        fun claude(observed: Long, short: Double, long: Double, console: ConsoleCredits? = null) = ProviderUsage(
             provider = "claude", accountHash = "a".repeat(64), accountScope = ProviderUsage.SCOPE_ACCOUNT,
             accountLabel = "김민준 · Acme Corp", observedAtMs = observed, errorKind = "",
             quota = Quota(
@@ -32,6 +36,7 @@ object SampleData {
                     Gauge(GaugeKind.NAMED, "Opus", 0.94, now + 3 * DAY + 4 * HOUR, 7 * 24 * 60),
                 ),
                 extraCreditsLabel = "",
+                consoleCredits = console,
             ),
             today = TodayTotals(today, 182_000, 64_000, 2_310_000, 140_000, 6, 220),
         )
@@ -45,6 +50,7 @@ object SampleData {
                     Gauge(GaugeKind.LONG, "", 0.48, now + 5 * DAY, 7 * 24 * 60),
                 ),
                 extraCreditsLabel = "",
+                codexCredits = CodexCredits(12.5, unlimited = false),
             ),
             today = TodayTotals(today, 40_000, 9_000, 310_000, 0, 2, 41),
         )
@@ -87,7 +93,7 @@ object SampleData {
             ),
             laptop.pcId to PcStatus(
                 laptop, PcConnection.RETRYING, null, "connect timed out", 12,
-                UsageSnapshot(laptop.pcId, laptop.name, "1.61.1", now - 2 * HOUR, listOf(claude(now - 2 * HOUR, 0.6, 0.38))),
+                UsageSnapshot(laptop.pcId, laptop.name, "1.61.1", now - 2 * HOUR, listOf(claude(now - 2 * HOUR, 0.6, 0.38, ConsoleCredits(5780, 10000, 2, "USD", now + 20 * DAY, now - 10 * DAY)))),
                 now - 2 * HOUR,
             ),
             office.pcId to PcStatus(office, PcConnection.OFFLINE, null, null, null, null, null),

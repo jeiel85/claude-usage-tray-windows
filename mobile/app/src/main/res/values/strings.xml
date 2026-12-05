@@ -17,6 +17,12 @@
     <string name="gauge_unused">unused</string>
     <string name="antigravity_ai_credits">Google AI Credits</string>
     <string name="antigravity_ai_credits_min">Requires %1$s+ for overage use</string>
+    <string name="console_credits">Console credits</string>
+    <string name="console_credits_amount">%1$s left / %2$s</string>
+    <string name="console_credits_expires">expires %1$s</string>
+    <string name="codex_credits">Codex credits</string>
+    <string name="codex_credits_balance">%1$s credits</string>
+    <string name="codex_credits_unlimited">Unlimited</string>
     <string name="antigravity_group_gemini">Gemini Models</string>
     <string name="antigravity_group_3p">Claude &amp; GPT Models</string>
     <string name="antigravity_group_image">Image generation</string>

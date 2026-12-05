@@ -1,5 +1,7 @@
 package io.github.jeiel85.claudeusage.domain
 
+import io.github.jeiel85.claudeusage.net.CodexCredits
+import io.github.jeiel85.claudeusage.net.ConsoleCredits
 import io.github.jeiel85.claudeusage.net.Gauge
 import io.github.jeiel85.claudeusage.net.GaugeKind
 import io.github.jeiel85.claudeusage.net.ProviderUsage
@@ -181,6 +183,35 @@ class AccountAggregatorTest {
         val withB = cards.single { it.key.endsWith(hashB) }
         assertTrue(AccountAggregator.authFailedOn(withB).isEmpty())
         assertFalse(AccountAggregator.hasUsage(withB))
+    }
+
+    /**
+     * #365: only the PC connected to Console sends Console credits. The card takes its gauges from the freshest
+     * quota (another PC) but still shows the credits, and a card with credits alone is not hidden.
+     */
+    @Test
+    fun credits_come_from_the_pc_that_has_them_even_when_another_quota_is_fresher() {
+        val credits = ConsoleCredits(5780, 10000, 2, "USD", now + 86_400_000, now - 86_400_000)
+        val old = credits.copy(remainingMinor = 9000)
+        val cards = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = listOf(
+            pc("p1", "HOME", usage(hashA, now - 60_000, quota(0.30, now - 60_000).copy(consoleCredits = credits))),
+            pc("p2", "WORK", usage(hashA, now - 10_000, quota(0.35, now - 10_000))),
+            pc("p3", "OLD", usage(hashA, now - 600_000, quota(0.10, now - 600_000).copy(consoleCredits = old))),
+        ))
+        val card = cards.single()
+        assertEquals(0.35, card.gauges.single().usage, 1e-9)
+        assertEquals("WORK", card.quotaFromPcName)
+        assertEquals(credits, card.consoleCredits)
+        assertNull(card.codexCredits)
+    }
+
+    @Test
+    fun a_card_with_only_credits_is_shown() {
+        val creditsOnly = Quota(true, now, "", emptyList(), "", codexCredits = CodexCredits(3.0, unlimited = false))
+        val card = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = listOf(
+            pc("p1", "HOME", usage(hashA, now, creditsOnly, provider = "codex")),
+        )).single()
+        assertTrue(AccountAggregator.hasUsage(card))
     }
 }
 

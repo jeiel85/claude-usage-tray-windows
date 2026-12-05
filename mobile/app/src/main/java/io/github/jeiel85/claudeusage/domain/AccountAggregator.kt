@@ -1,5 +1,7 @@
 package io.github.jeiel85.claudeusage.domain
 
+import io.github.jeiel85.claudeusage.net.CodexCredits
+import io.github.jeiel85.claudeusage.net.ConsoleCredits
 import io.github.jeiel85.claudeusage.net.Gauge
 import io.github.jeiel85.claudeusage.net.ProviderUsage
 import io.github.jeiel85.claudeusage.net.Quota
@@ -44,6 +46,10 @@ data class AccountCard(
     val quotaFromPcName: String?,
     val devices: List<AccountDevice>,
     val today: TodayTotals?,
+    /** Console credits (#365) from the freshest PC that sends them — only a PC connected to Console does. */
+    val consoleCredits: ConsoleCredits? = null,
+    /** Codex credit balance (#365) from the freshest PC that read it (Direct API only). */
+    val codexCredits: CodexCredits? = null,
 )
 
 object AccountAggregator {
@@ -87,6 +93,11 @@ object AccountAggregator {
                 .map {
                     AccountDevice(it.pc.pcId, it.pc.pcName, it.pc.online, it.usage.observedAtMs, it.usage.today, it.usage.errorKind)
                 }
+            // Credits are read by some PCs only (Console needs that PC's web session, Codex credits the Direct
+            // API), so the freshest quota above may lack them while another PC has them: pick them on their own.
+            fun <T> freshest(pick: (Quota) -> T?): T? = seen
+                .mapNotNull { s -> s.usage.quota?.let { q -> pick(q)?.let { it to (q.observedAtMs ?: s.usage.observedAtMs) } } }
+                .maxByOrNull { it.second }?.first
             // Only today's totals: an offline PC's cached snapshot can still carry yesterday's (PC-local date).
             val today = devices.mapNotNull { it.today }.filter { it.date == todayDate }.reduceOrNull { a, b -> a + b }
             AccountCard(
@@ -102,6 +113,8 @@ object AccountAggregator {
                 quotaFromPcName = withQuota?.pc?.pcName,
                 devices = devices,
                 today = today,
+                consoleCredits = freshest { it.consoleCredits },
+                codexCredits = freshest { it.codexCredits },
             )
         }.sortedWith(
             compareBy<AccountCard> { PROVIDER_ORDER.indexOf(it.provider).let { i -> if (i < 0) Int.MAX_VALUE else i } }
@@ -127,7 +140,7 @@ object AccountAggregator {
 
     /**
      * Input : an aggregated card
-     * Output: whether it has anything to show — a gauge, today's tokens, an extra-credits line (#326) or a
+     * Output: whether it has anything to show — a gauge, today's tokens, a credits line (#326, #365) or a
      *         rejected key to fix (#320)
      * Key logic: a card with none of these (a provider the PC sees but cannot read: signed-out OpenCode,
      * Antigravity without quota) is only "no quota yet" plus PC chips, so the Accounts tab leaves it out.
@@ -138,6 +151,8 @@ object AccountAggregator {
             (card.today?.totalTokens ?: 0L) > 0L ||
             !card.quota?.extraCreditsLabel.isNullOrBlank() ||
             card.quota?.aiCredits != null ||
+            card.consoleCredits != null ||
+            card.codexCredits != null ||
             authFailedOn(card).isNotEmpty()
 
     /** The bar the summary chip shows: the most used window of the card (what will run out first). */

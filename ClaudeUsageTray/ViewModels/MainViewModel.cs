@@ -2185,7 +2185,8 @@ namespace ClaudeUsageTray.ViewModels;
         if (IsMobileProviderVisible(UsageProviderKind.Claude))
         {
             PublishMobile(UsageProviderKind.Claude, mobileKey, ClaudeMobileAccountLabel(mobileKey),
-                () => CreateClaudeQuotaSnapshot(usage, modelLimits), CreateLocalTotals(sessionStats), errorKind);
+                () => WithMobileCredits(CreateClaudeQuotaSnapshot(usage, modelLimits), ClaudeVm.CurrentConsoleCredits, null),
+                CreateLocalTotals(sessionStats), errorKind);
         }
         if (!IsAnySyncActive)
             return UsageSyncQuotaCandidates.None;
@@ -2232,7 +2233,11 @@ namespace ClaudeUsageTray.ViewModels;
         if (IsMobileProviderVisible(provider))
             PublishMobile(provider,
                 provider == UsageProviderKind.Codex ? CodexUsageMonitor.GetCurrentAccountIdentity() : null,
-                provider == UsageProviderKind.Codex ? CodexUsageMonitor.GetCurrentAccountName() ?? "" : "", () => CreateProviderQuotaSnapshot(provider, snapshot), CreateLocalTotals(snapshot),
+                provider == UsageProviderKind.Codex ? CodexUsageMonitor.GetCurrentAccountName() ?? "" : "",
+                () => provider == UsageProviderKind.Codex
+                    ? WithMobileCredits(CreateProviderQuotaSnapshot(provider, snapshot), null, snapshot.Credits)
+                    : CreateProviderQuotaSnapshot(provider, snapshot),
+                CreateLocalTotals(snapshot),
                 ClassifyProviderError(snapshot.ErrorMessage));
         if (!IsAnySyncActive)
             return UsageSyncProviderResult.Empty;
@@ -2322,6 +2327,21 @@ namespace ClaudeUsageTray.ViewModels;
             ExtraCreditsLabel = extraCreditsLabel,
             AdditionalQuotas = ToSyncAdditionalQuotas(modelLimits),
         };
+    }
+
+    /// <summary>
+    /// 휴대폰 피드용 할당량에 크레딧을 더한다(#365). 동기화 스냅샷에는 부르지 않는다 — Console 크레딧은 그 PC 의 웹 세션으로,
+    /// Codex 크레딧은 Direct API 로만 읽는 값이라 다른 PC 가 이어 받을 규칙이 없다.
+    /// 할당량이 없으면(조회 실패) 그대로 null — 피드가 같은 계정의 직전 쿼터(크레딧 포함)를 잇는다.
+    /// PC 의 크레딧 줄 숨김 설정은 PC 화면 옵션이라 여기서 보지 않는다(추가 사용 문구와 같음).
+    /// </summary>
+    internal static UsageSyncQuotaSnapshot? WithMobileCredits(
+        UsageSyncQuotaSnapshot? quota, ClaudeConsoleCredits? console, CodexCredits? codex)
+    {
+        if (quota is null) return null;
+        quota.ConsoleCredits = UsageSyncConsoleCredits.From(console);
+        quota.CodexCredits = UsageSyncCodexCredits.From(codex);
+        return quota;
     }
 
     private static UsageSyncAdditionalQuota[] ToSyncAdditionalQuotas(IEnumerable<AdditionalQuotaWindow> windows) =>

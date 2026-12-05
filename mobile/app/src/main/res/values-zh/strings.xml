@@ -17,6 +17,12 @@
     <string name="gauge_unused">未使用</string>
     <string name="antigravity_ai_credits">Google AI 积分</string>
     <string name="antigravity_ai_credits_min">超额使用至少需要 %1$s</string>
+    <string name="console_credits">Console 积分</string>
+    <string name="console_credits_amount">剩余 %1$s / %2$s</string>
+    <string name="console_credits_expires">%1$s 到期</string>
+    <string name="codex_credits">Codex 积分</string>
+    <string name="codex_credits_balance">%1$s 积分</string>
+    <string name="codex_credits_unlimited">无限制</string>
     <string name="antigravity_group_gemini">Gemini 模型</string>
     <string name="antigravity_group_3p">Claude 和 GPT 模型</string>
     <string name="antigravity_group_image">图像生成</string>

@@ -94,6 +94,48 @@ public sealed class UsageSyncQuotaSnapshot
     // 기본 창 말고 따로 걸린 한도의 창 목록 — Codex: 이미지 생성 등 추가 한도(#182), Claude: 모델 한정 한도(#187).
     // 다른 provider 에서는 비어 있다.
     public UsageSyncAdditionalQuota[] AdditionalQuotas { get; set; } = [];
+
+    /// <summary>
+    /// Claude Console 프로모션 크레딧(#365). 휴대폰 피드에만 싣는다 — 공유 폴더·PC 동기화 스냅샷에서는 늘 null
+    /// (Console 은 그 PC 의 앱 전용 웹 세션으로 읽는 값이라 다른 PC 가 이어 받을 기준이 없다).
+    /// </summary>
+    public UsageSyncConsoleCredits? ConsoleCredits { get; set; }
+
+    /// <summary>Codex 크레딧 잔액(#365). 휴대폰 피드에만 싣는다. Direct API 로 읽지 못했으면 null.</summary>
+    public UsageSyncCodexCredits? CodexCredits { get; set; }
+}
+
+/// <summary>Console 프로모션 크레딧 합계 — <see cref="ClaudeConsoleCredits"/> 와 같은 값(금액은 통화 최소 단위).</summary>
+public sealed class UsageSyncConsoleCredits
+{
+    public long RemainingMinor { get; set; }
+    public long GrantedMinor { get; set; }
+    /// <summary>소수 자릿수(2 면 5780 = 57.80).</summary>
+    public int Exponent { get; set; }
+    public string Currency { get; set; } = "";
+    public DateTimeOffset? ExpiresAt { get; set; }
+    /// <summary>만료일을 정한 지급분의 지급 시각 — 시간선의 시작. 모르면 null.</summary>
+    public DateTimeOffset? GrantedAt { get; set; }
+
+    public static UsageSyncConsoleCredits? From(ClaudeConsoleCredits? credits) => credits is null ? null : new()
+    {
+        RemainingMinor = credits.RemainingMinor,
+        GrantedMinor = credits.GrantedMinor,
+        Exponent = credits.Exponent,
+        Currency = credits.Currency,
+        ExpiresAt = credits.ExpiresAt,
+        GrantedAt = credits.GrantedAt,
+    };
+}
+
+/// <summary>Codex 크레딧 — <see cref="Models.CodexCredits"/> 와 같은 값.</summary>
+public sealed class UsageSyncCodexCredits
+{
+    public decimal Balance { get; set; }
+    public bool Unlimited { get; set; }
+
+    public static UsageSyncCodexCredits? From(CodexCredits? credits) =>
+        credits is null ? null : new() { Balance = credits.Balance, Unlimited = credits.Unlimited };
 }
 
 /// <summary>추가 한도의 창 하나(계정 단위) — <see cref="AdditionalQuotaWindow"/> 와 같은 값.</summary>

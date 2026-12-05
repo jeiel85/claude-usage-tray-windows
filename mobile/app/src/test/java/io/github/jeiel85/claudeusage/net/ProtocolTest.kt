@@ -53,11 +53,25 @@ class ProtocolTest {
         assertEquals("$2.50 / $50.00", q.extraCreditsLabel)
         assertEquals(2_734_000L, claude.today!!.totalTokens)
         assertEquals("2026-11-14", claude.today!!.date)
+        // Console credits (#365): minor units, grant → expiry for the time-line.
+        val console = q.consoleCredits!!
+        assertEquals(5780L, console.remainingMinor)
+        assertEquals(10000L, console.grantedMinor)
+        assertEquals(2, console.exponent)
+        assertEquals("USD", console.currency)
+        assertEquals(ms("2026-12-04T03:00:00+00:00"), console.expiresAtMs)
+        assertEquals(ms("2026-11-04T03:00:00+00:00"), console.grantedAtMs)
+        assertEquals(0.422, console.usedFraction, 1e-9)
+        assertEquals(1.0 / 3.0, console.timeProgress(ms("2026-11-14T03:00:00+00:00"))!!, 1e-9)
+        assertNull(console.timeProgress(ms("2026-12-05T00:00:00+00:00")))
+        assertNull(q.codexCredits)
 
         val codex = s.providers[1]
         assertEquals(listOf(GaugeKind.SHORT, GaugeKind.LONG), codex.quota!!.gauges.map { it.kind })
         assertEquals(10080, codex.quota!!.gauges[1].windowMinutes)
         assertNull(codex.today)
+        assertEquals(CodexCredits(12.5, unlimited = false), codex.quota!!.codexCredits)
+        assertNull(codex.quota!!.consoleCredits)
 
         val antigravity = s.providers[2]
         assertEquals(ProviderUsage.SCOPE_DEVICE, antigravity.accountScope)

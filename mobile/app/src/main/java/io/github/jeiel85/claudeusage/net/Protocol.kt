@@ -97,6 +97,61 @@ data class Gauge(
     }
 }
 
+/**
+ * Claude Console promotional credits (#365) — the PC's `UsageSyncConsoleCredits`. Amounts are in the currency's
+ * minor units ([exponent] 2: 5780 = 57.80). Only a PC connected to Console sends them.
+ */
+data class ConsoleCredits(
+    val remainingMinor: Long,
+    val grantedMinor: Long,
+    val exponent: Int,
+    val currency: String,
+    val expiresAtMs: Long?,
+    val grantedAtMs: Long?,
+) {
+    /** Bar value 0..1 — the share already used, like the PC's `ClaudeConsoleCredits.UsedFraction`. */
+    val usedFraction: Double
+        get() = if (grantedMinor > 0) ((grantedMinor - remainingMinor).toDouble() / grantedMinor).coerceIn(0.0, 1.0) else 0.0
+
+    /** Time-line 0..1 from the grant to expiry (PC `TimeProgress`); null when either is unknown or now is outside. */
+    fun timeProgress(nowMs: Long): Double? {
+        val granted = grantedAtMs ?: return null
+        val expires = expiresAtMs ?: return null
+        if (expires <= granted) return null
+        val elapsed = (nowMs - granted).toDouble() / (expires - granted)
+        return elapsed.takeIf { it in 0.0..1.0 }
+    }
+
+    companion object {
+        internal fun parse(o: JSONObject?): ConsoleCredits? {
+            if (o == null) return null
+            val remaining = optLong(o, "remainingMinor") ?: return null
+            val granted = optLong(o, "grantedMinor") ?: return null
+            return ConsoleCredits(
+                remainingMinor = remaining,
+                grantedMinor = granted,
+                exponent = (optInt(o, "exponent") ?: 2).coerceIn(0, 6),
+                currency = o.optString("currency"),
+                expiresAtMs = time(o, "expiresAt"),
+                grantedAtMs = time(o, "grantedAt"),
+            )
+        }
+    }
+}
+
+/** Codex credit balance (#365) — the PC's `UsageSyncCodexCredits`. */
+data class CodexCredits(val balance: Double, val unlimited: Boolean) {
+    companion object {
+        internal fun parse(o: JSONObject?): CodexCredits? {
+            if (o == null) return null
+            val balance = o.optDouble("balance", Double.NaN)
+            val unlimited = o.optBoolean("unlimited")
+            if (balance.isNaN() && !unlimited) return null
+            return CodexCredits(if (balance.isNaN()) 0.0 else balance, unlimited)
+        }
+    }
+}
+
 /** Account-level quota (same meaning as the PC's `UsageSyncQuotaSnapshot`). */
 data class Quota(
     val hasData: Boolean,
@@ -106,6 +161,8 @@ data class Quota(
     val extraCreditsLabel: String,
     val aiCredits: Long? = null,
     val aiCreditsMinimum: Long? = null,
+    val consoleCredits: ConsoleCredits? = null,
+    val codexCredits: CodexCredits? = null,
 ) {
     companion object {
         private const val SHORT_MINUTES = 300
@@ -250,6 +307,8 @@ data class Quota(
                 extraCreditsLabel = o.optString("extraCreditsLabel"),
                 aiCredits = optLong(o, "aiCredits"),
                 aiCreditsMinimum = optLong(o, "aiCreditsMinimum"),
+                consoleCredits = ConsoleCredits.parse(o.optJSONObject("consoleCredits")),
+                codexCredits = CodexCredits.parse(o.optJSONObject("codexCredits")),
             )
         }
     }

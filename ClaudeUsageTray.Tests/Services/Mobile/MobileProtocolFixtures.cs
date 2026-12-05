@@ -67,6 +67,11 @@ public static class MobileProtocolFixtures
                                 ResetAt = Now.AddDays(3), WindowMinutes = 10080, ObservedAt = Now.AddSeconds(-30),
                             },
                         ],
+                        ConsoleCredits = new UsageSyncConsoleCredits
+                        {
+                            RemainingMinor = 5780, GrantedMinor = 10000, Exponent = 2, Currency = "USD",
+                            ExpiresAt = Now.AddDays(20), GrantedAt = Now.AddDays(-10),
+                        },
                     },
                     new MobileTodayTotals("2026-11-14", 120_000, 34_000, 2_500_000, 80_000, 3, 41)),
                 new MobileProviderUsage("codex", codexHash, codexScope, "", Now.AddMinutes(-2), "",
@@ -82,6 +87,7 @@ public static class MobileProtocolFixtures
                         LongWindowMinutes = 10080,
                         HasLongWindow = true,
                         PlanType = "plus",
+                        CodexCredits = new UsageSyncCodexCredits { Balance = 12.5m, Unlimited = false },
                     },
                     null),
                 new MobileProviderUsage("antigravity", agHash, agScope, "", Now.AddMinutes(-1), "api_failed", null, null),
