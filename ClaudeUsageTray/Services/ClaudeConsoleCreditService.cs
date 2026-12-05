@@ -3,8 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Threading;
 using ClaudeUsageTray.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -42,7 +40,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _dataRoot;
     private readonly string _orgIdPath;
-    private readonly Dictionary<string, TaskCompletionSource<ConsoleResponse>> _pendingFetches = new();
+    private readonly WebDocumentFetcher _fetcher = new(IsConsoleOrigin, FetchTimeout, "Claude Console");
     private Window? _window;
     private WebView2? _webView;
     private bool _allowClose;
@@ -197,7 +195,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         await EnsureWebViewAsync(interactive);
         if (_window == null || _webView?.CoreWebView2 == null) return ClaudeConsoleReadResult.Unavailable;
 
-        if (interactive) ShowLoginWindow(_window);
+        if (interactive) WebDocumentFetcher.ShowLoginWindow(_window);
 
         using var cts = new CancellationTokenSource(interactive ? SignInTimeout : BackgroundReadTimeout);
         _activeRead = cts;
@@ -215,35 +213,9 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         finally
         {
             _activeRead = null;
-            foreach (var pending in _pendingFetches.Values) pending.TrySetResult(ConsoleResponse.NoResponse);
-            _pendingFetches.Clear();
+            _fetcher.AbandonPending();
             if (_window is { IsVisible: true } window) window.Hide();
         }
-    }
-
-    private static void ShowLoginWindow(Window window)
-    {
-        var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-        var dpi = VisualTreeHelper.GetDpi(window);
-        var workingArea = new Rect(
-            screen.WorkingArea.Left / dpi.DpiScaleX,
-            screen.WorkingArea.Top / dpi.DpiScaleY,
-            screen.WorkingArea.Width / dpi.DpiScaleX,
-            screen.WorkingArea.Height / dpi.DpiScaleY);
-        var bounds = OpenCodeWebUsageService.CenterWithinWorkArea(
-            workingArea, new System.Windows.Size(window.Width, window.Height));
-
-        window.WindowState = WindowState.Normal;
-        window.Width = bounds.Width;
-        window.Height = bounds.Height;
-        window.Left = bounds.Left;
-        window.Top = bounds.Top;
-        window.Opacity = 1;
-        window.ShowInTaskbar = true;
-        window.Topmost = true;
-        window.Show();
-        window.Activate();
-        _ = window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => window.Topmost = false);
     }
 
     private async Task<ClaudeConsoleReadResult> ReadOnceAsync(CancellationToken cancellationToken)
@@ -484,97 +456,23 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private async Task<bool> OpenDocumentAsync(Uri uri, CancellationToken cancellationToken)
     {
         var core = _webView!.CoreWebView2;
-        var completion = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        ulong? navigationId = null;
-
-        void OnStarting(object? sender, CoreWebView2NavigationStartingEventArgs args)
+        var args = await WebDocumentFetcher.NavigateAsync(core, uri, cancellationToken);
+        if (args.HttpStatusCode == 0)
         {
-            if (navigationId == null && args.Uri == uri.AbsoluteUri) navigationId = args.NavigationId;
+            LastError = Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
+            return false;
         }
-
-        void OnCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs args)
+        if (!IsConsoleOrigin(core.Source))
         {
-            if (args.NavigationId == navigationId) completion.TrySetResult(args);
+            LastError = Loc.ConsoleCreditsReadFailed("unexpected page");
+            return false;
         }
-
-        core.NavigationStarting += OnStarting;
-        core.NavigationCompleted += OnCompleted;
-        try
-        {
-            core.Navigate(uri.AbsoluteUri);
-            using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
-            var args = await completion.Task;
-            if (args.HttpStatusCode == 0)
-            {
-                LastError = Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
-                return false;
-            }
-            if (!IsConsoleOrigin(core.Source))
-            {
-                LastError = Loc.ConsoleCreditsReadFailed("unexpected page");
-                return false;
-            }
-            return true;
-        }
-        finally
-        {
-            core.NavigationStarting -= OnStarting;
-            core.NavigationCompleted -= OnCompleted;
-        }
+        return true;
     }
 
     /// <summary>지금 열린 platform.claude.com 문서 안에서 API 하나를 부른다. 응답을 못 받으면 상태 0.</summary>
-    private async Task<ConsoleResponse> FetchAsync(string path, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var core = _webView?.CoreWebView2;
-        if (core == null || !IsConsoleOrigin(core.Source)) return ConsoleResponse.NoResponse;
-
-        var id = Guid.NewGuid().ToString("N");
-        var completion = new TaskCompletionSource<ConsoleResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pendingFetches[id] = completion;
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(FetchTimeout);
-            using var registration = timeout.Token.Register(() => completion.TrySetResult(ConsoleResponse.NoResponse));
-            try
-            {
-                await core.ExecuteScriptAsync(BuildFetchScript(id, "https://platform.claude.com" + path));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // 문서 교체 중이면 실행이 거절될 수 있다 — 다음 확인에서 다시 본다.
-                Trace.TraceWarning($"Claude Console script could not run: {ex.Message}");
-                return ConsoleResponse.NoResponse;
-            }
-            var response = await completion.Task;
-            cancellationToken.ThrowIfCancellationRequested();
-            return response;
-        }
-        finally
-        {
-            _pendingFetches.Remove(id);
-        }
-    }
-
-    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
-    {
-        if (!IsConsoleOrigin(args.Source)) return;
-        string message;
-        try
-        {
-            message = args.TryGetWebMessageAsString();
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-        if (OpenCodeWebUsageService.ParseFetchMessage(message) is { } fetched
-            && _pendingFetches.Remove(fetched.Id, out var completion))
-            completion.TrySetResult(fetched.Response);
-    }
+    private Task<ConsoleResponse> FetchAsync(string path, CancellationToken cancellationToken) =>
+        _fetcher.FetchAsync(_webView?.CoreWebView2, id => BuildFetchScript(id, "https://platform.claude.com" + path), cancellationToken);
 
     /// <summary>
     /// 문서 안에서 실행할 fetch. 오류 응답도 본문 앞부분을 돌려준다 — 로그아웃(<see cref="SessionInvalidCode"/>)과
@@ -632,7 +530,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
         _webView.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
         _webView.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
-        _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        _webView.CoreWebView2.WebMessageReceived += _fetcher.OnWebMessageReceived;
         if (!interactive) _window.Hide();
     }
 
