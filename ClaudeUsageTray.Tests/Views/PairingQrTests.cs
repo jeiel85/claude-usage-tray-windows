@@ -39,6 +39,26 @@ public class PairingQrTests
             Assert.True(modules * (ppm + 1) > PairingQr.MaxSideDip * pixelsPerDip);
     }
 
+    // #253: 낮은 화면에서 줄여도 가장 촘촘한 QR(117칸)이 150% 에서 칸당 3px 을 지킨다 — 최소 변이 그 근거다.
+    [Theory]
+    [InlineData(360, 0, 360)]
+    [InlineData(360, -50, 360)]   // 넘치지 않으면 그대로
+    [InlineData(360, 100, 260)]
+    [InlineData(360, 500, 240)]   // 최소 변 아래로는 줄이지 않는다(나머지는 스크롤)
+    public void FitSide_shrinks_by_the_overflow_down_to_the_minimum(double current, double overflow, double expected)
+    {
+        Assert.Equal(expected, PairingQr.FitSide(current, overflow));
+        Assert.True(PairingQr.PixelsPerModule(117, PairingQr.MinSideDip, 1.5) >= 3);
+    }
+
+    [Fact]
+    public void Render_respects_a_smaller_side()
+    {
+        var bitmap = PairingQr.Render(DenseLink(), 1.5, PairingQr.MinSideDip);
+        Assert.True(bitmap.PixelWidth <= PairingQr.MinSideDip * 1.5);
+        Assert.True(bitmap.Width <= PairingQr.MinSideDip + 0.01); // DIP 로도 칸 안에 든다
+    }
+
     [Theory]
     [InlineData(1.0)]
     [InlineData(1.25)]

@@ -471,6 +471,61 @@ public class WindowRowLayoutTests : IDisposable
         });
     }
 
+    // #253: 1366×768·150% 의 작업 영역(약 485 DIP)에서는 연결 창이 작업 영역 높이에 걸려 스크롤이 생긴다. QR 과 그 아래 남은 시간
+    // 줄은 첫 화면 안에 있어야 휴대폰이 한 번에 읽는다 — QR 을 넘친 만큼 줄이고(최소 PairingQr.MinSideDip), 넉넉한 화면에서는 그대로 둔다.
+    [Theory]
+    [InlineData("ko", 485, true)]
+    [InlineData("en", 485, true)]
+    [InlineData("ja", 485, true)]
+    [InlineData("ko", 2000, false)]
+    public async Task MobileConnectWindow_KeepsTheQrOnTheFirstScreen(string lang, double maxHeight, bool shrinks)
+    {
+        var originalLang = Loc.CurrentLang;
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            MobileConnectWindow? window = null;
+            try
+            {
+                Loc.SetLanguage(lang);
+                window = new MobileConnectWindow(vm.Mobile)
+                {
+                    MaxHeight = maxHeight,
+                    ShowActivated = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -20000,
+                    Top = 0,
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                var scroll = Assert.IsType<ScrollViewer>(window.FindName("QrScroll"));
+                var countdown = Assert.IsType<TextBlock>(window.FindName("CountdownText"));
+                var row = (FrameworkElement)countdown.Parent;
+                var bottom = row.TranslatePoint(new Point(0, row.ActualHeight), scroll).Y;
+
+                if (shrinks)
+                {
+                    Assert.InRange(window.QrSideDip, PairingQr.MinSideDip, PairingQr.MaxSideDip - 1);
+                    Assert.True(bottom <= scroll.ViewportHeight + 0.5,
+                        $"QR runs below the first screen: {bottom:F1} > {scroll.ViewportHeight:F1}");
+                }
+                else
+                {
+                    Assert.Equal(PairingQr.MaxSideDip, window.QrSideDip);
+                }
+                var frame = Assert.IsType<Border>(window.FindName("QrFrame"));
+                Assert.Equal(window.QrSideDip + frame.Padding.Left + frame.Padding.Right, frame.ActualWidth, 1);
+            }
+            finally
+            {
+                window?.Close();
+                Loc.SetLanguage(originalLang);
+                vm.Dispose();
+            }
+        });
+    }
+
     /// <summary>목록 행이 이름에 남겨야 하는 최소 폭 — 이보다 좁으면 "GPT-5…" 정도도 못 보여 무슨 한도인지 알 수 없다.</summary>
     private const double MinListRowNameWidth = 48;
 
