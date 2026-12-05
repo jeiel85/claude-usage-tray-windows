@@ -90,16 +90,20 @@ public class SessionMonitor
 
     /// <summary>
     /// 오늘 기록이 들어 있을 수 있는 파일만 추린다.
-    /// 마지막 쓰기가 오늘 이전이면 오늘자 항목이 있을 수 없으므로 열지 않는다.
+    /// 마지막 쓰기가 오늘 이전이면 오늘자 항목이 있을 수 없으므로 열지 않는다. 단 만든 시각도 함께 본다(#99) — Windows 는
+    /// 파일을 복사·복원하면 수정 시각은 원본 것을 두고 만든 시각을 지금으로 쓴다. 다른 PC 에서 옮겨 오거나 백업에서 되살린
+    /// 트랜스크립트는 수정 시각이 과거라 오늘 기록이 있어도 빠졌다. 그런 파일은 오늘 한 번 더 읽힌다(읽어도 오늘 기록이 없으면 0).
+    /// 시각은 열거 결과(<see cref="DirectoryInfo.EnumerateFiles(string, SearchOption)"/> 가 디렉터리를 읽으며 함께 받은 값)에서
+    /// 바로 읽는다 — 파일마다 따로 묻던(stat) 예전 방식보다 이 PC 의 2,106개 기준 104~176ms → 66~81ms(#99).
     /// </summary>
     private IEnumerable<string> EnumerateFilesTouchedSince(DateTime sinceLocalDate)
     {
         var cutoffUtc = sinceLocalDate.ToUniversalTime() - MTimeTolerance;
 
-        IEnumerable<string> files;
+        IEnumerable<FileInfo> files;
         try
         {
-            files = Directory.EnumerateFiles(_projectsPath, "*.jsonl", SearchOption.AllDirectories);
+            files = new DirectoryInfo(_projectsPath).EnumerateFiles("*.jsonl", SearchOption.AllDirectories);
         }
         catch
         {
@@ -111,7 +115,7 @@ public class SessionMonitor
             bool touched;
             try
             {
-                touched = File.GetLastWriteTimeUtc(file) >= cutoffUtc;
+                touched = IsTouchedSince(file.LastWriteTimeUtc, file.CreationTimeUtc, cutoffUtc);
             }
             catch
             {
@@ -119,9 +123,13 @@ public class SessionMonitor
                 touched = true;
             }
 
-            if (touched) yield return file;
+            if (touched) yield return file.FullName;
         }
     }
+
+    /// <summary>수정 시각이나 만든 시각 중 늦은 쪽이 기준 시각 이후인지(#99).</summary>
+    internal static bool IsTouchedSince(DateTime lastWriteUtc, DateTime creationUtc, DateTime cutoffUtc) =>
+        lastWriteUtc >= cutoffUtc || creationUtc >= cutoffUtc;
 
     /// <returns>오늘 활동이 있었으면 그 파일의 세션 조각, 없으면 null. 토큰 합계는 <paramref name="stats"/> 에 바로 더한다.</returns>
     private static SessionPart? ProcessFile(string filePath, DateTime sinceDate, SessionStats stats)
@@ -197,10 +205,12 @@ public class SessionMonitor
                     stats.HasRateLimitHit = true;
                     // 기록 자체의 시각을 남긴다. 앱을 다시 켜면 같은 기록을 또 읽는데, 그때의 "지금" 으로 알림 키를 만들면
                     // 30분 넘게 뒤에는 같은 사건이 새 사건으로 보여 ntfy 에 다시 나간다. 가장 최근 기록이 이긴다.
-                    if (parsedTs != default)
+                    var isLatest = true;
+                    var eventAt = parsedTs != default ? new DateTimeOffset(parsedTs.ToUniversalTime()) : (DateTimeOffset?)null;
+                    if (eventAt is { } at)
                     {
-                        var at = new DateTimeOffset(parsedTs.ToUniversalTime());
-                        if (stats.RateLimitAt is not { } prev || at > prev) stats.RateLimitAt = at;
+                        isLatest = stats.RateLimitAt is not { } prev || at > prev;
+                        if (isLatest) stats.RateLimitAt = at;
                     }
                     // Try to extract reset time from message content
                     if (msgEl.TryGetProperty("content", out var contentEl) && contentEl.ValueKind == JsonValueKind.Array)
@@ -212,6 +222,9 @@ public class SessionMonitor
                                 var text = textEl.GetString() ?? "";
                                 if (text.Contains("resets"))
                                     stats.RateLimitResetTime = text;
+                                // 풀리는 시각은 가장 최근 기록의 것만(#265) — 시각 없는 기록이면 지금을 기준으로 읽는다.
+                                if (isLatest && RateLimitResetParser.TryParse(text, eventAt ?? DateTimeOffset.Now) is { } resetAt)
+                                    stats.RateLimitResetAt = resetAt;
                             }
                         }
                     }

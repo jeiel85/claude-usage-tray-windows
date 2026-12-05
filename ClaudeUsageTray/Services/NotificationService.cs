@@ -72,11 +72,12 @@ public class NotificationService
 
     // eventAt: 로그에 찍힌 레이트 리밋 기록의 시각. 재시작 뒤 같은 기록을 다시 읽어도 같은 사건으로 알아보게 하는 기준이다.
     // 우선순위 4(warning): 작업이 멈춘 상태라 휴대폰에서 소리·진동으로 알린다(#297).
+    // resetAt: 기록 문구에서 읽은 풀리는 시각(#265). 있으면 "15:00 초기화 · 3h 남음" 을 본문에 적고, 없거나 지났으면 예전 문구.
     public void ShowRateLimitAlert(string ntfyTopic, int priority = 4, string? accountId = null, DateTimeOffset? eventAt = null,
-        PushAccount? pushAccount = null)
+        PushAccount? pushAccount = null, DateTimeOffset? resetAt = null)
     {
         var title = Loc.RateLimitTitle;
-        var body  = Loc.RateLimitAlertBody;
+        var body  = AlertText.RateLimitBody(resetAt, DateTimeOffset.Now);
 
         ShowBalloon(title, body);
         SendNtfy(PushCategories.RateLimit, ntfyTopic, title, body, priority,
@@ -304,6 +305,10 @@ internal static class AlertText
         var label = fallbackResetLabel?.Trim().TrimStart('·').Trim();
         return string.IsNullOrEmpty(label) ? Loc.AlertThresholdPassed(percent) : label;
     }
+
+    /// <summary>레이트 리밋 알림 본문(#265). 풀리는 시각을 알면 그 시각과 남은 시간, 모르면 "잠시 뒤 다시 시도".</summary>
+    public static string RateLimitBody(DateTimeOffset? resetAt, DateTimeOffset now) =>
+        ResetText(resetAt, now) is { } reset ? Loc.RateLimitAlertBodyWithReset(reset) : Loc.RateLimitAlertBody;
 
     public static string EarlyExhaustionBody(DateTimeOffset depletionAt, DateTimeOffset resetAt, DateTimeOffset now) =>
         Loc.EarlyExhaustionAlertBody(UsageCalculator.FormatClockStamp(depletionAt, now), UsageCalculator.FormatClockStamp(resetAt, now));

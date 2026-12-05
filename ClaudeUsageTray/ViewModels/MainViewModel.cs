@@ -2952,7 +2952,8 @@ namespace ClaudeUsageTray.ViewModels;
                     sessionStats.HasRateLimitHit && !_prevHadRateLimit)
                 {
                     _notifier.ShowRateLimitAlert(NtfyTopicEffective, accountId: CurrentClaudeOrgUuid(),
-                        eventAt: sessionStats.RateLimitAt, pushAccount: ClaudePushAccount());
+                        eventAt: sessionStats.RateLimitAt, pushAccount: ClaudePushAccount(),
+                        resetAt: sessionStats.RateLimitResetAt);
                 }
                 _prevHadRateLimit = sessionStats.HasRateLimitHit;
 

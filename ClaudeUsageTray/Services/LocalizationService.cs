@@ -679,6 +679,15 @@ public static class Loc
         _ => "Claude Code hit a usage limit. Try again in a moment."
     };
 
+    /// <summary>풀리는 시각을 아는 레이트 리밋 알림 본문(#265). reset: <see cref="AlertResetsAt"/> 문구.</summary>
+    public static string RateLimitAlertBodyWithReset(string reset) => Lang switch
+    {
+        "ko" => $"Claude Code 요청이 사용 제한에 걸렸습니다 · {reset}",
+        "zh" => $"Claude Code 的请求触发了使用限制 · {reset}",
+        "ja" => $"Claude Code のリクエストが利用制限にかかりました · {reset}",
+        _ => $"Claude Code hit a usage limit · {reset}"
+    };
+
     public static string EarlyExhaustionAlertTitle => Lang switch
     {
         "ko" => "Claude 조기 소진 예상",
