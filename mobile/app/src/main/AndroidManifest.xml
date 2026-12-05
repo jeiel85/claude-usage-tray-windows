@@ -62,7 +62,12 @@
         </activity>
 
         <!-- Pairing scanner: zxing's capture screen with focus/metering tuned for a monitor (#251),
-             locked to portrait like the rest of the app. Same window setup as zxing's CaptureActivity. -->
+             locked to portrait like the rest of the app. Same window setup as zxing's CaptureActivity.
+             Android 16 (targetSdk 36) ignores this lock and ScanOptions.setOrientationLocked on screens of sw600dp and up
+             (tablets, unfolded foldables, #280). Reviewed for that case in zxing-android-embedded 4.3.0: CameraPreview restarts
+             the camera on a display rotation (RotationListener), and its framing rectangle is the preview minus a margin, made
+             square only when taller than wide; in landscape it stays wider, which still holds the square QR. A rotation recreates
+             the activity (stateNotNeeded), so scanning restarts in the new orientation. Not yet checked on a real large screen. -->
         <activity
             android:name=".ui.PairScanActivity"
             android:clearTaskOnLaunch="true"

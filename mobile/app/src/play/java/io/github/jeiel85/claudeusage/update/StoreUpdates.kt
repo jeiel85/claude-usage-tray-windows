@@ -3,6 +3,7 @@ package io.github.jeiel85.claudeusage.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import com.google.android.play.core.appupdate.AppUpdateInfo
@@ -75,22 +76,53 @@ internal object StoreUpdates {
         if (StoreUpdateDecision.isStale(lastCheckedAt, System.currentTimeMillis())) check(context)
     }
 
-    private suspend fun query(context: Context): Result = try {
-        val info = manager(context).requestInfo()
-        StoreUpdateDecision.interpret(
-            updateAvailability = info.updateAvailability(),
-            availableVersionCode = info.availableVersionCode(),
-            installedVersionCode = BuildConfig.VERSION_CODE,
-        )
-    } catch (e: InstallException) {
-        Log.i(TAG, "Play can't check this copy: ${e.errorCode}")
-        if (e.errorCode in NOT_FROM_PLAY) Result.NotFromPlay else Result.Failed
-    } catch (e: CancellationException) {
-        throw e // the timeout above, or the screen went away
-    } catch (e: Exception) {
-        Log.w(TAG, "update check failed", e)
-        Result.Failed
+    /** The last failure logged with its stack ([StoreUpdateDecision.logsStack]); cleared by any answer. */
+    @Volatile private var lastFailure: String? = null
+
+    private suspend fun query(context: Context): Result {
+        // No usable Play Store (none, or disabled): the API fails with an obfuscated "Failed to bind to the service" that
+        // can't be told apart by type, and "try again later" would never come true (#288). The fake manager needs none.
+        if (fakeVersionCode == 0 && !isPlayStoreAvailable(context)) {
+            lastFailure = null
+            return Result.NotFromPlay
+        }
+        return try {
+            val info = manager(context).requestInfo()
+            lastFailure = null
+            StoreUpdateDecision.interpret(
+                updateAvailability = info.updateAvailability(),
+                availableVersionCode = info.availableVersionCode(),
+                installedVersionCode = BuildConfig.VERSION_CODE,
+            )
+        } catch (e: InstallException) {
+            lastFailure = null
+            Log.i(TAG, "Play can't check this copy: ${e.errorCode}")
+            if (e.errorCode in NOT_FROM_PLAY) Result.NotFromPlay else Result.Failed
+        } catch (e: CancellationException) {
+            throw e // the timeout above, or the screen went away
+        } catch (e: Exception) {
+            // The same cause every 6 hours and every background run: one stack, then one line each (#288).
+            val key = "${e.javaClass.name}: ${e.message}"
+            if (StoreUpdateDecision.logsStack(key, lastFailure)) Log.w(TAG, "update check failed", e)
+            else Log.w(TAG, "update check failed again: $key")
+            lastFailure = key
+            Result.Failed
+        }
     }
+
+    /**
+     * Input : context
+     * Output: whether the Google Play Store app is installed and enabled
+     * 핵심 로직: needs `<queries><package android:name="com.android.vending"/>` (play manifest) on API 30+, or the Play
+     *           Store looks missing on every phone.
+     */
+    internal fun isPlayStoreAvailable(context: Context): Boolean = try {
+        context.packageManager.getApplicationInfo(PLAY_STORE_PACKAGE, 0).enabled
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    internal const val PLAY_STORE_PACKAGE = "com.android.vending"
 
     private val NOT_FROM_PLAY = setOf(
         InstallErrorCode.ERROR_APP_NOT_OWNED,
@@ -139,5 +171,5 @@ internal object StoreUpdates {
     }
 
     private fun storeAppIntent(packageName: String): Intent =
-        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).setPackage("com.android.vending")
+        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).setPackage(PLAY_STORE_PACKAGE)
 }
