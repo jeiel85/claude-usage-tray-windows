@@ -258,6 +258,7 @@ public partial class SettingsWindow : Window, IDisposable
         ChkShowPlanBadge.Content            = Loc.ShowPlanBadge;
         ChkShowClaudeAccount.Content        = Loc.ShowClaudeAccount;
         LblShowClaudeAccountHint.Text       = Loc.ShowClaudeAccountHint;
+        ChkShowSessionTitles.Content        = Loc.ShowSessionTitles;
         ChkShowAbsoluteResetTime.Content    = Loc.ShowAbsoluteResetTime;
         LblShowAbsoluteResetTimeHint.Text   = Loc.ShowAbsoluteResetTimeHint;
         ChkShowAntigravityThirdPartyQuota.Content   = Loc.AntigravityShowThirdPartyQuota;
@@ -433,6 +434,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         ChkShowPlanBadge.IsChecked         = _vm.ShowPlanBadge;
         ChkShowClaudeAccount.IsChecked     = _vm.ShowClaudeAccount;
+        ChkShowSessionTitles.IsChecked     = _vm.ShowSessionTitles;
         ChkShowAbsoluteResetTime.IsChecked = _vm.ShowAbsoluteResetTime;
         ChkShowAntigravityThirdPartyQuota.IsChecked = _vm.ShowAntigravityThirdPartyQuota;
         ChkShowClaudeExtraCredits.IsChecked = _vm.ShowClaudeExtraCredits;
@@ -519,6 +521,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         _vm.ShowPlanBadge         = ChkShowPlanBadge.IsChecked == true;
         _vm.ShowClaudeAccount     = ChkShowClaudeAccount.IsChecked == true;
+        _vm.ShowSessionTitles     = ChkShowSessionTitles.IsChecked == true;
         _vm.ShowAbsoluteResetTime = ChkShowAbsoluteResetTime.IsChecked == true;
         _vm.ShowAntigravityThirdPartyQuota = ChkShowAntigravityThirdPartyQuota.IsChecked == true;
         _vm.ShowClaudeExtraCredits = ChkShowClaudeExtraCredits.IsChecked == true;

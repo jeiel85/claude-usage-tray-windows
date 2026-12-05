@@ -408,6 +408,14 @@ namespace ClaudeUsageTray.ViewModels;
     [NotifyPropertyChangedFor(nameof(SessionListMoreLabel))]
     private int _sessionListHiddenCount = 0;
 
+    /// <summary>"+N개 더" 에 마우스를 올리면 보이는 잘린 세션 목록(#145). 잘린 것이 없으면 null(툴팁 없음).</summary>
+    [ObservableProperty]
+    private string? _sessionListMoreTooltip;
+
+    /// <summary>세션 목록 툴팁에 세션 제목(첫 프롬프트)을 보일지(#145, 설정 > 트레이).</summary>
+    [ObservableProperty]
+    private bool _showSessionTitles = true;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionListNote))]
     private int _sessionListRemoteCount = 0;
@@ -780,6 +788,7 @@ namespace ClaudeUsageTray.ViewModels;
         // v1.27.0 표시 옵션
         ShowPlanBadge         = s.ShowPlanBadge;
         ShowClaudeAccount     = s.ShowClaudeAccount;
+        ShowSessionTitles     = s.ShowSessionTitles;
         ShowAbsoluteResetTime = s.ShowAbsoluteResetTime;
         ShowAntigravityThirdPartyQuota = s.ShowAntigravityThirdPartyQuota;
         ShowClaudeExtraCredits = s.ShowClaudeExtraCredits;
@@ -1035,6 +1044,7 @@ namespace ClaudeUsageTray.ViewModels;
             FocusedProvider = FocusedProvider,
             ShowPlanBadge = ShowPlanBadge,
             ShowClaudeAccount = ShowClaudeAccount,
+            ShowSessionTitles = ShowSessionTitles,
             ShowAbsoluteResetTime = ShowAbsoluteResetTime,
             ShowAntigravityThirdPartyQuota = ShowAntigravityThirdPartyQuota,
             ShowClaudeExtraCredits = ShowClaudeExtraCredits,
@@ -3519,8 +3529,14 @@ namespace ClaudeUsageTray.ViewModels;
     [RelayCommand]
     private void ToggleSessionList() => IsSessionListExpanded = !IsSessionListExpanded;
 
-    /// <summary>목록에 한 번에 보여줄 최대 줄 수. 나머지는 "+N개 더" 로만 알린다.</summary>
-    private const int MaxSessionListRows = 8;
+    /// <summary>
+    /// 목록에 한 번에 보여줄 최대 줄 수. 나머지는 "+N개 더" 로 알리고, 그 줄의 툴팁에 잘린 세션을 한 줄씩 보인다(#145).
+    /// 목록만 따로 스크롤시키지 않는다 — 팝업 전체가 스크롤되는 안에서 목록이 휠을 가로채면 팝업이 움직이지 않는다.
+    /// </summary>
+    internal const int MaxSessionListRows = 8;
+
+    /// <summary>툴팁에 늘어놓을 잘린 세션 수 상한 — 하루 수십 개여도 툴팁이 화면을 넘지 않게. 넘으면 "…" 한 줄.</summary>
+    internal const int MaxSessionListTooltipRows = 30;
 
     /// <summary>
     /// 세션 목록을 최근 활동 순으로 다시 만든다.
@@ -3534,11 +3550,21 @@ namespace ClaudeUsageTray.ViewModels;
 
         TodaySessions = ordered
             .Take(MaxSessionListRows)
-            .Select(s => new SessionListItem(s, nowUtc))
+            .Select(s => new SessionListItem(s, nowUtc, ShowSessionTitles))
             .ToList();
 
         SessionListHiddenCount = ordered.Count - TodaySessions.Count;
+        SessionListMoreTooltip = BuildHiddenSessionsTooltip(ordered.Skip(MaxSessionListRows), nowUtc);
         SessionListRemoteCount = Math.Max(0, displayCount - ordered.Count);
+    }
+
+    /// <summary>잘린 세션을 최근 활동 순으로 한 줄씩(<see cref="SessionListItem.SummaryLine"/>). 없으면 null.</summary>
+    internal static string? BuildHiddenSessionsTooltip(IEnumerable<SessionInfo> hidden, DateTime nowUtc)
+    {
+        var lines = hidden.Take(MaxSessionListTooltipRows + 1).Select(s => new SessionListItem(s, nowUtc).SummaryLine).ToList();
+        if (lines.Count == 0) return null;
+        if (lines.Count > MaxSessionListTooltipRows) lines[MaxSessionListTooltipRows] = "…";
+        return string.Join('\n', lines);
     }
 
     // Manual triggers (optional, usually RefreshAsync is enough)

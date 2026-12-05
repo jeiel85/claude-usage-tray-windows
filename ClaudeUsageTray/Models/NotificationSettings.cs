@@ -110,6 +110,12 @@ public class NotificationSettings
     /// </summary>
     public bool ShowClaudeAccount { get; set; } = true;
 
+    /// <summary>
+    /// 팝업 세션 목록 툴팁에 세션 제목(첫 프롬프트)을 보일지(#145). 기본 켜짐 — 화면 공유·스크린샷 때 프롬프트를 가리려면 끈다.
+    /// 키가 없던 예전 파일도 켜짐으로 읽힌다.
+    /// </summary>
+    public bool ShowSessionTitles { get; set; } = true;
+
     // 리셋 라벨에 절대 시각을 병기할지 ("1h 23m 후 리셋 (18:30)")
     public bool ShowAbsoluteResetTime { get; set; } = false;
 

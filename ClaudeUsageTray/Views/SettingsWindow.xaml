@@ -622,6 +622,8 @@
                                 <!-- #218 Claude 등급 배지 줄 뒤의 계정 이름·조직 -->
                                 <CheckBox x:Name="ChkShowClaudeAccount"    Style="{StaticResource CheckStyle}" Margin="0,2,0,2" Click="Setting_Changed"/>
                                 <TextBlock x:Name="LblShowClaudeAccountHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,6" TextWrapping="Wrap"/>
+                                <!-- #145 세션 목록 툴팁의 세션 제목(첫 프롬프트) -->
+                                <CheckBox x:Name="ChkShowSessionTitles"    Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkShowAbsoluteResetTime" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <TextBlock x:Name="LblShowAbsoluteResetTimeHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                                 <!-- #354 크레딧 줄마다 표시 여부 -->

@@ -885,6 +885,15 @@ public static class Loc
         _ => "Same info as the bottom left of the Claude app. The organization shows only for Team or Enterprise, and your email is never shown."
     };
 
+    // #145 세션 목록 툴팁의 세션 제목(첫 프롬프트)
+    public static string ShowSessionTitles => Lang switch
+    {
+        "ko" => "세션 목록 툴팁에 첫 프롬프트(세션 제목) 표시",
+        "zh" => "在会话列表提示中显示首条提示词（会话标题）",
+        "ja" => "セッション一覧のツールチップに最初のプロンプト（セッション名）を表示",
+        _ => "Show the first prompt (session title) in session list tooltips"
+    };
+
     public static string ShowAbsoluteResetTime => Lang switch
     {
         "ko" => "리셋 라벨에 절대 시각 병기",

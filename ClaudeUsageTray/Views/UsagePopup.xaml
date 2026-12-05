@@ -1097,7 +1097,9 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <!-- 잘린 세션은 툴팁으로 한 줄씩 보인다(#145). 목록만 따로 스크롤시키면 팝업 스크롤과 휠이 부딪힌다. -->
                                     <TextBlock Text="{Binding SessionListMoreLabel}" Foreground="#8B92B3" FontSize="9" Margin="13,4,0,0"
+                                               Background="Transparent" ToolTip="{Binding SessionListMoreTooltip}"
                                                Visibility="{Binding SessionListMoreLabel, Converter={StaticResource StringToVisibility}}"/>
                                     <TextBlock Text="{Binding SessionListNote}" Foreground="#5A5F7A" FontSize="9" Margin="13,4,0,0" TextWrapping="Wrap"
                                                Visibility="{Binding SessionListNote, Converter={StaticResource StringToVisibility}}"/>
