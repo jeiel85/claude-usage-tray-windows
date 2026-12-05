@@ -683,7 +683,7 @@ public partial class SettingsWindow : Window, IDisposable
     {
         var connected = _vm.IsConsoleCreditsConnected;
         LblConsoleStatus.Text = _consoleConnecting ? Loc.ConsoleConnecting
-            : _consoleError ?? (connected ? Loc.ConsoleConnected : Loc.ConsoleNotConnected);
+            : _consoleError ?? (connected ? _vm.ConsoleCreditsLastError ?? Loc.ConsoleConnected : Loc.ConsoleNotConnected);
         BtnConsoleConnect.IsEnabled = !_consoleConnecting;
         BtnConsoleConnect.Content = connected ? Loc.ConsoleCreditsReconnect : Loc.ConsoleConnect;
         BtnConsoleDisconnect.Visibility = connected && !_consoleConnecting ? Visibility.Visible : Visibility.Collapsed;

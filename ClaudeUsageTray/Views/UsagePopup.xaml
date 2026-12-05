@@ -924,6 +924,10 @@
                                         Padding="8,2" FontSize="10" Cursor="Hand" Background="#2D2F45" Foreground="#E2E8F0"
                                         BorderBrush="#3A3D58"/>
                             </WrapPanel>
+                            <!-- 다시 연결이 실패·취소되면 이유를 보인다(#356) — 예전에는 아무 표시 없이 원래 안내로 돌아갔다. -->
+                            <TextBlock x:Name="ClaudeConsoleReconnectError" Text="{Binding ClaudeVm.ConsoleReconnectError}"
+                                       Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding ClaudeVm.ConsoleReconnectError, Converter={StaticResource StringToVisibility}}"/>
 
                             <!-- Usage Empty Placeholder (Claude) -->
                             <TextBlock Text="{Binding LblClaudeNoUsage}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"

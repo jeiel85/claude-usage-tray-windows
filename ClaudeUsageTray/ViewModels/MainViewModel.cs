@@ -1984,6 +1984,9 @@ namespace ClaudeUsageTray.ViewModels;
     /// <summary>이 PC 에서 Console 크레딧을 연결해 두었는가 — 설정 화면의 상태 문구용.</summary>
     public bool IsConsoleCreditsConnected => _consoleCredits?.HasSavedSession == true;
 
+    /// <summary>마지막 Console 크레딧 조회가 실패한 이유(#356) — 형식 변화·응답 없음 등. 성공했으면 null.</summary>
+    public string? ConsoleCreditsLastError => _consoleCredits?.LastError;
+
     /// <summary>
     /// 로그인 창을 열어 Console 을 연결한다. 실패하면 이유 문구를, 성공하면 null 을 돌려준다.
     /// </summary>

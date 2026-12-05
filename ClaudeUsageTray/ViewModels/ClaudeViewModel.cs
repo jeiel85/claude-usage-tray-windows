@@ -130,6 +130,8 @@ public partial class ClaudeViewModel : ObservableObject
     [ObservableProperty] private double _consoleCreditsPercent = 0;
     [ObservableProperty] private string _consoleCreditsLabel = "";
     [ObservableProperty] private bool _consoleNeedsReconnect = false;
+    // 팝업 '다시 연결' 이 실패·취소된 이유(#356). 새 조회 결과가 오면(다시 연결 성공·로그아웃 상태 변화) 지운다.
+    [ObservableProperty] private string _consoleReconnectError = "";
     // 시간선(#359) — 지급부터 만료까지 지난 비율. 지급 시각·만료일을 모르면 숨긴다.
     [ObservableProperty] private double _consoleCreditsTimePercent = 0;
     [ObservableProperty] private bool _hasConsoleCreditsTimeline = false;
@@ -149,6 +151,7 @@ public partial class ClaudeViewModel : ObservableObject
         // 로그아웃(SignedOut)·연결 해제(NotConnected)는 그대로 반영한다.
         if (result.State == ClaudeConsoleSessionState.Unavailable && _consoleResult.State == ClaudeConsoleSessionState.Ok)
             return;
+        if (result.State != _consoleResult.State || result.State == ClaudeConsoleSessionState.Ok) ConsoleReconnectError = "";
         _consoleResult = result;
         RefreshConsoleCredits();
     }

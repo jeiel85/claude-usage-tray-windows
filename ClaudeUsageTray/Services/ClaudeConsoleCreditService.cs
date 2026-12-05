@@ -126,6 +126,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             _orgId = null;
             _cached = null;
+            LastError = null;
             _cacheExpiresAt = default;
             _retryAfter = default;
             _consecutiveUnavailable = 0;
@@ -291,6 +292,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         // 프로모션 크레딧이 없는 조직(팀 API 조직 등)은 다른 조직을 다 본 뒤에만 쓴다(PR #355 리뷰) — 먼저 만났다고
         // 멈추면 그 조직이 저장돼, Max 크레딧이 있는 개인 조직을 영영 묻지 않는다.
         CreditReadOutcome? empty = null;
+        string? failure = null;
         if (savedOrgId != null)
         {
             var saved = await fetch(CreditsPath(savedOrgId));
@@ -299,6 +301,10 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 if (credits != null) return CreditReadOutcome.Ok(credits, savedOrgId);
                 empty = CreditReadOutcome.Ok(null, savedOrgId);
             }
+            else if (saved.Status == 200)
+            {
+                failure = DescribeUnreadable(saved.Body);
+            }
             if (saved.Status != 0 && saved.Status < 500) tried.Add(savedOrgId);
         }
 
@@ -306,7 +312,6 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         if (IsSessionInvalid(orgs)) return CreditReadOutcome.SignedOut;
         if (orgs.Status != 200) return empty ?? CreditReadOutcome.Failed(Describe(orgs.Status));
 
-        string? failure = null;
         foreach (var orgId in ParseApiOrganizationIds(orgs.Body))
         {
             if (!tried.Add(orgId)) continue;
@@ -318,7 +323,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 empty ??= CreditReadOutcome.Ok(null, orgId);
                 continue;
             }
-            failure ??= Describe(response.Status);
+            failure ??= response.Status == 200 ? DescribeUnreadable(response.Body) : Describe(response.Status);
         }
         return empty ?? CreditReadOutcome.Failed(failure ?? Loc.ConsoleCreditsNoApiOrganization);
     }
@@ -330,6 +335,33 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
     private static string Describe(int status) =>
         Loc.ConsoleCreditsReadFailed(status == 0 ? "no response" : $"HTTP {status}");
+
+    /// <summary>
+    /// 200 인데 <see cref="TryParseCredits"/> 가 읽지 못한 응답 — Console 응답 형식이 바뀐 것이다(#356). 예전에는 "HTTP 200" 으로
+    /// 보였고, 저장한 조직에서만 나면 "API 조직 없음" 으로 잘못 안내됐다. 진단 로그에는 최상위 키 이름만 남긴다(금액·ID 는 남기지 않는다).
+    /// </summary>
+    internal static string DescribeUnreadable(string? body)
+    {
+        DiagnosticLog.Once("console-credits-format",
+            $"Console prepaid/credits: promo_tranches 를 읽지 못함 — 최상위 키: {TopLevelKeys(body)} (#356).");
+        return Loc.ConsoleCreditsReadFailed("unexpected format");
+    }
+
+    private static string TopLevelKeys(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "(empty)";
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                ? string.Join(",", document.RootElement.EnumerateObject().Select(p => p.Name).Take(20))
+                : $"({document.RootElement.ValueKind})";
+        }
+        catch (JsonException)
+        {
+            return "(not json)";
+        }
+    }
 
     /// <summary>조직 목록에서 API 를 쓰는 조직(<c>capabilities</c> 에 <c>api</c>)의 UUID — Console 크레딧은 거기에만 있다.</summary>
     internal static IReadOnlyList<string> ParseApiOrganizationIds(string? json)
@@ -361,6 +393,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     /// <summary>
     /// <c>prepaid/credits</c> 의 <c>promo_tranches</c> 를 합친다 — 잔액·지급액은 만료되지 않은 같은 통화 항목의 합,
     /// 만료일은 잔액이 남은 항목 중 가장 이른 날, 지급 시각은 그 항목의 <c>granted_at</c>(시간선, #359). 프로모션 크레딧이 없으면 <paramref name="credits"/> 는 null(읽기는 성공).
+    /// 합친 항목들의 지급→만료 기간이 서로 다르면 지급 시각은 null — 막대는 모든 항목 합계의 쓴 비율인데 시간선은 한 항목의 기간이라
+    /// 둘을 비교한 페이스가 틀린다(#361). 시간선만 숨고 만료일 문구는 그대로 보인다.
     /// 구매한 크레딧(<c>tranches</c>)은 넣지 않는다 — Max 구독에 딸린 크레딧을 보려는 기능이다.
     /// </summary>
     internal static bool TryParseCredits(string? json, DateTimeOffset now, out ClaudeConsoleCredits? credits)
@@ -380,6 +414,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             int? exponent = null;
             long remaining = 0, granted = 0;
             DateTimeOffset? expiresAt = null, grantedAt = null;
+            (DateTimeOffset? Granted, DateTimeOffset? Expires)? firstWindow = null;
+            var mixedWindows = false;
             foreach (var tranche in tranches.EnumerateArray())
             {
                 if (tranche.ValueKind != JsonValueKind.Object) continue;
@@ -394,6 +430,9 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
                 currency = trancheCurrency;
                 exponent ??= ReadExponent(tranche);
+                var window = (ReadDate(tranche, "granted_at"), expiry);
+                if (firstWindow == null) firstWindow = window;
+                else if (firstWindow.Value != window) mixedWindows = true;
                 remaining += left;
                 granted += given;
                 if (left > 0 && expiry is { } until && (expiresAt == null || until < expiresAt))
@@ -404,7 +443,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             }
 
             if (currency != null)
-                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, grantedAt);
+                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, mixedWindows ? null : grantedAt);
             return true;
         }
         catch (JsonException)
