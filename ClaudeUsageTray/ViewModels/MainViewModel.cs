@@ -957,9 +957,30 @@ namespace ClaudeUsageTray.ViewModels;
         if (!_credentials.TryGetSubscriptionInfo(out var info))
             return;
         ClaudeVm.IsSubscribed = IsPaidClaudeSubscription(info.SubscriptionType);
-        ClaudePlanLabel = PlanLabels.Claude(info.SubscriptionType, info.RateLimitTier);
+        var (planType, planTier) = ChooseClaudePlan(info, _claudeAccount.GetPlan(),
+            _credentials.GetOrganizationUuid(), _claudeAccount.GetOrganizationUuid());
+        ClaudePlanLabel = PlanLabels.Claude(planType, planTier);
         ClaudeAccountLabel = _credentials.HasCredentials() ? _claudeAccount.GetLabel() : "";
         RefreshClaudeAccountAlias();
+    }
+
+    /// <summary>
+    /// Input : 자격 파일의 요금제, ~/.claude.json 프로필의 요금제, 두 파일의 조직 UUID
+    /// Output: 배지에 쓸 (요금제, 한도 등급)
+    /// 핵심 로직: 자격 파일 값은 로그인 때 받은 것이라 요금제를 바꿔도 다시 로그인하기 전까지 옛 값일 수 있다(#149). 프로필은
+    ///           Claude Code 가 주기적으로 다시 받으므로 읽을 수 있으면 프로필을 쓴다. 단 두 파일이 서로 다른 조직을 가리키면(계정을
+    ///           막 바꿔 한쪽만 새것) 자격 파일을 믿는다. 자격 파일에 조직이 없으면(최근 Claude Code, #275) 같은 계정으로 본다.
+    ///           배지 문구에만 쓴다 — 구독 여부(섹션 표시)는 자격 파일 기준 그대로다.
+    /// </summary>
+    internal static (string? Type, string? Tier) ChooseClaudePlan(
+        (string? SubscriptionType, string? RateLimitTier) credentials, (string? Type, string? Tier) profile,
+        string? credentialsOrgUuid, string? profileOrgUuid)
+    {
+        var sameAccount = string.IsNullOrEmpty(credentialsOrgUuid) || string.IsNullOrEmpty(profileOrgUuid)
+            || string.Equals(credentialsOrgUuid, profileOrgUuid, StringComparison.OrdinalIgnoreCase);
+        return profile.Type is not null && sameAccount
+            ? (profile.Type, profile.Tier ?? credentials.RateLimitTier)
+            : (credentials.SubscriptionType, credentials.RateLimitTier);
     }
 
     /// <summary>

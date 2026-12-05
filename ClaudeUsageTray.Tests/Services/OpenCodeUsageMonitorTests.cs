@@ -144,4 +144,45 @@ public sealed class OpenCodeUsageMonitorTests : IDisposable
     public void TryReadAuthProviderId_ReturnsNullWhenFileMissing()
         => Assert.Null(OpenCodeUsageMonitor.TryReadAuthProviderId(
             Path.Combine(Path.GetTempPath(), $"opencode-missing-{Guid.NewGuid():N}.json")));
+
+    // #149: 배지가 안 뜰 때 이유를 로그로 남긴다 — 항목 이름만, 값(API 키)은 남기지 않는다. 파일이 없으면 평범한 상태라 남기지 않는다.
+    [Theory]
+    [InlineData("""{"anthropic":{"type":"api","key":"sk-secret-value"},"openai":{"type":"oauth"}}""", "entries: anthropic, openai")]
+    [InlineData("""{}""", "no entries")]
+    [InlineData("""[1,2]""", "not an object")]
+    [InlineData("""{ broken""", "unreadable")]
+    public void TryReadAuthProviderId_ExplainsAMissingBadge_WithoutValues(string json, string expected)
+    {
+        var authPath = Path.Combine(Path.GetTempPath(), $"opencode-auth-{Guid.NewGuid():N}.json");
+        File.WriteAllText(authPath, json);
+        try
+        {
+            Assert.Null(OpenCodeUsageMonitor.TryReadAuthProviderId(authPath, out var diagnostic));
+            Assert.Contains(expected, diagnostic);
+            Assert.DoesNotContain("sk-secret", diagnostic);
+        }
+        finally
+        {
+            File.Delete(authPath);
+        }
+    }
+
+    [Fact]
+    public void TryReadAuthProviderId_HasNoDiagnostic_WhenFoundOrFileMissing()
+    {
+        var authPath = Path.Combine(Path.GetTempPath(), $"opencode-auth-{Guid.NewGuid():N}.json");
+        Assert.Null(OpenCodeUsageMonitor.TryReadAuthProviderId(authPath, out var missing));
+        Assert.Null(missing);
+
+        File.WriteAllText(authPath, """{"opencode-go":{"type":"api","key":"x"}}""");
+        try
+        {
+            Assert.Equal("opencode-go", OpenCodeUsageMonitor.TryReadAuthProviderId(authPath, out var found));
+            Assert.Null(found);
+        }
+        finally
+        {
+            File.Delete(authPath);
+        }
+    }
 }
