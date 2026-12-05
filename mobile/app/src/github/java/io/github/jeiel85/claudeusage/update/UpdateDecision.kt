@@ -53,4 +53,37 @@ internal object UpdateDecision {
      */
     fun shouldAutoInstall(autoInstallEnabled: Boolean, offeredVersionCode: Int, attemptedVersionCode: Int): Boolean =
         autoInstallEnabled && offeredVersionCode != attemptedVersionCode
+
+    /** What the settings card does with a "Check now" answer ([afterManualCheck]). */
+    sealed interface ManualCheckAction {
+        /** Offer this version: the card's install row and the dialog. */
+        data class Offer(val manifest: UpdateManifest) : ManualCheckAction
+
+        /** "You have the latest version" under the button. */
+        data object ShowLatest : ManualCheckAction
+
+        /** "Couldn't check, try again later" under the button. */
+        data object ShowFailed : ManualCheckAction
+
+        /** Say and change nothing. */
+        data object Nothing : ManualCheckAction
+    }
+
+    /**
+     * Input : "지금 확인" 의 결과, 결과가 돌아온 **지금** 업데이트 확인이 켜져 있는가
+     * Output: [ManualCheckAction]
+     * 핵심 로직: 확인하는 동안 업데이트를 껐으면 늦게 온 결과로 권할 버전을 되살리지 않는다(Codex 리뷰, #250) — 끄기가 이미 비운
+     *           상태를 덮어 홈 배너와 창이 꺼진 설정을 거스르게 된다. 컴포저블 밖의 순수 함수라 이 경합을 테스트로 고정한다.
+     */
+    fun afterManualCheck(result: UpdateRefresh.ManualResult, enabledNow: Boolean): ManualCheckAction =
+        if (!enabledNow) {
+            ManualCheckAction.Nothing
+        } else {
+            when (result) {
+                is UpdateRefresh.ManualResult.Offer -> ManualCheckAction.Offer(result.manifest)
+                UpdateRefresh.ManualResult.UpToDate -> ManualCheckAction.ShowLatest
+                UpdateRefresh.ManualResult.Failed -> ManualCheckAction.ShowFailed
+                UpdateRefresh.ManualResult.Disabled -> ManualCheckAction.Nothing // the check never ran
+            }
+        }
 }

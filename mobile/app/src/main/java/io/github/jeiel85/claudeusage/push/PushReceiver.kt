@@ -97,9 +97,10 @@ class PushReceiver : BroadcastReceiver() {
             return
         }
         // The push carries the PC's current name (#271) — it may have been renamed while the app was in the
-        // background, when no live snapshot updates the stored one. Keep it, and show this phone's alias over it.
-        store.updateName(pc.pcId, parsed.pcName)
-        val message = parsed.copy(pcName = pc.alias ?: parsed.pcName)
+        // background, when no live snapshot updates the stored one. Keep it unless a newer message already renamed the PC
+        // (a push can be delivered late, #274), and show the stored name — or this phone's alias — over the push's own.
+        store.updateName(pc.pcId, parsed.pcName, parsed.tsMs)
+        val message = parsed.copy(pcName = (store.get(pc.pcId) ?: pc).displayName)
         // The PC skips muted categories itself; this catches the moments before the PC heard about a change.
         // Channels first: after a background update the app may not have opened yet, and a kind blocked on a pre-#297
         // channel only becomes a mute when that channel is migrated (#297) — before the check, not in show().

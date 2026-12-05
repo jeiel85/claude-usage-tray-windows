@@ -1,10 +1,12 @@
 package io.github.jeiel85.claudeusage
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import io.github.jeiel85.claudeusage.data.AppPrefs
 import io.github.jeiel85.claudeusage.data.PcStore
@@ -14,11 +16,17 @@ import io.github.jeiel85.claudeusage.net.ProviderUsage
 import org.json.JSONObject
 import io.github.jeiel85.claudeusage.net.NetworkProbe
 import io.github.jeiel85.claudeusage.net.UsageApi
-import io.github.jeiel85.claudeusage.push.NotificationHistory
+import io.github.jeiel85.claudeusage.push.HistoryEntry
+import io.github.jeiel85.claudeusage.push.HistorySource
+import io.github.jeiel85.claudeusage.push.NotificationHistoryLog
 import io.github.jeiel85.claudeusage.push.PushMessage
 import io.github.jeiel85.claudeusage.push.PushNotifier
 import io.github.jeiel85.claudeusage.ui.AppTheme
 import io.github.jeiel85.claudeusage.ui.HomeScreen
+import io.github.jeiel85.claudeusage.ui.LocalHistory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import io.github.jeiel85.claudeusage.ui.NotificationCenterScreen
 import io.github.jeiel85.claudeusage.ui.Palette
 import io.github.jeiel85.claudeusage.ui.PairScreen
@@ -48,9 +56,10 @@ class DesignPreviewActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         AppPrefs.load(this)
-        NotificationHistory.load(this)
         val now = System.currentTimeMillis()
-        if (NotificationHistory.entries.value.isEmpty()) sampleAlerts(now).forEach { NotificationHistory.record(this, it) }
+        // The bell and the notification center read these sample alerts from memory. Recording them into
+        // NotificationHistory (as before #246) mixed them into the real history a debug build keeps while it is paired.
+        val history = PreviewHistory(sampleAlerts(now).map { NotificationHistoryLog.fromMessage(it, it.tsMs) })
 
         val screen = intent.getStringExtra("screen") ?: "accounts"
         if (screen == "notify") sampleAlerts(now).forEach { PushNotifier.show(this, it) }
@@ -61,19 +70,21 @@ class DesignPreviewActivity : ComponentActivity() {
         val api = UsageApi(networks = NetworkProbe(this)::current)
         setContent {
             AppTheme {
-                when (screen) {
-                    "history" -> NotificationCenterScreen(onBack = ::finish)
-                    "settings" -> SettingsScreen(store, api, onBack = ::finish)
-                    "pair" -> PairScreen(store, api, onDone = {}, onBack = ::finish)
-                    else -> HomeScreen(
-                        status,
-                        onAdd = {},
-                        onRemove = {},
-                        onRename = { _, _ -> },
-                        onSettings = {},
-                        onHistory = {},
-                        initialPage = if (screen == "pcs") 1 else 0,
-                    )
+                CompositionLocalProvider(LocalHistory provides history) {
+                    when (screen) {
+                        "history" -> NotificationCenterScreen(onBack = ::finish)
+                        "settings" -> SettingsScreen(store, api, onBack = ::finish)
+                        "pair" -> PairScreen(store, api, onDone = {}, onBack = ::finish)
+                        else -> HomeScreen(
+                            status,
+                            onAdd = {},
+                            onRemove = {},
+                            onRename = { _, _ -> },
+                            onSettings = {},
+                            onHistory = {},
+                            initialPage = if (screen == "pcs") 1 else 0,
+                        )
+                    }
                 }
             }
         }
@@ -109,6 +120,22 @@ class DesignPreviewActivity : ComponentActivity() {
         )
         val unread = ProviderUsage.parse(json) ?: return status
         return status + (pcId to first.copy(snapshot = snapshot.copy(providers = snapshot.providers + unread)))
+    }
+
+    /** The preview's notification history: in memory only, gone with the activity (#246). */
+    private class PreviewHistory(samples: List<HistoryEntry>) : HistorySource {
+        private val _entries = MutableStateFlow(NotificationHistoryLog.prune(samples, System.currentTimeMillis()))
+        private val _lastSeenMs = MutableStateFlow(0L)
+        override val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
+        override val lastSeenMs: StateFlow<Long> = _lastSeenMs.asStateFlow()
+
+        override fun markAllRead(context: Context) {
+            _lastSeenMs.value = maxOf(System.currentTimeMillis(), _entries.value.maxOfOrNull { it.receivedAtMs } ?: 0L)
+        }
+
+        override fun clear(context: Context) {
+            _entries.value = emptyList()
+        }
     }
 
     private fun sampleAlerts(now: Long): List<PushMessage> = listOf(

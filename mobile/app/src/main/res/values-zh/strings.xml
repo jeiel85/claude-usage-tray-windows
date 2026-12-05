@@ -15,6 +15,8 @@
     <string name="no_quota">暂无服务器配额信息</string>
     <string name="gauge_extra">额外用量</string>
     <string name="gauge_unused">未使用</string>
+    <string name="gauge_a11y">已用 %1$d%%</string>
+    <string name="gauge_a11y_time">已用 %1$d%%，周期已过 %2$d%%</string>
     <string name="antigravity_ai_credits">Google AI 积分</string>
     <string name="antigravity_ai_credits_min">超额使用至少需要 %1$s</string>
     <string name="console_credits">Console 积分</string>
@@ -39,6 +41,7 @@
     <string name="pc_unauthorized">此手机已在电脑上被解除连接。请删除后重新配对。</string>
     <string name="pc_incompatible">版本不匹配 — 请更新电脑应用和本应用</string>
     <string name="pc_outdated">电脑应用 v%1$s 版本过旧 — 在该电脑上更新到 %2$s 或更高版本后，日常通知将不再响铃</string>
+    <string name="pc_outdated_cards">电脑应用 v%1$s 版本过旧 — 在该电脑上更新到 %2$s 或更高版本后，同一 Antigravity 账号将合并为一张卡片，而不是每台电脑各一张</string>
     <string name="auth_failed_note">%1$s：密钥被拒绝 — 请在该电脑的设置中重新输入密钥</string>
     <string name="pc_offline">未连接</string>
     <string name="pc_last_received">最后接收 %1$s</string>
@@ -120,6 +123,8 @@
     <string name="settings_reset_absolute_desc">关闭:\"2h 13m 后重置\"，开启:\"15:20 重置\"(不是今天时显示日期)。</string>
     <string name="settings_keep_screen_on">查看时保持屏幕常亮</string>
     <string name="settings_keep_screen_on_desc">把闲置手机立着当用量显示屏时使用。更耗电，仅在本应用显示在屏幕上时生效。</string>
+    <string name="settings_time_marker">进度条上的白线</string>
+    <string name="settings_time_marker_desc">表示该周期已经过去多少。进度条超过白线时说明用得比平时快，可能在重置前用完额度。</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_desc">在 Android 设置中选择本应用的语言</string>
     <string name="reset_at">%1$s 重置</string>

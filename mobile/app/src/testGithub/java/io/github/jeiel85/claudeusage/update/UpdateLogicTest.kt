@@ -85,4 +85,39 @@ class UpdateLogicTest {
         assertTrue(UpdateDecision.shouldAutoInstall(autoInstallEnabled = true, offeredVersionCode = 15600, attemptedVersionCode = 15500))
         assertFalse(UpdateDecision.shouldAutoInstall(autoInstallEnabled = false, offeredVersionCode = 15600, attemptedVersionCode = 0))
     }
+
+    @Test
+    fun a_manual_check_says_what_it_found_while_updates_stay_on() {
+        val m = manifest(15500)
+        assertEquals(
+            UpdateDecision.ManualCheckAction.Offer(m),
+            UpdateDecision.afterManualCheck(UpdateRefresh.ManualResult.Offer(m), enabledNow = true),
+        )
+        assertEquals(
+            UpdateDecision.ManualCheckAction.ShowLatest,
+            UpdateDecision.afterManualCheck(UpdateRefresh.ManualResult.UpToDate, enabledNow = true),
+        )
+        assertEquals(
+            UpdateDecision.ManualCheckAction.ShowFailed,
+            UpdateDecision.afterManualCheck(UpdateRefresh.ManualResult.Failed, enabledNow = true),
+        )
+        assertEquals(
+            UpdateDecision.ManualCheckAction.Nothing,
+            UpdateDecision.afterManualCheck(UpdateRefresh.ManualResult.Disabled, enabledNow = true),
+        )
+    }
+
+    @Test
+    fun turning_updates_off_during_a_manual_check_drops_its_answer() {
+        // #250: the switch went off while the request was out — a late offer must not bring the banner back.
+        val late = listOf(
+            UpdateRefresh.ManualResult.Offer(manifest(15500)),
+            UpdateRefresh.ManualResult.UpToDate,
+            UpdateRefresh.ManualResult.Failed,
+            UpdateRefresh.ManualResult.Disabled,
+        )
+        for (result in late) {
+            assertEquals(UpdateDecision.ManualCheckAction.Nothing, UpdateDecision.afterManualCheck(result, enabledNow = false))
+        }
+    }
 }

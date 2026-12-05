@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,7 +152,7 @@ fun SettingsScreen(store: PcStore, api: UsageApi, onBack: () -> Unit) {
  *           앱별로 관리하므로 앱 안에 따로 두지 않고 그 화면을 연다(앱 안 언어 설정과 시스템 설정이 서로 어긋나지 않게).
  */
 @Composable
-private fun DisplaySettings() {
+internal fun DisplaySettings() {
     val context = LocalContext.current
     Card {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,6 +170,8 @@ private fun DisplaySettings() {
                 enabled = true,
                 onChange = { AppPrefs.setKeepScreenOn(context, it) },
             )
+            Divider()
+            TimeMarkerHelp()
             if (Build.VERSION.SDK_INT >= 33) {
                 Divider()
                 LinkRow(stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc)) {
@@ -211,6 +215,20 @@ private fun UpdateCard() {
             }
         },
     )
+}
+
+/**
+ * What the white line on a bar means (#272). The PC explains it in the gauge's tooltip; the phone has no hover, so a
+ * sample bar and one sentence sit with the display settings, where someone wondering about the screen looks.
+ */
+@Composable
+private fun TimeMarkerHelp() {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_time_marker), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        // A picture only: TalkBack would read a made-up "62% used" as if it were someone's usage.
+        Box(Modifier.clearAndSetSemantics {}) { UsageBar(usage = 0.62, timeProgress = 0.45) }
+        Text(stringResource(R.string.settings_time_marker_desc), color = Palette.TextSoft, fontSize = 12.sp, lineHeight = 16.sp)
+    }
 }
 
 @Composable

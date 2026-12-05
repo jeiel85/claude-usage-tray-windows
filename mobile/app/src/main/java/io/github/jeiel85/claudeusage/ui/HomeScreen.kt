@@ -2,7 +2,6 @@ package io.github.jeiel85.claudeusage.ui
 
 import android.text.format.DateUtils
 import java.text.NumberFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +41,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,7 +65,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -91,7 +93,6 @@ import io.github.jeiel85.claudeusage.net.CodexCredits
 import io.github.jeiel85.claudeusage.net.ConsoleCredits
 import io.github.jeiel85.claudeusage.net.Gauge
 import io.github.jeiel85.claudeusage.net.GaugeKind
-import io.github.jeiel85.claudeusage.push.NotificationHistory
 import io.github.jeiel85.claudeusage.push.NotificationHistoryLog
 import io.github.jeiel85.claudeusage.update.AppUpdates
 import kotlinx.coroutines.delay
@@ -198,8 +199,9 @@ fun HomeScreen(
 /** Notification center (#235) with the number of alerts that arrived since it was last opened. */
 @Composable
 private fun NotificationBell(onClick: () -> Unit) {
-    val entries by NotificationHistory.entries.collectAsStateWithLifecycle()
-    val lastSeen by NotificationHistory.lastSeenMs.collectAsStateWithLifecycle()
+    val history = LocalHistory.current
+    val entries by history.entries.collectAsStateWithLifecycle()
+    val lastSeen by history.lastSeenMs.collectAsStateWithLifecycle()
     val unread = NotificationHistoryLog.unreadCount(entries, lastSeen)
     val description = if (unread > 0) pluralStringResource(R.plurals.history_unread, unread, unread) else stringResource(R.string.history_title)
     IconButton(onClick = onClick) {
@@ -288,7 +290,7 @@ private fun Hint(text: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccountCardView(card: AccountCard, now: Long) {
+internal fun AccountCardView(card: AccountCard, now: Long) {
     val context = LocalContext.current
     val name = providerName(card.provider)
     Card {
@@ -440,7 +442,7 @@ private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
             withStyle(SpanStyle(color = Palette.TextDim, fontSize = 12.sp)) { append(expiry) }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(label, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
@@ -546,7 +548,8 @@ private fun GaugeRow(g: Gauge, now: Long, compactLabel: Boolean = false) {
             withStyle(SpanStyle(color = Palette.TextDim, fontSize = 12.sp)) { append(reset) }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // One TalkBack stop per row: name and reset, then the bar's "42% used, 60% of the period elapsed" (#272).
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(text, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
@@ -567,15 +570,26 @@ private fun GaugeRow(g: Gauge, now: Long, compactLabel: Boolean = false) {
  * Output: 막대와 그 위의 시간선 — PC 팝업과 같은 뜻의 세로 마커(#269). 막대가 마커보다 앞서면 이번 창을 평소보다 빨리 쓰는 중.
  * 핵심 로직: 마커는 막대 위아래로 3dp 넘치게 그려 채워진 부분 위에서도 보이게 하고, 카드색 테두리로 막대색과 떼어 놓는다.
  *           바깥 Box 는 자르지 않고(넘친 부분이 보이도록) 막대 Box 만 둥글게 자른다 — 줄 높이는 그대로 8dp.
+ *           TalkBack 에는 진행 막대로 알리고 "42% 사용, 기간의 60% 지남" 처럼 두 값을 읽힌다(#272) — 마커는 눈으로만 보인다.
  */
 @Composable
-private fun UsageBar(usage: Double, timeProgress: Double?) {
+internal fun UsageBar(usage: Double, timeProgress: Double?) {
     val fraction = usage.toFloat().coerceIn(0f, 1f)
     val marker = timeProgress?.toFloat()?.coerceIn(0f, 1f)
+    val usedPercent = (fraction * 100).toInt()
+    val spoken = if (marker != null) {
+        stringResource(R.string.gauge_a11y_time, usedPercent, (marker * 100).toInt())
+    } else {
+        stringResource(R.string.gauge_a11y, usedPercent)
+    }
     Box(
         Modifier
             .fillMaxWidth()
             .height(8.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                stateDescription = spoken
+            }
             .drawWithContent {
                 drawContent()
                 if (marker != null) {
@@ -606,7 +620,7 @@ private fun UsageBar(usage: Double, timeProgress: Double?) {
 
 /** One paired PC: its state as a coloured chip, details below, rename and removal behind the overflow menu. */
 @Composable
-private fun PcRow(s: PcStatus, now: Long, onRemove: (String) -> Unit, onRename: (String, String) -> Unit) {
+internal fun PcRow(s: PcStatus, now: Long, onRemove: (String) -> Unit, onRename: (String, String) -> Unit) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
@@ -639,29 +653,24 @@ private fun PcRow(s: PcStatus, now: Long, onRemove: (String) -> Unit, onRename: 
                     s.snapshot?.appVersion?.takeIf { it.isNotBlank() }?.let { add("v$it") }
                 }
                 if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = Palette.TextDim, fontSize = 12.sp)
-                // #299: an old PC rings for routine alerts no matter what this app does — only updating the PC helps.
-                s.snapshot?.appVersion?.takeIf { PcVersions.isOutdated(it) }?.let {
-                    Text(
-                        stringResource(R.string.pc_outdated, it, PcVersions.RECOMMENDED_MIN),
-                        color = Palette.Warn,
-                        fontSize = 12.sp,
-                    )
+                // #299, #363: an old PC behaves differently no matter what this app does — only updating the PC helps.
+                // The line says what the update changes for that PC.
+                s.snapshot?.appVersion?.let { version ->
+                    val notice = when (PcVersions.outdated(version)) {
+                        PcVersions.Outdated.RINGS_ROUTINE_ALERTS -> R.string.pc_outdated
+                        PcVersions.Outdated.SPLITS_ACCOUNT_CARDS -> R.string.pc_outdated_cards
+                        null -> null
+                    }
+                    if (notice != null) {
+                        Text(stringResource(notice, version, PcVersions.RECOMMENDED_MIN), color = Palette.Warn, fontSize = 12.sp)
+                    }
                 }
             }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.offset(x = 8.dp, y = (-8).dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options), tint = Palette.TextSoft)
                 }
-                // A raised surface with a border and shadow: in the card's own colour the menu read as a hole cut into the
-                // card, clipping the line under it.
-                DropdownMenu(
-                    expanded = menu,
-                    onDismissRequest = { menu = false },
-                    shape = RoundedCornerShape(12.dp),
-                    containerColor = Palette.Raised,
-                    border = BorderStroke(1.dp, Palette.Line),
-                    shadowElevation = 8.dp,
-                ) {
+                AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.rename_pc), color = Palette.Text, fontSize = 15.sp) },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.TextSoft) },

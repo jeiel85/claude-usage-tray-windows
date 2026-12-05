@@ -274,20 +274,18 @@ internal object UpdateSurface {
     private suspend fun checkNow(context: Context): CheckOutcome {
         val preferences = UpdatePreferences(context)
         val result = withContext(Dispatchers.IO) { UpdateRefresh.runNow(preferences) }
-        // 확인하는 동안 업데이트를 껐으면 늦게 온 결과로 권할 버전을 되살리지 않는다(Codex 리뷰) — 끄기가 이미 비운 상태를 덮어
-        // 홈 배너와 창이 꺼진 설정을 거스르게 된다.
-        if (!preferences.isEnabled()) return CheckOutcome(null, offer = false)
-        return when (result) {
-            is UpdateRefresh.ManualResult.Offer -> {
-                offered = result.manifest
+        // 확인하는 동안 업데이트를 껐으면 결과를 버린다 — 판단은 UpdateDecision.afterManualCheck(테스트로 고정, #250).
+        return when (val action = UpdateDecision.afterManualCheck(result, enabledNow = preferences.isEnabled())) {
+            is UpdateDecision.ManualCheckAction.Offer -> {
+                offered = action.manifest
                 CheckOutcome(null, offer = true)
             }
-            UpdateRefresh.ManualResult.UpToDate -> {
+            UpdateDecision.ManualCheckAction.ShowLatest -> {
                 refreshEpoch++
                 CheckOutcome(context.getString(R.string.update_result_latest, BuildConfig.VERSION_NAME), offer = false)
             }
-            UpdateRefresh.ManualResult.Failed -> CheckOutcome(context.getString(R.string.update_result_failed), offer = false)
-            UpdateRefresh.ManualResult.Disabled -> CheckOutcome(null, offer = false)
+            UpdateDecision.ManualCheckAction.ShowFailed -> CheckOutcome(context.getString(R.string.update_result_failed), offer = false)
+            UpdateDecision.ManualCheckAction.Nothing -> CheckOutcome(null, offer = false)
         }
     }
 

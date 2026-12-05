@@ -61,10 +61,10 @@ fun LegacyAppNotice(modifier: Modifier = Modifier) {
     }
 }
 
-/** 패키지명을 바꾸기 전 앱의 applicationId. 매니페스트 `<queries>` 와 같아야 한다. */
-private const val LEGACY_PACKAGE = "io.github.jeiel85.claudeusage"
+/** 패키지명을 바꾸기 전 앱의 applicationId. 매니페스트 `<queries>` 와 같아야 한다 — 어긋나면 API 30+ 에서 안내가 조용히 사라진다(`LegacyAppNoticeTest`, #256). */
+internal const val LEGACY_PACKAGE = "io.github.jeiel85.claudeusage"
 
-private fun isLegacyInstalled(context: Context): Boolean = try {
+internal fun isLegacyInstalled(context: Context): Boolean = try {
     context.packageManager.getPackageInfo(LEGACY_PACKAGE, 0)
     true
 } catch (_: PackageManager.NameNotFoundException) {

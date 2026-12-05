@@ -69,7 +69,7 @@ class PcStore(context: Context) {
     fun remove(pcId: String) {
         synchronized(LOCK) {
             save(all().filterNot { it.pcId == pcId })
-            cache.edit().remove(pcId).remove("$pcId.at").apply()
+            cache.edit().remove(pcId).remove("$pcId.at").remove("$pcId$NAME_AT").apply()
         }
     }
 
@@ -92,16 +92,20 @@ class PcStore(context: Context) {
     }
 
     /**
-     * The name the PC sends with every snapshot (#271) — it changes when the PC's settings rename it, while
-     * [PcEntry.name] was only set at pairing. Blank names are ignored; an unchanged name writes nothing
-     * (a snapshot arrives on every usage change).
+     * The name the PC sends with every snapshot and push (#271) — it changes when the PC's settings rename it, while
+     * [PcEntry.name] was only set at pairing. [sentAtMs] is the message's own time (PC clock, 0 if unknown): a push
+     * that arrives late must not bring back the name a newer snapshot replaced (#274, [PcNames.next]). Blank names are
+     * ignored. An unchanged name only moves its time, kept beside the snapshot cache — not the token list, which is
+     * re-encrypted on every save and would be rewritten on every frame.
      */
-    fun updateName(pcId: String, name: String?) {
+    fun updateName(pcId: String, name: String?, sentAtMs: Long) {
         val clean = PcNames.clean(name) ?: return
         synchronized(LOCK) {
             val list = all()
-            if (list.none { it.pcId == pcId && it.name != clean }) return
-            save(list.map { if (it.pcId == pcId) it.copy(name = clean) else it })
+            val pc = list.firstOrNull { it.pcId == pcId } ?: return
+            val next = PcNames.next(PcNames.Stamped(pc.name, cache.getLong("$pcId$NAME_AT", 0L)), clean, sentAtMs) ?: return
+            cache.edit().putLong("$pcId$NAME_AT", next.atMs).apply()
+            if (next.name != pc.name) save(list.map { if (it.pcId == pcId) it.copy(name = next.name) else it })
         }
     }
 
@@ -191,5 +195,8 @@ class PcStore(context: Context) {
         private const val CACHE_NAME = "cut_snapshots"
         private const val KEY_PCS = "pcs"
         private const val KEY_ALIAS = "cut_pc_tokens"
+
+        /** Suffix of the cache key holding the time of the PC name last applied ([updateName]). */
+        private const val NAME_AT = ".nameAt"
     }
 }

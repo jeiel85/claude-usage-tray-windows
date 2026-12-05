@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,7 +50,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jeiel85.claudeusage.R
 import io.github.jeiel85.claudeusage.push.HistoryEntry
 import io.github.jeiel85.claudeusage.push.NotificationGroups
+import io.github.jeiel85.claudeusage.push.HistorySource
 import io.github.jeiel85.claudeusage.push.NotificationHistory
+
+/** The history the bell and the notification center show; the debug design preview provides its own (#246). */
+internal val LocalHistory = staticCompositionLocalOf<HistorySource> { NotificationHistory }
 
 /**
  * Notification center (#235): the alerts this phone received, newest first, so one swiped away in the
@@ -60,13 +65,14 @@ import io.github.jeiel85.claudeusage.push.NotificationHistory
 @Composable
 fun NotificationCenterScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val entries by NotificationHistory.entries.collectAsStateWithLifecycle()
+    val history = LocalHistory.current
+    val entries by history.entries.collectAsStateWithLifecycle()
     // What was unread when the screen opened stays marked while it is open; arrivals during the visit are new too.
-    val seenBefore = rememberSaveable { NotificationHistory.lastSeenMs.value }
+    val seenBefore = rememberSaveable { history.lastSeenMs.value }
     var confirmClear by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { NotificationHistory.markAllRead(context) }
-    DisposableEffect(Unit) { onDispose { NotificationHistory.markAllRead(context) } }
+    LaunchedEffect(Unit) { history.markAllRead(context) }
+    DisposableEffect(Unit) { onDispose { history.markAllRead(context) } }
 
     Column(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,7 +128,7 @@ fun NotificationCenterScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
-                    NotificationHistory.clear(context)
+                    history.clear(context)
                 }) { Text(stringResource(R.string.history_clear)) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
