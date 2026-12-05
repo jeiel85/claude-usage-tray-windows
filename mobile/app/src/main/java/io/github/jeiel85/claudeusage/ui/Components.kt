@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -64,7 +65,8 @@ internal fun Chip(text: String, color: Color, background: Color = color.copy(alp
             Box(Modifier.size(6.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(5.dp))
         }
-        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        // Wraps rather than clipping: "Live via LAN 192.168.0.10" did not fit one line at the largest font size (ScreenLayoutTest).
+        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -78,7 +80,16 @@ internal fun Monogram(letter: String, color: Color) {
         Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.16f)).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        Text(letter, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        // Sized in dp, not sp: the box is fixed, and at the largest font size a scaled letter was cut off at the bottom
+        // (ScreenLayoutTest). Nothing is lost — the letter isn't read out and the name next to it does scale.
+        val density = LocalDensity.current
+        Text(
+            letter,
+            color = color,
+            fontSize = with(density) { 16.dp.toSp() },
+            lineHeight = with(density) { 20.dp.toSp() },
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

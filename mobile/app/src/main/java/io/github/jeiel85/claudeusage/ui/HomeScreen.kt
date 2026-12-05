@@ -77,6 +77,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -299,12 +302,17 @@ internal fun AccountCardView(card: AccountCard, now: Long) {
                 Monogram(name.take(1), Palette.forProvider(card.provider))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (card.planType.isNotBlank()) {
+                        // A long plan ("GOOGLE AI PRO") at a large font size goes under the name instead of breaking in two.
+                        BesideOrBelow(
+                            gap = 8.dp,
+                            centered = true,
+                            belowAtEnd = false,
+                            start = { Text(name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
+                            end = { Chip(card.planType.uppercase(), Palette.AccentLight) },
+                        )
+                    } else {
                         Text(name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        if (card.planType.isNotBlank()) {
-                            Spacer(Modifier.width(8.dp))
-                            Chip(card.planType.uppercase(), Palette.AccentLight)
-                        }
                     }
                     if (card.label.isNotBlank()) {
                         Text(card.label, color = Palette.TextSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -443,18 +451,69 @@ private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
         }
     }
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(label, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            Text(
-                amount,
-                color = Palette.Text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-            )
-        }
+        BesideOrBelow(
+            gap = 12.dp,
+            start = { Text(label) },
+            end = {
+                Text(
+                    amount,
+                    color = Palette.Text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+            },
+        )
         UsageBar(credits.usedFraction, credits.timeProgress(now))
+    }
+}
+
+/**
+ * [start] and [end] on one line — or, when [end] would squeeze [start] to a sliver, [end] on its own line under it (#367).
+ * Long amounts ("1,234,567 KRW left / 2,000,000 KRW") or a large font size otherwise broke the name next to it in the
+ * middle of a word ("Console cred|its", "GOOGLE AI P|RO" — ScreenLayoutTest). [start] stays beside [end] while it gets at
+ * least its longest word and a third of the row.
+ *
+ * [belowAtEnd]: on one line [end] sits at the right edge and, below, right-aligned (an amount); otherwise it follows
+ * [start] and, below, starts at the left (a chip after a name). [centered] centres the two on one line instead of
+ * aligning their bottoms.
+ */
+@Composable
+private fun BesideOrBelow(
+    gap: Dp,
+    start: @Composable () -> Unit,
+    end: @Composable () -> Unit,
+    belowAtEnd: Boolean = true,
+    centered: Boolean = false,
+) {
+    Layout(contents = listOf(start, end)) { (startPart, endPart), constraints ->
+        val first = startPart.single()
+        val second = endPart.single()
+        val width = constraints.maxWidth
+        val gapPx = gap.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val endWidth = minOf(second.maxIntrinsicWidth(Constraints.Infinity), width)
+        val startRoom = width - endWidth - gapPx
+        val beside = startRoom >= first.minIntrinsicWidth(Constraints.Infinity) && startRoom >= width / 3
+        if (beside) {
+            val endPlaced = second.measure(loose.copy(maxWidth = endWidth))
+            val startPlaced = first.measure(loose.copy(maxWidth = startRoom))
+            val height = maxOf(startPlaced.height, endPlaced.height)
+            fun top(h: Int) = if (centered) (height - h) / 2 else height - h
+            layout(width, height) {
+                startPlaced.place(0, top(startPlaced.height))
+                val x = if (belowAtEnd) width - endPlaced.width else startPlaced.width + gapPx
+                endPlaced.place(x, top(endPlaced.height))
+            }
+        } else {
+            val startPlaced = first.measure(loose)
+            val endPlaced = second.measure(loose)
+            layout(width, startPlaced.height + endPlaced.height) {
+                startPlaced.place(0, 0)
+                endPlaced.place(if (belowAtEnd) width - endPlaced.width else 0, startPlaced.height)
+            }
+        }
     }
 }
 
@@ -466,21 +525,21 @@ private fun CodexCreditsRow(credits: CodexCredits) {
     } else {
         stringResource(R.string.codex_credits_balance, CreditText.balance(credits.balance))
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.codex_credits),
-            color = Palette.TextSoft,
-            fontSize = 12.sp,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value,
-            color = Palette.Text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-        )
-    }
+    BesideOrBelow(
+        gap = 12.dp,
+        centered = true,
+        start = { Text(stringResource(R.string.codex_credits), color = Palette.TextSoft, fontSize = 12.sp) },
+        end = {
+            Text(
+                value,
+                color = Palette.Text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+        },
+    )
 }
 
 @Composable
