@@ -103,6 +103,7 @@ internal object UpdateCheckScheduler {
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
         if (!UpdatePreferences(context).isEnabled()) {
             scheduler.cancel(JOB_ID)
+            scheduler.cancel(RETRY_JOB_ID)
             UpdateNotifier.cancel(context)
             return
         }
@@ -112,6 +113,33 @@ internal object UpdateCheckScheduler {
             // flex 없이는 12시간 창 아무 데서나 돌아 두 실행 사이가 거의 24시간까지 벌어진다 — 창 끝 1시간으로 좁힌다.
             .setPeriodic(PERIOD_MILLIS, FLEX_MILLIS)
             .setPersisted(true) // 재부팅 뒤에도 유지(RECEIVE_BOOT_COMPLETED)
+            .build()
+        scheduler.schedule(job)
+    }
+
+    private const val RETRY_JOB_ID = 0x0c_0229
+    private val RETRY_DELAY_MILLIS = TimeUnit.MINUTES.toMillis(1)
+
+    /**
+     * Input : 컨텍스트
+     * Output: 없음
+     * 핵심 로직: 앱이 배경으로 갈 때([AppUpdates.onBackground]) 화면 때문에 미룬 자동 설치가 있으면 1분 뒤 1회 잡을 건다(#283).
+     *           1분을 두는 이유: 알림 확인·다른 앱 잠깐 보기처럼 곧 돌아오는 경우 교체로 화면을 닫지 않게 — 그때 돌아와 있으면
+     *           잡은 다시 미루고, 다음에 떠날 때 또 건다. 같은 ID 로 다시 걸면 앞의 예약을 대신한다.
+     */
+    fun scheduleDeferredRetry(context: Context) {
+        val preferences = UpdatePreferences(context)
+        val retry = UpdateDecision.shouldRetryDeferred(
+            updatesEnabled = preferences.isEnabled(),
+            autoInstallEnabled = preferences.isAutoInstallEnabled(),
+            deferredVersionCode = preferences.autoInstallDeferredVersionCode(),
+            attemptedVersionCode = preferences.autoInstallAttemptedVersionCode(),
+        )
+        if (!retry) return
+        val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        val job = JobInfo.Builder(RETRY_JOB_ID, ComponentName(context, UpdateCheckJobService::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setMinimumLatency(RETRY_DELAY_MILLIS)
             .build()
         scheduler.schedule(job)
     }

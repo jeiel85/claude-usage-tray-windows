@@ -15,6 +15,8 @@
     <string name="no_quota">No quota data from the server yet</string>
     <string name="gauge_extra">Extra usage</string>
     <string name="gauge_unused">unused</string>
+    <string name="gauge_a11y">%1$d%% used</string>
+    <string name="gauge_a11y_time">%1$d%% used, %2$d%% of the period elapsed</string>
     <string name="antigravity_ai_credits">Google AI Credits</string>
     <string name="antigravity_ai_credits_min">Requires %1$s+ for overage use</string>
     <string name="console_credits">Console credits</string>
@@ -39,6 +41,7 @@
     <string name="pc_unauthorized">This phone was disconnected on the PC. Remove it and pair again.</string>
     <string name="pc_incompatible">Version mismatch — update the PC app and this app</string>
     <string name="pc_outdated">PC app v%1$s is out of date — update it to %2$s or later on that PC so routine alerts stop ringing</string>
+    <string name="pc_outdated_cards">PC app v%1$s is out of date — update it to %2$s or later on that PC so the same Antigravity account shows as one card instead of one per PC</string>
     <string name="auth_failed_note">%1$s: the key was rejected — enter it again in that PC\'s settings</string>
     <string name="pc_offline">Not connected</string>
     <string name="pc_last_received">last update %1$s</string>
@@ -120,6 +123,8 @@
     <string name="settings_reset_absolute_desc">Off: \"resets in 2h 13m\". On: \"resets 3:20 PM\" (with the date when it isn\'t today).</string>
     <string name="settings_keep_screen_on">Keep the screen on while open</string>
     <string name="settings_keep_screen_on_desc">For a spare phone standing as a usage display. Uses more battery; only while this app is on screen.</string>
+    <string name="settings_time_marker">The white line on a bar</string>
+    <string name="settings_time_marker_desc">How much of the period has passed. A bar ahead of its line is being used faster than usual and may run out before it resets.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_desc">Choose this app\'s language in Android settings</string>
     <string name="reset_at">resets %1$s</string>

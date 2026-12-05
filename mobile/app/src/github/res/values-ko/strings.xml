@@ -7,6 +7,9 @@
     <string name="update_settings_description">하루 한 번 GitHub Releases에서 새 버전을 확인합니다. 받은 APK는 SHA-256이 릴리스와 같을 때만 설치합니다.</string>
     <string name="update_auto_install">백그라운드에서 자동 설치</string>
     <string name="update_auto_install_description">새 버전이 나오면 받아서 이 앱과 같은 키로 서명됐는지 확인한 뒤, 앱을 쓰지 않을 때 설치합니다. Android 11 이하이거나 Android가 확인을 요구하면 알림을 한 번 눌러 마칩니다.</string>
+    <string name="update_auto_last_installed">마지막 자동 설치: %1$s, %2$s</string>
+    <string name="update_auto_last_needs_confirm">%1$s 설치에 Android 확인이 필요했습니다 (%2$s). 여기서 설치할 수 있습니다.</string>
+    <string name="update_auto_last_failed">%1$s 자동 설치에 실패했습니다 (%2$s). 여기서 설치할 수 있습니다.</string>
     <string name="update_confirm_title">Claude Usage %1$s 설치 준비됨</string>
     <string name="update_confirm_text">눌러서 설치를 마치세요.</string>
     <string name="update_installed_title">Claude Usage %1$s(으)로 업데이트했습니다</string>

@@ -25,6 +25,14 @@ internal object StoreUpdateDecision {
             StoreUpdates.Result.UpToDate
         }
 
+    /**
+     * Input : this failure's cause ("class: message"), the cause logged last (null after any answer)
+     * Output: log the full stack this time?
+     * 핵심 로직: only the first time a cause shows up (#288) — a phone without a working Play Store fails the same way on
+     *           every return to the app and every background run, and the same stack would pile up in logcat.
+     */
+    fun logsStack(failure: String, lastFailure: String?): Boolean = failure != lastFailure
+
     /** One notification per version: the background check runs twice a day and would repeat it otherwise. */
     fun shouldNotify(availableVersionCode: Int, notifiedVersionCode: Int): Boolean = availableVersionCode != notifiedVersionCode
 

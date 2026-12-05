@@ -50,4 +50,13 @@ class StoreUpdateDecisionTest {
         assertEquals("1.65.3", StoreUpdateDecision.versionName(16503))
         assertEquals("2.0.12", StoreUpdateDecision.versionName(20012))
     }
+
+    @Test
+    fun aRepeatedFailureLogsItsStackOnce() {
+        // #288: first time a cause shows up, then one line per repeat; any answer in between starts over.
+        val bind = "java.lang.IllegalStateException: Failed to bind to the service."
+        assertTrue(StoreUpdateDecision.logsStack(bind, lastFailure = null))
+        assertFalse(StoreUpdateDecision.logsStack(bind, lastFailure = bind))
+        assertTrue(StoreUpdateDecision.logsStack("java.util.concurrent.TimeoutException: null", lastFailure = bind))
+    }
 }

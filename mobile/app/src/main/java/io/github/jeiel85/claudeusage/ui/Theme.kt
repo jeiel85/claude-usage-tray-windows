@@ -19,7 +19,11 @@ object Palette {
     val Track = Color(0xFF262A3C)
     val Text = Color(0xFFF1F5F9)
     val TextSoft = Color(0xFF8B92B3)
-    val TextDim = Color(0xFF5A5F7A)
+    /**
+     * Secondary details (reset times, "from PC", hints). At least 4.5:1 on [Card] and [Bg] (WCAG AA for body text,
+     * #246) — the old #5A5F7A was 2.7:1 and hard to read in daylight. Still a step below [TextSoft]. `PaletteContrastTest`.
+     */
+    val TextDim = Color(0xFF7E84A2)
     val Accent = Color(0xFF8B5CF6)
     val AccentLight = Color(0xFFA78BFA)
     val Ok = Color(0xFF10B981)

@@ -57,8 +57,46 @@ internal class UpdatePreferences(context: Context) {
         prefs.edit().putInt(KEY_INSTALLING_VERSION_CODE, versionCode).commit()
     }
 
+    /**
+     * 앱이 화면에 있어 자동 설치를 미룬 versionCode, 없으면 0(#283). 앱이 배경으로 가면 이 값으로 한 번 다시 시도한다
+     * ([UpdateDecision.shouldRetryDeferred]) — 다음 12시간 주기까지 기다리지 않게.
+     */
+    fun autoInstallDeferredVersionCode(): Int = prefs.getInt(KEY_AUTO_DEFERRED_VERSION_CODE, 0)
+
+    fun setAutoInstallDeferredVersionCode(versionCode: Int) =
+        prefs.edit().putInt(KEY_AUTO_DEFERRED_VERSION_CODE, versionCode).apply()
+
+    /** 마지막 자동 설치의 결과(#283) — 설정 카드가 보여 준다. 없으면 null. */
+    fun lastAutoInstall(): UpdateDecision.AutoInstallRecord? {
+        val result = prefs.getString(KEY_LAST_AUTO_RESULT, null)
+            ?.let { name -> UpdateDecision.AutoInstallResult.entries.firstOrNull { it.name == name } } ?: return null
+        val versionName = prefs.getString(KEY_LAST_AUTO_VERSION_NAME, null) ?: return null
+        return UpdateDecision.AutoInstallRecord(
+            result,
+            prefs.getInt(KEY_LAST_AUTO_VERSION_CODE, 0),
+            versionName,
+            prefs.getLong(KEY_LAST_AUTO_AT, 0L),
+        )
+    }
+
+    /** 새 프로세스가 곧바로 읽는 경우(교체 직후)도 있어 commit 으로 쓴다. */
+    @SuppressLint("ApplySharedPref")
+    fun setLastAutoInstall(record: UpdateDecision.AutoInstallRecord) {
+        prefs.edit()
+            .putString(KEY_LAST_AUTO_RESULT, record.result.name)
+            .putInt(KEY_LAST_AUTO_VERSION_CODE, record.versionCode)
+            .putString(KEY_LAST_AUTO_VERSION_NAME, record.versionName)
+            .putLong(KEY_LAST_AUTO_AT, record.atMs)
+            .commit()
+    }
+
     private companion object {
         const val NAME = "cut_update"
+        const val KEY_AUTO_DEFERRED_VERSION_CODE = "auto_deferred_version_code"
+        const val KEY_LAST_AUTO_RESULT = "last_auto_result"
+        const val KEY_LAST_AUTO_VERSION_CODE = "last_auto_version_code"
+        const val KEY_LAST_AUTO_VERSION_NAME = "last_auto_version_name"
+        const val KEY_LAST_AUTO_AT = "last_auto_at"
         const val KEY_ENABLED = "enabled"
         const val KEY_LAST_CHECKED_AT = "last_checked_at"
         const val KEY_CACHED_MANIFEST = "cached_manifest"

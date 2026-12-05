@@ -30,6 +30,10 @@ internal object AppUpdates {
     /** Activity start: replace the old loud update channel now, so Android's settings show the new one (#299). */
     fun ensureChannels(context: Context) = StoreUpdateNotifier.ensureChannels(context)
 
+    /** The app left the screen. Play installs its own updates, so there is nothing to retry here (the github build's #283). */
+    @Suppress("UNUSED_PARAMETER")
+    fun onBackground(context: Context) = Unit
+
     /** A new intent for the running activity. The store opens on top, so the app's own screens stay as they were. */
     fun onNewIntent(context: Context, intent: Intent): Boolean {
         if (intent.opensStore()) StoreUpdates.openStore(context)

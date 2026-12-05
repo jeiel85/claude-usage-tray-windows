@@ -98,7 +98,7 @@ class LiveHub(
         if (state is LiveState.Live) {
             store.cacheSnapshot(pc.pcId, state.json, now)
             // The PC's settings may have renamed it since pairing (#271).
-            store.updateName(pc.pcId, state.snapshot.pcName)
+            store.updateName(pc.pcId, state.snapshot.pcName, state.snapshot.tsMs)
         }
         _status.update { m ->
             val old = m[pc.pcId] ?: PcStatus(pc, PcConnection.CONNECTING, null, null, null, null, null)

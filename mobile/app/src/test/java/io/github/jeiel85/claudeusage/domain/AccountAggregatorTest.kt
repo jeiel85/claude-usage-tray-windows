@@ -205,6 +205,32 @@ class AccountAggregatorTest {
         assertNull(card.codexCredits)
     }
 
+    /**
+     * #367: a PC that stopped sending Console credits (disconnected) and then went off leaves a cached snapshot that
+     * still carries them. Nothing newer replaces that value, so past a day it is dropped instead of shown for ever.
+     */
+    @Test
+    fun credits_from_a_snapshot_older_than_a_day_are_dropped() {
+        val dayAgo = now - AccountAggregator.CREDITS_MAX_AGE_MS
+        val credits = ConsoleCredits(5780, 10000, 2, "USD", now + 86_400_000, now - 86_400_000)
+        val codex = CodexCredits(12.5, unlimited = false)
+        fun card(observedAt: Long) = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = listOf(
+            pc("p1", "HOME", usage(hashA, now - 10_000, quota(0.35, now - 10_000))),
+            pc("p2", "OFF", usage(hashA, observedAt, quota(0.10, observedAt).copy(consoleCredits = credits, codexCredits = codex)),
+                online = false),
+        )).single()
+
+        val justInside = card(dayAgo)
+        assertEquals(credits, justInside.consoleCredits)
+        assertEquals(codex, justInside.codexCredits)
+
+        val stale = card(dayAgo - 1)
+        assertNull(stale.consoleCredits)
+        assertNull(stale.codexCredits)
+        // The gauges still come from the fresh PC; only the stale credits went.
+        assertEquals(0.35, stale.gauges.single().usage, 1e-9)
+    }
+
     @Test
     fun a_card_with_only_credits_is_shown() {
         val creditsOnly = Quota(true, now, "", emptyList(), "", codexCredits = CodexCredits(3.0, unlimited = false))

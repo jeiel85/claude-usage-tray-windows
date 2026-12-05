@@ -7,6 +7,9 @@
     <string name="update_settings_description">每天在 GitHub Releases 检查一次新版本。下载的 APK 只有在 SHA-256 与发布一致时才会安装。</string>
     <string name="update_auto_install">在后台自动安装</string>
     <string name="update_auto_install_description">有新版本时会下载，并确认它与本应用使用同一密钥签名，然后在你不使用应用时安装。在 Android 11 及更早版本，或 Android 要求确认时，点一下通知即可完成。</string>
+    <string name="update_auto_last_installed">上次自动安装：%1$s，%2$s</string>
+    <string name="update_auto_last_needs_confirm">安装 %1$s 时 Android 要求确认 (%2$s)。可以在这里安装。</string>
+    <string name="update_auto_last_failed">无法在后台安装 %1$s (%2$s)。可以在这里安装。</string>
     <string name="update_confirm_title">Claude Usage %1$s 已准备好安装</string>
     <string name="update_confirm_text">点击完成安装。</string>
     <string name="update_installed_title">已更新到 Claude Usage %1$s</string>

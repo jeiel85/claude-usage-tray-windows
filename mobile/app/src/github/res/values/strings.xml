@@ -7,6 +7,9 @@
     <string name="update_settings_description">Checks GitHub Releases for a new version once a day. A downloaded APK is installed only after its SHA-256 matches the release.</string>
     <string name="update_auto_install">Install updates in the background</string>
     <string name="update_auto_install_description">When a new version is out, downloads it, checks that it is signed with this app\'s key, and installs it while you aren\'t using the app. On Android 11 and earlier, or when Android asks for confirmation, a notification lets you finish with one tap.</string>
+    <string name="update_auto_last_installed">Last background install: %1$s, %2$s</string>
+    <string name="update_auto_last_needs_confirm">Android asked to confirm installing %1$s (%2$s). You can install it here.</string>
+    <string name="update_auto_last_failed">Couldn\'t install %1$s in the background (%2$s). You can install it here.</string>
     <string name="update_confirm_title">Claude Usage %1$s is ready to install</string>
     <string name="update_confirm_text">Tap to finish installing.</string>
     <string name="update_installed_title">Updated to Claude Usage %1$s</string>

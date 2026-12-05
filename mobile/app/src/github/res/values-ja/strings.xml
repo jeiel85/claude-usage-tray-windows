@@ -7,6 +7,9 @@
     <string name="update_settings_description">1日1回 GitHub Releases で新しいバージョンを確認します。受け取った APK は SHA-256 がリリースと一致したときだけインストールします。</string>
     <string name="update_auto_install">バックグラウンドで自動インストール</string>
     <string name="update_auto_install_description">新しいバージョンが出たら受け取り、このアプリと同じ鍵で署名されていることを確認してから、アプリを使っていないときにインストールします。Android 11 以前、または Android が確認を求めた場合は、通知を1回タップして完了します。</string>
+    <string name="update_auto_last_installed">前回の自動インストール: %1$s、%2$s</string>
+    <string name="update_auto_last_needs_confirm">%1$s のインストールに Android の確認が必要でした (%2$s)。ここからインストールできます。</string>
+    <string name="update_auto_last_failed">%1$s を自動でインストールできませんでした (%2$s)。ここからインストールできます。</string>
     <string name="update_confirm_title">Claude Usage %1$s のインストール準備ができました</string>
     <string name="update_confirm_text">タップしてインストールを完了してください。</string>
     <string name="update_installed_title">Claude Usage %1$s に更新しました</string>

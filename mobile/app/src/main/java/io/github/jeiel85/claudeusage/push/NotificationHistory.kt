@@ -108,21 +108,32 @@ object NotificationHistoryLog {
 }
 
 /**
+ * What the bell and the notification center read and change: [NotificationHistory] in the app, an in-memory list in
+ * the debug design preview — so its sample alerts never land in the real history a debug build also keeps (#246).
+ */
+interface HistorySource {
+    val entries: StateFlow<List<HistoryEntry>>
+    val lastSeenMs: StateFlow<Long>
+    fun markAllRead(context: Context)
+    fun clear(context: Context)
+}
+
+/**
  * The notification center's store (#235): alerts this phone received, kept only on this phone
  * (SharedPreferences, never sent anywhere). The push receiver and the screen run in the same process, so
  * one in-memory copy exposed as [StateFlow]s keeps an open notification center live without polling.
  */
-object NotificationHistory {
+object NotificationHistory : HistorySource {
     private const val NAME = "cut_push_history"
     private const val KEY_ENTRIES = "entries"
     private const val KEY_LAST_SEEN = "lastSeen"
     private val LOCK = Any()
 
     private val _entries = MutableStateFlow<List<HistoryEntry>>(emptyList())
-    val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
+    override val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
 
     private val _lastSeenMs = MutableStateFlow(0L)
-    val lastSeenMs: StateFlow<Long> = _lastSeenMs.asStateFlow()
+    override val lastSeenMs: StateFlow<Long> = _lastSeenMs.asStateFlow()
 
     private var loaded = false
 
@@ -150,7 +161,7 @@ object NotificationHistory {
     }
 
     /** Everything received so far counts as seen (the center was opened or closed). */
-    fun markAllRead(context: Context) {
+    override fun markAllRead(context: Context) {
         synchronized(LOCK) {
             load(context)
             val seen = maxOf(System.currentTimeMillis(), _entries.value.maxOfOrNull { it.receivedAtMs } ?: 0L)
@@ -159,7 +170,7 @@ object NotificationHistory {
         }
     }
 
-    fun clear(context: Context) {
+    override fun clear(context: Context) {
         synchronized(LOCK) {
             load(context)
             _entries.value = emptyList()
