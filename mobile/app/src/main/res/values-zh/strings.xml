@@ -83,6 +83,8 @@
     <string name="push_err_temp">推送服务器暂时不可用。</string>
     <string name="push_err_removed">推送应用已被卸载。</string>
     <string name="push_err_private_host">%1$s 不会向私有网络(局域网或 Tailscale)中自建的推送服务器发送通知。请在推送应用中选择 ntfy.sh 等公共服务器。</string>
+    <string name="push_body_resets">%1$s 重置 · 还剩 %2$s</string>
+    <string name="push_body_exhaustion">按当前速度约 %1$s 用完 · %2$s 重置</string>
     <string name="cat_usage">用量警告</string>
     <string name="cat_usage_desc">额度达到 50/75/90/100%</string>
     <string name="cat_exhaustion">提前耗尽预测</string>

@@ -97,4 +97,24 @@ public class AlertTextTests
             InLanguage("en", () => Assert.NotEqual(AlertText.UsageTitle("Claude", Loc.AlertWindowFiveHour, 90), title));
         }
     });
+
+    /// <summary>
+    /// 앱 푸시 재료(#265): 같은 서비스·창의 사용량 알림은 같은 교체 키, 본문에 시각을 적은 경우에만 PC 현지 오프셋의 리셋 시각.
+    /// </summary>
+    [Fact]
+    public void UsageDetail_KeysByServiceAndWindow_AndCarriesTheResetOnlyWhenTheBodyShowsIt()
+    {
+        var resetAt = Now.AddHours(3).ToUniversalTime();
+        var detail = AlertText.UsageDetail(" Claude ", "short", resetAt, Now);
+        Assert.Equal("usage|claude|short", detail.ReplaceKey);
+        Assert.Equal(resetAt, detail.ResetAt);
+        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(resetAt), detail.ResetAt!.Value.Offset); // 휴대폰이 PC 시간대와 비교한다
+        Assert.Null(detail.DepletionAt);
+
+        Assert.Equal("usage|codex|short", AlertText.UsageDetail("Codex", "short", null, Now).ReplaceKey);
+        Assert.NotEqual(detail.ReplaceKey, AlertText.UsageDetail("Claude", "extra", null, Now).ReplaceKey);
+        // 모르거나 지난 리셋 시각은 본문에 없으므로 싣지 않는다.
+        Assert.Null(AlertText.UsageDetail("Claude", "short", null, Now).ResetAt);
+        Assert.Null(AlertText.UsageDetail("Claude", "short", Now.AddMinutes(-1), Now).ResetAt);
+    }
 }

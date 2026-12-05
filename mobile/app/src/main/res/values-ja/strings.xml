@@ -83,6 +83,8 @@
     <string name="push_err_temp">プッシュサーバーが一時的に応答しません。</string>
     <string name="push_err_removed">プッシュアプリがアンインストールされました。</string>
     <string name="push_err_private_host">%1$s はプライベートネットワーク(LAN・Tailscale)上の自前のプッシュサーバーには通知を送りません。プッシュアプリで ntfy.sh などの公開サーバーを選んでください。</string>
+    <string name="push_body_resets">%1$s にリセット · 残り %2$s</string>
+    <string name="push_body_exhaustion">このペースだと %1$s 頃に使い切ります · リセットは %2$s</string>
     <string name="cat_usage">使用量の警告</string>
     <string name="cat_usage_desc">枠の50・75・90・100%到達</string>
     <string name="cat_exhaustion">早期枯渇の予測</string>

@@ -134,6 +134,8 @@ QR로 PC를 연결하면 알림도 함께 연결됩니다. 토픽 이름을 정�
 | `clickUrl` | 날씨 알림의 예보 링크(https만) |
 | `ts` | 생성 시각 |
 | `provider`, `accountHash`, `accountLabel` | 어느 계정의 알림인지(#262). 사용량 피드의 `providers[].provider`·`accountHash`·`accountLabel`과 같은 값(계정 키를 모르면 `device` 해시). 날씨·테스트 알림과 예전 PC에는 없음. `accountLabel`이 없는 계정(이름을 모르는 Codex, OpenCode·Antigravity)은 PC 이름으로 보임 |
+| `replaceKey` | 선택(#265). 같은 계정(`accountHash`, 없으면 `pcId`)·같은 키의 알림은 앱이 알림창에서 앞의 것을 바꿔 씀(Android 알림 tag). 지금은 사용량 알림만 `usage\|<서비스>\|<창>`(예: `usage\|claude\|short`) — 50→75→90% 가 한 줄로 남습니다. 알림센터 기록은 따로 남음 |
+| `resetAt`, `depletionAt` | 선택(#265). 본문에 적은 초기화·예상 소진 시각을 **PC 현지 오프셋**을 붙인 ISO 8601로(예: `2026-11-14T15:30:00+09:00`). 사용량 알림은 본문이 리셋 시각을 적었을 때만 `resetAt`, 조기 소진 알림은 둘 다. 앱은 그 시각의 자기 시간대 오프셋이 다를 때만(출장 등) 본문을 자기 시간대·언어로 다시 만들고(`PushLocalTime`), 같으면 PC 본문을 그대로 씁니다. 예전 앱·예전 PC 는 PC 본문 그대로 |
 
 앱은 알림 보조 문구와 알림센터에 `accountLabel`을, 없으면 `pcName`을 보입니다 — 같은 계정을 여러 PC가 보면 중복 제거 뒤 남는 PC 이름은 먼저 도착한 쪽일 뿐이라 계정이 더 정확합니다. `provider`가 있으면 알림 강조색을 그 서비스 색으로 칠합니다.
 계정 필드는 종단 암호화되는 앱 푸시에만 싣고, 평문 ntfy 토픽에는 넣지 않습니다.

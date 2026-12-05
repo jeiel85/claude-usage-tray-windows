@@ -143,7 +143,9 @@ object NotificationHistory {
         synchronized(LOCK) {
             load(context)
             val now = System.currentTimeMillis()
-            val next = NotificationHistoryLog.add(_entries.value, NotificationHistoryLog.fromMessage(message, now), now)
+            // The same body as the shade: in this phone's time zone when it differs from the PC's (#265).
+            val entry = NotificationHistoryLog.fromMessage(PushLocalTime.localized(context, message), now)
+            val next = NotificationHistoryLog.add(_entries.value, entry, now)
             _entries.value = next
             prefs(context).edit().putString(KEY_ENTRIES, NotificationHistoryLog.serialize(next)).apply()
         }

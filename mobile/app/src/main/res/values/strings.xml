@@ -83,6 +83,8 @@
     <string name="push_err_temp">The push server is temporarily unavailable.</string>
     <string name="push_err_removed">The push app was uninstalled.</string>
     <string name="push_err_private_host">%1$s won\'t send to this push server because it is on a private network (self-hosted on a LAN or Tailscale). Choose a public server such as ntfy.sh in the push app.</string>
+    <string name="push_body_resets">Resets at %1$s · %2$s left</string>
+    <string name="push_body_exhaustion">At this pace it runs out around %1$s · resets at %2$s</string>
     <string name="cat_usage">Usage thresholds</string>
     <string name="cat_usage_desc">50 / 75 / 90 / 100% of a window</string>
     <string name="cat_exhaustion">Early exhaustion</string>

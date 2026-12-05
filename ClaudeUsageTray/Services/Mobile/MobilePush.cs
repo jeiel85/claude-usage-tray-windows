@@ -87,6 +87,7 @@ public sealed record PushAccount(string Provider, string? AccountKey, string? La
 /// <c>Provider</c>·<c>AccountHash</c>·<c>AccountLabel</c>(#262)은 계정에 딸린 알림에만 붙는다(날씨·테스트는 없음).
 /// 해시는 사용량 피드의 <c>providers[].accountHash</c> 와 같은 값이라 휴대폰이 계정 카드와 맞춰 볼 수 있다.
 /// 뒤에 붙인 선택 필드라 예전 앱은 무시하고, 예전 PC 의 알림에는 없다.
+/// <c>ReplaceKey</c>·<c>ResetAt</c>·<c>DepletionAt</c>(#265)도 같은 방식의 선택 필드다 — <see cref="PushDetail"/>.
 /// </summary>
 public sealed record PushMessage(
     int Schema,
@@ -103,7 +104,22 @@ public sealed record PushMessage(
     DateTimeOffset Ts,
     string? Provider = null,
     string? AccountHash = null,
-    string? AccountLabel = null);
+    string? AccountLabel = null,
+    string? ReplaceKey = null,
+    DateTimeOffset? ResetAt = null,
+    DateTimeOffset? DepletionAt = null);
+
+/// <summary>
+/// 알림 한 건의 선택 재료(#265). 예전 앱은 무시하고 PC 가 만든 <c>title</c>·<c>body</c> 를 그대로 보인다.
+/// <list type="bullet">
+/// <item><c>ReplaceKey</c>: 같은 계정(휴대폰은 <c>accountHash</c>, 없으면 <c>pcId</c> 와 묶음)·같은 키의 알림은 휴대폰 알림창에서
+/// 앞의 것을 바꿔 쓴다 — 50→75→90% 가 따로 쌓여 오래된 퍼센트가 최신 상태를 가리지 않게. 사용량 알림만 "usage|서비스|창".</item>
+/// <item><c>ResetAt</c>·<c>DepletionAt</c>: 본문의 시각(초기화·예상 소진)을 PC 현지 오프셋을 붙인 시각으로 함께 싣는다.
+/// 휴대폰은 자기 시간대 오프셋이 그 시각의 오프셋과 다를 때만(출장 등) 자기 시간대·언어로 본문을 다시 만든다 —
+/// 같으면 PC 본문을 그대로 쓴다. 본문에 그 시각이 들어간 경우에만 싣는다.</item>
+/// </list>
+/// </summary>
+public sealed record PushDetail(string? ReplaceKey = null, DateTimeOffset? ResetAt = null, DateTimeOffset? DepletionAt = null);
 
 /// <summary>경로 갱신 푸시의 서명된 본문(<c>data</c> 의 base64url 을 풀면 이 JSON).</summary>
 public sealed record PushEndpointsData(int Schema, string PcId, DateTimeOffset Ts, IReadOnlyList<MobileEndpoint> Endpoints);

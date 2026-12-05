@@ -40,7 +40,8 @@ public class NotificationService
 
         ShowBalloon(title, body);
         SendNtfy(PushCategories.Usage, ntfyTopic, title, body, priority,
-            key: NtfyEventKey.ForUsage(agent, windowId, thresholdPercent, windowResetAt, now, accountId), account: pushAccount);
+            key: NtfyEventKey.ForUsage(agent, windowId, thresholdPercent, windowResetAt, now, accountId), account: pushAccount,
+            detail: AlertText.UsageDetail(agent, windowId, windowResetAt, now));
     }
 
     // 테스트 알림은 키를 붙이지 않는다 — 눌러 볼 때마다 실제로 도착해야 "테스트" 가 된다.
@@ -105,7 +106,8 @@ public class NotificationService
 
         ShowBalloon(title, body);
         SendNtfy(PushCategories.Exhaustion, ntfyTopic, title, body, priority, [],
-            NtfyEventKey.ForEarlyExhaustion("Claude", depletionAt, now, accountId), account: pushAccount);
+            NtfyEventKey.ForEarlyExhaustion("Claude", depletionAt, now, accountId), account: pushAccount,
+            detail: new PushDetail(ResetAt: resetAt.ToLocalTime(), DepletionAt: depletionAt.ToLocalTime()));
     }
 
     // dedupeKey: 날씨 알림이 PC 안에서 이미 쓰는 중복 방지 키(위치·날짜 포함). 없으면(테스트 알림) 중복 확인을 건너뛴다.
@@ -145,7 +147,7 @@ public class NotificationService
     ///           모든 휴대폰이 그 범주를 껐으면(AllMuted) 사용자의 선택이므로 토픽으로도 보내지 않는다.
     /// </summary>
     private void SendNtfy(string category, string topic, string title, string body, int priority = 3, string[]? tags = null,
-        NtfyEventKey? key = null, string? clickUrl = null, PushAccount? account = null)
+        NtfyEventKey? key = null, string? clickUrl = null, PushAccount? account = null, PushDetail? detail = null)
     {
         var push = SendsPhoneAlerts() ? AppPush : null;
         if (string.IsNullOrWhiteSpace(topic) && push is not { HasTargets: true }) return;
@@ -160,7 +162,7 @@ public class NotificationService
                 {
                     // 계정은 종단 암호화되는 앱 푸시에만 싣는다 — 아래 평문 토픽에는 계정 이름을 보내지 않는다.
                     result = await push.SendAsync(category, title, body, priority, key?.SequenceId,
-                        key?.Tolerance ?? TimeSpan.Zero, clickUrl, account);
+                        key?.Tolerance ?? TimeSpan.Zero, clickUrl, account, detail);
                 }
                 catch (Exception ex)
                 {
@@ -307,6 +309,14 @@ internal static class AlertText
 
     public static string EarlyExhaustionBody(DateTimeOffset depletionAt, DateTimeOffset resetAt, DateTimeOffset now) =>
         Loc.EarlyExhaustionAlertBody(UsageCalculator.FormatClockStamp(depletionAt, now), UsageCalculator.FormatClockStamp(resetAt, now));
+
+    /// <summary>
+    /// 사용량 알림의 앱 푸시 재료(#265). 교체 키는 서비스·창마다 하나("usage|claude|short") — 같은 계정의 50·75·90% 가
+    /// 휴대폰 알림창에서 한 줄로 바뀐다. 리셋 시각은 본문이 그 시각을 적었을 때만(<see cref="ResetText"/>) PC 현지 오프셋으로 싣는다.
+    /// </summary>
+    public static PushDetail UsageDetail(string agent, string windowId, DateTimeOffset? resetAt, DateTimeOffset now) =>
+        new($"usage|{agent.Trim().ToLowerInvariant()}|{windowId}",
+            ResetText(resetAt, now) is null ? null : resetAt!.Value.ToLocalTime());
 
     /// <summary>"15:30 초기화 · 3h 12m 남음". 리셋 시각을 모르거나 이미 지났으면 null.</summary>
     public static string? ResetText(DateTimeOffset? resetAt, DateTimeOffset now)
