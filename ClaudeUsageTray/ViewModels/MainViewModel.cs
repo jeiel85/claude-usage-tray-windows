@@ -26,12 +26,18 @@ namespace ClaudeUsageTray.ViewModels;
     private readonly UpdateService _updater;
     private readonly HistoryService _history;
     private readonly UsageSyncService _usageSync;
+    /// <summary>마지막으로 성공한 Claude 할당량(#99) — 재시작 직후 API 가 막혀 있어도 이전 값을 보인다.</summary>
+    private readonly LastClaudeQuotaCache _lastClaudeQuota;
     private readonly WeatherService _weather;
     private readonly WeatherAlertService _weatherAlert;
     private readonly ClaudeConsoleCreditService? _consoleCredits;
     private readonly Timer _timer;
     private readonly Timer _countdownTimer;
     private readonly Timer _updateTimer;
+    /// <summary>주기 확인이 찾은 업데이트를 자리를 비웠을 때 제안하려고 1분마다 유휴 시간을 본다(#89). 제안할 것이 있을 때만 돈다.</summary>
+    private readonly Timer _idleUpdateTimer;
+    /// <summary>주기 확인이 새 버전을 찾아 아직 대화상자로 제안하지 않았는지. 대화상자가 한 번 열리면(어느 경로든) 내린다.</summary>
+    private volatile bool _idleUpdateOfferArmed;
     private int _secondsUntilRefresh = 0;
 
     public AntigravityViewModel AntigravityVm { get; }
@@ -402,6 +408,14 @@ namespace ClaudeUsageTray.ViewModels;
     [NotifyPropertyChangedFor(nameof(SessionListMoreLabel))]
     private int _sessionListHiddenCount = 0;
 
+    /// <summary>"+N개 더" 에 마우스를 올리면 보이는 잘린 세션 목록(#145). 잘린 것이 없으면 null(툴팁 없음).</summary>
+    [ObservableProperty]
+    private string? _sessionListMoreTooltip;
+
+    /// <summary>세션 목록 툴팁에 세션 제목(첫 프롬프트)을 보일지(#145, 설정 > 트레이).</summary>
+    [ObservableProperty]
+    private bool _showSessionTitles = true;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionListNote))]
     private int _sessionListRemoteCount = 0;
@@ -449,6 +463,9 @@ namespace ClaudeUsageTray.ViewModels;
 
     /// <summary>휴대폰 연동(서버·페어링·사용량 피드). 설정 창의 "휴대폰 연결" 창이 이것을 쓴다.</summary>
     public MobileLinkService Mobile { get; } = new();
+
+    /// <summary>설정의 PC 이름을 반영할 곳(#274). 앱은 <see cref="PcName.Shared"/>, 테스트는 자기 인스턴스.</summary>
+    private readonly PcNameSetting _pcName;
 
     // v1.27.0 표시 옵션 토글 (v1.41.0: Codex 전용 → 전 공급자 공통)
     [ObservableProperty]
@@ -639,8 +656,10 @@ namespace ClaudeUsageTray.ViewModels;
                          OpenCodeWebUsageService? openCodeWebUsage = null,
                          ClaudeAccountProfileReader? claudeAccount = null,
                          HmsUsageService? hmsUsage = null,
-                         ClaudeConsoleCreditService? consoleCredits = null)
+                         ClaudeConsoleCreditService? consoleCredits = null,
+                         PcNameSetting? pcName = null)
     {
+        _pcName = pcName ?? PcName.Shared;
         _refresh = new CoalescedRefresh(RefreshOnceAsync);
         _consoleCredits = consoleCredits;
         _api = api;
@@ -655,6 +674,7 @@ namespace ClaudeUsageTray.ViewModels;
         _updater = updater;
         _history = history;
         _usageSync = usageSync;
+        _lastClaudeQuota = new LastClaudeQuotaCache(System.IO.Path.Combine(usageSync.AppDataDirectory, LastClaudeQuotaCache.FileName));
         _weather = weather;
         _weatherAlert = weatherAlert;
 
@@ -699,6 +719,9 @@ namespace ClaudeUsageTray.ViewModels;
         _updateTimer = new Timer(AppConstants.UpdateCheckIntervalMs); // 24 hours
         _updateTimer.Elapsed += async (_, _) => await CheckForUpdateAsync();
         _updateTimer.AutoReset = true;
+
+        _idleUpdateTimer = new Timer(AppConstants.IdleUpdatePollMs) { AutoReset = true };
+        _idleUpdateTimer.Elapsed += async (_, _) => await OfferUpdateIfIdleAsync();
     }
 
     private void OnCredentialsChanged()
@@ -770,6 +793,7 @@ namespace ClaudeUsageTray.ViewModels;
         // v1.27.0 표시 옵션
         ShowPlanBadge         = s.ShowPlanBadge;
         ShowClaudeAccount     = s.ShowClaudeAccount;
+        ShowSessionTitles     = s.ShowSessionTitles;
         ShowAbsoluteResetTime = s.ShowAbsoluteResetTime;
         ShowAntigravityThirdPartyQuota = s.ShowAntigravityThirdPartyQuota;
         ShowClaudeExtraCredits = s.ShowClaudeExtraCredits;
@@ -938,9 +962,30 @@ namespace ClaudeUsageTray.ViewModels;
         if (!_credentials.TryGetSubscriptionInfo(out var info))
             return;
         ClaudeVm.IsSubscribed = IsPaidClaudeSubscription(info.SubscriptionType);
-        ClaudePlanLabel = PlanLabels.Claude(info.SubscriptionType, info.RateLimitTier);
+        var (planType, planTier) = ChooseClaudePlan(info, _claudeAccount.GetPlan(),
+            _credentials.GetOrganizationUuid(), _claudeAccount.GetOrganizationUuid());
+        ClaudePlanLabel = PlanLabels.Claude(planType, planTier);
         ClaudeAccountLabel = _credentials.HasCredentials() ? _claudeAccount.GetLabel() : "";
         RefreshClaudeAccountAlias();
+    }
+
+    /// <summary>
+    /// Input : 자격 파일의 요금제, ~/.claude.json 프로필의 요금제, 두 파일의 조직 UUID
+    /// Output: 배지에 쓸 (요금제, 한도 등급)
+    /// 핵심 로직: 자격 파일 값은 로그인 때 받은 것이라 요금제를 바꿔도 다시 로그인하기 전까지 옛 값일 수 있다(#149). 프로필은
+    ///           Claude Code 가 주기적으로 다시 받으므로 읽을 수 있으면 프로필을 쓴다. 단 두 파일이 서로 다른 조직을 가리키면(계정을
+    ///           막 바꿔 한쪽만 새것) 자격 파일을 믿는다. 자격 파일에 조직이 없으면(최근 Claude Code, #275) 같은 계정으로 본다.
+    ///           배지 문구에만 쓴다 — 구독 여부(섹션 표시)는 자격 파일 기준 그대로다.
+    /// </summary>
+    internal static (string? Type, string? Tier) ChooseClaudePlan(
+        (string? SubscriptionType, string? RateLimitTier) credentials, (string? Type, string? Tier) profile,
+        string? credentialsOrgUuid, string? profileOrgUuid)
+    {
+        var sameAccount = string.IsNullOrEmpty(credentialsOrgUuid) || string.IsNullOrEmpty(profileOrgUuid)
+            || string.Equals(credentialsOrgUuid, profileOrgUuid, StringComparison.OrdinalIgnoreCase);
+        return profile.Type is not null && sameAccount
+            ? (profile.Type, profile.Tier ?? credentials.RateLimitTier)
+            : (credentials.SubscriptionType, credentials.RateLimitTier);
     }
 
     /// <summary>
@@ -1025,6 +1070,7 @@ namespace ClaudeUsageTray.ViewModels;
             FocusedProvider = FocusedProvider,
             ShowPlanBadge = ShowPlanBadge,
             ShowClaudeAccount = ShowClaudeAccount,
+            ShowSessionTitles = ShowSessionTitles,
             ShowAbsoluteResetTime = ShowAbsoluteResetTime,
             ShowAntigravityThirdPartyQuota = ShowAntigravityThirdPartyQuota,
             ShowClaudeExtraCredits = ShowClaudeExtraCredits,
@@ -1071,6 +1117,8 @@ namespace ClaudeUsageTray.ViewModels;
             MobilePort         = existing.MobilePort,
             MobileBindLoopback = existing.MobileBindLoopback,
             MobileCloudflaredPath = existing.MobileCloudflaredPath,
+            // 더 새 버전이 쓴 모르는 키도 그대로 둔다(#89).
+            UnknownFields = existing.UnknownFields,
         })!;
         ApplyMobileSettings(saved);
     }
@@ -1085,12 +1133,12 @@ namespace ClaudeUsageTray.ViewModels;
     {
         // 이름은 휴대폰 연동을 꺼도 쓰인다(공유 폴더 스냅샷·ntfy 알림) — 연동 적용이 실패해도 먼저 반영한다.
         // 시작할 때도 첫 새로고침 전에 이 함수를 거치므로 첫 알림부터 설정한 이름이 나간다.
-        var previousName = PcName.Current;
-        PcName.SetAlias(settings.PcAlias);
+        var previousName = _pcName.Current;
+        _pcName.SetAlias(settings.PcAlias);
         try
         {
             // 이름이 바뀌면 열린 휴대폰·PC 연결에 바로 한 번 보낸다(#274) — 사용량이 그대로면 하트비트(60초)까지 옛 이름이 남는다.
-            if (!string.Equals(previousName, PcName.Current, StringComparison.Ordinal))
+            if (!string.Equals(previousName, _pcName.Current, StringComparison.Ordinal))
             {
                 Mobile.Feed.Touch();
                 Mobile.PeerSync.Touch();
@@ -1276,9 +1324,60 @@ namespace ClaudeUsageTray.ViewModels;
             return;
         }
 
-        // 주기 확인은 모달을 띄우지 않는다 (v1.33.8): 작업 중인 화면을 갑자기 가로채지 않도록 캐시와
-        // 푸터 라벨만 갱신하고, 실제 설치는 사용자가 버전을 클릭하거나 다음 시작 시 진행된다.
+        // 주기 확인은 바로 모달을 띄우지 않는다 (v1.33.8): 작업 중인 화면을 갑자기 가로채지 않도록 캐시와
+        // 푸터 라벨만 갱신한다. 대신 사용자가 자리를 비우면(입력 없이 IdleUpdateMinutes) 카운트다운 대화상자를 띄운다(#89) —
+        // 며칠씩 켜 두는 PC 는 다음 실행까지 업데이트가 미뤄졌다. 사용자가 버전을 클릭하거나 다음 시작 때도 그대로 열린다.
         await ApplyCheckResultAsync(result, showDialog: false);
+        if (result is not null && _settingsService.Load().SkippedVersion != result.version.ToString(3))
+        {
+            _idleUpdateOfferArmed = true;
+            _idleUpdateTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Input : 마지막 입력 뒤 지난 시간, 주기 확인이 제안을 걸어 뒀는지, 자동 설치 카운트다운(초, 0 = 자동 설치 안 함),
+    ///         대화상자가 열려 있는지, 받는 중인지
+    /// Output: 지금 업데이트 대화상자를 띄울지
+    /// 핵심 로직: 자동 설치가 꺼졌거나 직전 자동 적용이 실패한 버전(카운트다운 0)은 띄우지 않는다 — 자리에 없는 사람에게
+    ///           누를 사람 없는 모달만 남는다. 입력이 IdleUpdateMinutes 이상 없을 때만 — 작업 중인 화면은 가로채지 않는다.
+    /// </summary>
+    internal static bool ShouldOfferUpdateWhileIdle(
+        TimeSpan userIdle, bool armed, int countdownSeconds, bool dialogOpen, bool isUpdating) =>
+        armed && countdownSeconds > 0 && !dialogOpen && !isUpdating
+        && userIdle >= TimeSpan.FromMinutes(AppConstants.IdleUpdateMinutes);
+
+    private async Task OfferUpdateIfIdleAsync()
+    {
+        var update = _availableUpdate;
+        if (update is null || !_idleUpdateOfferArmed)
+        {
+            _idleUpdateTimer.Stop();
+            return;
+        }
+
+        var (seconds, _) = ResolveAutoUpdatePlan(
+            autoRetryExhausted: _settingsService.Load().AutoUpdateAttemptedVersion == update.version.ToString(3),
+            autoUpdateEnabled: AutoUpdateEnabled,
+            countdownSeconds: AutoUpdateCountdownSeconds);
+        if (seconds <= 0 || _settingsService.Load().SkippedVersion == update.version.ToString(3))
+        {
+            // 지금은 자동 설치를 하지 않는 상태다 — 다음 주기 확인이 다시 건다.
+            _idleUpdateOfferArmed = false;
+            _idleUpdateTimer.Stop();
+            return;
+        }
+
+        if (!ShouldOfferUpdateWhileIdle(UserIdle.Current(), _idleUpdateOfferArmed, seconds, _isUpdateDialogOpen, IsUpdating))
+            return;
+
+        _idleUpdateTimer.Stop();
+        await OnUiThreadAsync(() =>
+        {
+            if (!UpdateAvailable) return; // 그 사이 건너뛰기·최신 확인
+            UpdateCheckLabel = UpdateLabel;
+            ShowUpdateDialogWithCountdown(update);
+        });
     }
 
     /// <summary>확인 결과를 캐시·라벨·툴팁에 반영하고, 필요하면 카운트다운 모달을 띄운다.</summary>
@@ -1420,6 +1519,8 @@ namespace ClaudeUsageTray.ViewModels;
         try
         {
             _isUpdateDialogOpen = true;
+            // 어느 경로로든 대화상자를 보였으면 유휴 제안은 내린다 — 닫은 사람에게 같은 확인 결과로 또 띄우지 않는다.
+            _idleUpdateOfferArmed = false;
             // 받기 직전 재확인으로 더 새 버전으로 바뀌면 이 값도 따라 바뀐다. 설치가 실패해 버튼이 다시 열리면
             // '건너뛰기'와 재시도는 화면에 보이는 그 버전을 대상으로 한다.
             var current = offered;
@@ -1436,9 +1537,11 @@ namespace ClaudeUsageTray.ViewModels;
             {
                 var automatic = dialog.StartedAutomatically;
                 var requested = current;
+                var cancel = dialog.DownloadCancellation;
 
                 _ = Task.Run(async () =>
                 {
+                    string? tempPath = null;
                     try
                     {
                         IsUpdating = true;
@@ -1468,12 +1571,28 @@ namespace ClaudeUsageTray.ViewModels;
                         if (automatic) RecordAutoUpdateAttempt(target.version.ToString(3));
 
                         // 서명이 맞지 않으면 서비스가 받은 파일을 지우고 거부한다 — 사용자가 직접 누른 경우도 같다(#290).
-                        var tempPath = await _updater.DownloadAndPrepareUpdateAsync(
-                            target.downloadUrl, target.signatureUrl, target.version, onProgress: Progress);
+                        tempPath = await _updater.DownloadAndPrepareUpdateAsync(
+                            target.downloadUrl, target.signatureUrl, target.version, onProgress: Progress, cancel);
 
-                        dialog.UpdateProgress(100, Loc.UpdateRestarting);
+                        // 교체 스크립트를 띄운 뒤로는 멈출 수 없다 — 그 직전에 마지막으로 취소를 본다(#89).
+                        cancel.ThrowIfCancellationRequested();
+                        dialog.BeginApplying(Loc.UpdateRestarting);
                         await Task.Delay(500);
                         _updater.ApplyPreparedUpdate(tempPath);
+                    }
+                    catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+                    {
+                        // 사용자가 받기를 멈췄다(취소 버튼·창 닫기). 실패가 아니므로 자동 시도 표식도 지운다 — 남겨 두면 다음 실행에서
+                        // "지난 자동 업데이트가 완료되지 않았다" 며 카운트다운 없이 뜬다. 다음 기회(시작·유휴)에 다시 제안한다.
+                        IsUpdating = false;
+                        DeleteQuietly(tempPath);
+                        if (automatic) ClearAutoUpdateAttempt(current.version.ToString(3));
+                        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+                        {
+                            UpdateProgress = 0;
+                            UpdateStatusText = "";
+                        });
+                        dialog.ShowError(Loc.UpdateCancelled);
                     }
                     catch (Exception ex)
                     {
@@ -1524,6 +1643,24 @@ namespace ClaudeUsageTray.ViewModels;
             settings.AutoUpdateAttemptedVersion = version;
             return settings;
         });
+    }
+
+    /// <summary>사용자가 자동 받기를 취소했으면(#89) 그 버전의 자동 시도 표식을 지운다 — 취소는 적용 실패가 아니다.</summary>
+    private void ClearAutoUpdateAttempt(string version)
+    {
+        _settingsService.Update(settings =>
+        {
+            if (settings.AutoUpdateAttemptedVersion != version) return null;
+            settings.AutoUpdateAttemptedVersion = "";
+            return settings;
+        });
+    }
+
+    private static void DeleteQuietly(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try { System.IO.File.Delete(path); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { GC.KeepAlive(ex); }
     }
 
     /// <summary>
@@ -2854,12 +2991,15 @@ namespace ClaudeUsageTray.ViewModels;
                     sessionStats.HasRateLimitHit && !_prevHadRateLimit)
                 {
                     _notifier.ShowRateLimitAlert(NtfyTopicEffective, accountId: CurrentClaudeOrgUuid(),
-                        eventAt: sessionStats.RateLimitAt, pushAccount: ClaudePushAccount());
+                        eventAt: sessionStats.RateLimitAt, pushAccount: ClaudePushAccount(),
+                        resetAt: sessionStats.RateLimitResetAt);
                 }
                 _prevHadRateLimit = sessionStats.HasRateLimitHit;
 
                 if (usage?.FiveHour != null || usage?.SevenDay != null)
                 {
+                    if (CreateClaudeQuotaSnapshot(usage, claudeModelLimits) is { } succeeded)
+                        _lastClaudeQuota.Save(currentOrgUuid, succeeded, DateTimeOffset.UtcNow);
                     ClaudeVm.HasError = false;
                     ClaudeVm.ErrorMessage = "";
                     ClaudeVm.ApiNote = "";
@@ -3003,6 +3143,12 @@ namespace ClaudeUsageTray.ViewModels;
                     if (claudeQuotaCandidates.LastResort is { } lastResortClaudeQuota)
                     {
                         ApplySyncedClaudeQuota(lastResortClaudeQuota);
+                    }
+                    else if (!_lastKnownShortPercent.HasValue && !_lastKnownLongPercent.HasValue
+                             && _lastClaudeQuota.TryLoad(currentOrgUuid, DateTimeOffset.UtcNow) is { } cachedClaudeQuota)
+                    {
+                        // 재시작 직후라 이번 실행에서 성공한 값이 아직 없다 — 디스크에 남긴 마지막 성공 값을 같은 규칙으로 쓴다(#99).
+                        ApplySyncedClaudeQuota(cachedClaudeQuota);
                     }
                     else
                     {
@@ -3409,8 +3555,14 @@ namespace ClaudeUsageTray.ViewModels;
     [RelayCommand]
     private void ToggleSessionList() => IsSessionListExpanded = !IsSessionListExpanded;
 
-    /// <summary>목록에 한 번에 보여줄 최대 줄 수. 나머지는 "+N개 더" 로만 알린다.</summary>
-    private const int MaxSessionListRows = 8;
+    /// <summary>
+    /// 목록에 한 번에 보여줄 최대 줄 수. 나머지는 "+N개 더" 로 알리고, 그 줄의 툴팁에 잘린 세션을 한 줄씩 보인다(#145).
+    /// 목록만 따로 스크롤시키지 않는다 — 팝업 전체가 스크롤되는 안에서 목록이 휠을 가로채면 팝업이 움직이지 않는다.
+    /// </summary>
+    internal const int MaxSessionListRows = 8;
+
+    /// <summary>툴팁에 늘어놓을 잘린 세션 수 상한 — 하루 수십 개여도 툴팁이 화면을 넘지 않게. 넘으면 "…" 한 줄.</summary>
+    internal const int MaxSessionListTooltipRows = 30;
 
     /// <summary>
     /// 세션 목록을 최근 활동 순으로 다시 만든다.
@@ -3424,11 +3576,21 @@ namespace ClaudeUsageTray.ViewModels;
 
         TodaySessions = ordered
             .Take(MaxSessionListRows)
-            .Select(s => new SessionListItem(s, nowUtc))
+            .Select(s => new SessionListItem(s, nowUtc, ShowSessionTitles))
             .ToList();
 
         SessionListHiddenCount = ordered.Count - TodaySessions.Count;
+        SessionListMoreTooltip = BuildHiddenSessionsTooltip(ordered.Skip(MaxSessionListRows), nowUtc);
         SessionListRemoteCount = Math.Max(0, displayCount - ordered.Count);
+    }
+
+    /// <summary>잘린 세션을 최근 활동 순으로 한 줄씩(<see cref="SessionListItem.SummaryLine"/>). 없으면 null.</summary>
+    internal static string? BuildHiddenSessionsTooltip(IEnumerable<SessionInfo> hidden, DateTime nowUtc)
+    {
+        var lines = hidden.Take(MaxSessionListTooltipRows + 1).Select(s => new SessionListItem(s, nowUtc).SummaryLine).ToList();
+        if (lines.Count == 0) return null;
+        if (lines.Count > MaxSessionListTooltipRows) lines[MaxSessionListTooltipRows] = "…";
+        return string.Join('\n', lines);
     }
 
     // Manual triggers (optional, usually RefreshAsync is enough)
@@ -3841,6 +4003,7 @@ namespace ClaudeUsageTray.ViewModels;
         _timer.Dispose();
         _countdownTimer.Dispose();
         _updateTimer.Dispose();
+        _idleUpdateTimer.Dispose();
         Mobile.Dispose();
         CancelClaudeLoginWatch();
         GC.SuppressFinalize(this);

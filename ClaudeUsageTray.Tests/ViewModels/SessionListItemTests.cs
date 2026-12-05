@@ -98,4 +98,51 @@ public class SessionListItemTests
     }
 
     private static SessionListItem Build(SessionInfo session) => new(session, NowUtc);
+
+    // #145: 화면 공유·스크린샷에서 프롬프트가 드러나지 않게 제목을 툴팁에서 뺄 수 있다. 경로·시각은 그대로.
+    [Fact]
+    public void Tooltip_LeavesOutTheTitle_WhenTitlesAreHidden()
+    {
+        var session = new SessionInfo
+        {
+            Title = "secret prompt about payroll",
+            ProjectPath = @"D:\Project\demo",
+            GitBranch = "main",
+            LastActivityUtc = NowUtc.AddMinutes(-5),
+            TotalTokens = 1234,
+        };
+
+        Assert.StartsWith("secret prompt about payroll", new SessionListItem(session, NowUtc).Tooltip);
+        var hidden = new SessionListItem(session, NowUtc, showTitle: false);
+        Assert.DoesNotContain("secret", hidden.Tooltip);
+        Assert.Contains(@"D:\Project\demo", hidden.Tooltip);
+        Assert.DoesNotContain("secret", hidden.SummaryLine); // 요약 줄에는 처음부터 제목이 없다
+    }
+
+    // #145: 8줄 밖으로 잘린 세션은 "+N개 더" 툴팁에 최근 순으로 한 줄씩 보인다. 너무 많으면 상한 뒤 "…".
+    [Fact]
+    public void HiddenSessionsTooltip_ListsTheCutSessions()
+    {
+        var hidden = Enumerable.Range(1, 3).Select(i => new SessionInfo
+        {
+            SessionId = $"s{i}",
+            ProjectPath = $@"D:\Project\repo{i}",
+            GitBranch = $"b{i}",
+            LastActivityUtc = NowUtc.AddMinutes(-i),
+            TotalTokens = 1000 * i,
+        });
+
+        var tooltip = MainViewModel.BuildHiddenSessionsTooltip(hidden, NowUtc)!;
+        var lines = tooltip.Split('\n');
+        Assert.Equal(3, lines.Length);
+        Assert.StartsWith("repo1  ·  b1  ·  ", lines[0]);
+
+        Assert.Null(MainViewModel.BuildHiddenSessionsTooltip([], NowUtc));
+
+        var many = Enumerable.Range(1, MainViewModel.MaxSessionListTooltipRows + 5)
+            .Select(i => new SessionInfo { SessionId = $"session{i:D3}", LastActivityUtc = NowUtc });
+        var capped = MainViewModel.BuildHiddenSessionsTooltip(many, NowUtc)!.Split('\n');
+        Assert.Equal(MainViewModel.MaxSessionListTooltipRows + 1, capped.Length);
+        Assert.Equal("…", capped[^1]);
+    }
 }

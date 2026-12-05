@@ -107,6 +107,11 @@ public class SessionStats
     /// </summary>
     public DateTimeOffset? RateLimitAt { get; set; }
 
+    /// <summary>
+    /// 그 레이트 리밋 기록의 문구(<c>resets 3pm</c> 등)에서 읽은 풀리는 시각(#265). 알림 본문에 적는다. 못 읽으면 null.
+    /// </summary>
+    public DateTimeOffset? RateLimitResetAt { get; set; }
+
     // 시간대별(0~23시) 전체 토큰 집계
     public long[] HourlyTokens { get; } = new long[24];
 

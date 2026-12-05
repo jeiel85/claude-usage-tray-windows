@@ -23,16 +23,35 @@ public class OpenCodeUsageMonitor
         _authPath = authPath ?? Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "auth.json");
     }
 
-    /// <summary>로그인된 OpenCode 상품 키. 로그인 파일이 없거나 OpenCode 항목이 없으면 null.</summary>
-    public string? GetPlanProviderId() => TryReadAuthProviderId(_authPath);
+    private string? _lastAuthDiagnostic;
+
+    /// <summary>
+    /// 로그인된 OpenCode 상품 키. 로그인 파일이 없거나 OpenCode 항목이 없으면 null.
+    /// 파일은 있는데 OpenCode 항목을 못 찾았거나 읽지 못하면 진단 로그를 한 번 남긴다(#149) — 배지가 안 뜨는 이유가 "OpenCode 로
+    /// 로그인하지 않음" 인지 "OpenCode 가 키 이름을 바꿈" 인지 로그의 항목 이름으로 가릴 수 있게. 같은 내용은 되풀이하지 않는다.
+    /// </summary>
+    public string? GetPlanProviderId()
+    {
+        var id = TryReadAuthProviderId(_authPath, out var diagnostic);
+        if (diagnostic is not null && diagnostic != _lastAuthDiagnostic)
+            System.Diagnostics.Trace.TraceWarning($"[OpenCode] {diagnostic}");
+        _lastAuthDiagnostic = diagnostic;
+        return id;
+    }
+
+    internal static string? TryReadAuthProviderId(string authPath) => TryReadAuthProviderId(authPath, out _);
 
     /// <summary>
     /// OpenCode 로그인 파일에서 <b>OpenCode 자체 상품</b>의 항목 키를 찾는다("opencode-go").
     /// 이 파일에는 사용자가 붙여 둔 다른 공급자(anthropic 등)의 키도 함께 들어 있으므로,
     /// 이름이 opencode 로 시작하는 항목만 본다. 값(API 키)은 읽지 않는다.
     /// </summary>
-    internal static string? TryReadAuthProviderId(string authPath)
+    /// <param name="diagnostic">
+    /// 찾지 못한 이유(파일이 없으면 null — 로그인하지 않은 평범한 상태). 항목 이름(공급자 id)만 담고 값은 담지 않는다.
+    /// </param>
+    internal static string? TryReadAuthProviderId(string authPath, out string? diagnostic)
     {
+        diagnostic = null;
         try
         {
             if (!File.Exists(authPath)) return null;
@@ -40,20 +59,33 @@ public class OpenCodeUsageMonitor
             using var stream = new FileStream(authPath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
             using var doc = JsonDocument.Parse(stream);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                diagnostic = $"auth.json root is {doc.RootElement.ValueKind}, not an object — plan badge not shown";
+                return null;
+            }
 
+            var names = new List<string>();
             foreach (var entry in doc.RootElement.EnumerateObject())
             {
                 if (entry.Name.StartsWith("opencode", StringComparison.OrdinalIgnoreCase))
                     return entry.Name;
+                names.Add(entry.Name);
             }
+            diagnostic = names.Count == 0
+                ? "auth.json has no entries — plan badge not shown"
+                : $"auth.json has no opencode* entry (entries: {string.Join(", ", names.Take(10).Select(SafeEntryName))}) — plan badge not shown";
             return null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
+            diagnostic = $"auth.json unreadable ({ex.GetType().Name}) — plan badge not shown";
             return null;
         }
     }
+
+    /// <summary>항목 이름은 공급자 id 라 비밀이 아니지만, 이상한 파일에서 긴 값이 키 자리에 와도 로그에 통째로 남지 않게 줄인다.</summary>
+    private static string SafeEntryName(string name) => name.Length <= 32 ? name : name[..32] + "…";
 
     public ProviderUsageSnapshot GetTodaySnapshot()
         => GetSnapshot(DateTimeOffset.Now);

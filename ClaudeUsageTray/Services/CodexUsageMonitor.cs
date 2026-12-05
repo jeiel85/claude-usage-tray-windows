@@ -147,7 +147,7 @@ public class CodexUsageMonitor
         string? planType = null;
         string? name = null;
 
-        using var payload = DecodeJwtPayload(ReadString(tokens, "id_token"));
+        using var payload = DecodeUnverifiedJwtPayload(ReadString(tokens, "id_token"));
         if (payload is not null && payload.RootElement.ValueKind == JsonValueKind.Object)
         {
             if (payload.RootElement.TryGetProperty("https://api.openai.com/auth", out var auth) &&
@@ -228,8 +228,13 @@ public class CodexUsageMonitor
     /// </summary>
     internal static string? TryReadPlanTypeFromAuth(string authPath) => ReadAuthInfo(authPath)?.PlanType;
 
-    /// <summary>JWT 의 payload(두 번째 조각, base64url) 를 JSON 으로 편다. 형태가 아니면 null.</summary>
-    internal static JsonDocument? DecodeJwtPayload(string? jwt)
+    /// <summary>
+    /// JWT 의 payload(두 번째 조각, base64url) 를 JSON 으로 편다. 형태가 아니면 null.
+    /// <b>서명을 검증하지 않는다</b> — 그래서 이 클래스 밖에서 못 쓰게 private 이다(#149). 여기서 읽은 값은 표시(요금제 배지·계정
+    /// 이름·계정 구분)와 실패 사유 안내에만 쓰고, 인증·권한 판단이나 호출 여부 결정에 쓰지 않는다. 다른 곳에서 JWT 클레임이
+    /// 필요해지면 이 함수를 열지 말고 그 용도가 "표시 전용" 인지 먼저 확인한다(<c>CodexDirectApiFailureTests.UnverifiedJwtDecoder_StaysPrivate</c>).
+    /// </summary>
+    private static JsonDocument? DecodeUnverifiedJwtPayload(string? jwt)
     {
         if (string.IsNullOrWhiteSpace(jwt)) return null;
 
@@ -243,9 +248,9 @@ public class CodexUsageMonitor
         {
             return JsonDocument.Parse(Convert.FromBase64String(payload));
         }
-        catch
+        catch (Exception ex) when (ex is FormatException or JsonException)
         {
-            return null;
+            return null; // JWT 꼴이 아님 — 호출부는 "모름" 으로 다룬다
         }
     }
 
@@ -312,7 +317,7 @@ public class CodexUsageMonitor
     /// </summary>
     internal static bool IsJwtExpired(string? jwt, DateTimeOffset now)
     {
-        using var payload = DecodeJwtPayload(jwt);
+        using var payload = DecodeUnverifiedJwtPayload(jwt);
         return payload is { RootElement.ValueKind: JsonValueKind.Object } &&
                payload.RootElement.TryGetProperty("exp", out var expEl) &&
                // TryGetInt64 는 숫자가 아닌 요소에서 false 가 아니라 예외를 던진다 — 종류를 먼저 본다.

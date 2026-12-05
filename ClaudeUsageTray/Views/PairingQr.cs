@@ -16,6 +16,12 @@ public static class PairingQr
     public const double MaxSideDip = 360;
 
     /// <summary>
+    /// 낮은 작업 영역에서 줄일 수 있는 가장 작은 변(DIP, #253). 가장 촘촘한 오퍼(117칸)를 150% 화면에 그려도 칸당 3px 이 남는다 —
+    /// 이보다 줄이면 휴대폰이 못 읽는 크기로 돌아가므로, 그때는 줄이지 않고 스크롤로 본다.
+    /// </summary>
+    public const double MinSideDip = 240;
+
+    /// <summary>
     /// Input : 여백 포함 칸 수, 최대 변(DIP), 화면 배율(물리 픽셀/DIP)
     /// Output: 칸 하나의 물리 픽셀 수(1 이상의 정수)
     /// </summary>
@@ -23,18 +29,18 @@ public static class PairingQr
         Math.Max(1, (int)Math.Floor(maxSideDip * pixelsPerDip / modules));
 
     /// <summary>
-    /// Input : QR 에 넣을 문자열, 화면 배율(<see cref="VisualTreeHelper.GetDpi"/> 의 PixelsPerDip)
+    /// Input : QR 에 넣을 문자열, 화면 배율(<see cref="VisualTreeHelper.GetDpi"/> 의 PixelsPerDip), 최대 변(DIP)
     /// Output: 얼린 비트맵. DPI 가 96×배율이라 Stretch=None 으로 두면 물리 픽셀 1:1 로 그려진다.
     /// 핵심 로직: 오류 정정은 L(화면 표시용이라 훼손이 없다 — Homebase M-20). 여백 4칸은 QRCoder 행렬에 이미 들어 있다.
     /// </summary>
-    public static BitmapSource Render(string text, double pixelsPerDip)
+    public static BitmapSource Render(string text, double pixelsPerDip, double maxSideDip = MaxSideDip)
     {
         if (pixelsPerDip <= 0) pixelsPerDip = 1;
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.L);
         var matrix = data.ModuleMatrix;
         var modules = matrix.Count;
-        var ppm = PixelsPerModule(modules, MaxSideDip, pixelsPerDip);
+        var ppm = PixelsPerModule(modules, maxSideDip, pixelsPerDip);
         var side = modules * ppm;
 
         var pixels = new byte[side * side];
@@ -57,4 +63,13 @@ public static class PairingQr
         bitmap.Freeze();
         return bitmap;
     }
+
+    /// <summary>
+    /// Input : 지금 QR 변(DIP), QR(과 그 아래 남은 시간 줄)이 보이는 영역 아래로 넘친 높이(DIP)
+    /// Output: 새 QR 변 — 넘친 만큼 줄이되 <see cref="MinSideDip"/>~<see cref="MaxSideDip"/> 사이(#253)
+    /// 핵심 로직: 1366×768·150% 처럼 작업 영역이 낮으면 창이 작업 영역 높이에서 멈추고 나머지는 스크롤이라, QR 아래쪽이 스크롤 밖으로
+    ///           밀려 휴대폰 카메라에 한 번에 안 잡혔다. 경로·기기 목록은 스크롤로 봐도 되지만 QR 은 한 화면에 있어야 한다.
+    /// </summary>
+    public static double FitSide(double currentSideDip, double overflowDip) =>
+        Math.Clamp(currentSideDip - Math.Max(0, overflowDip), MinSideDip, MaxSideDip);
 }

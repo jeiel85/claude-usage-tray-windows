@@ -389,6 +389,53 @@ public class SessionMonitorTests : IDisposable
         Assert.Equal("/work/demo", only.ProjectPath);
     }
 
+    // #265: 기록 문구의 "resets 3pm" 을 풀리는 시각으로 읽는다(그 기록 뒤 처음 오는 15시, 이 PC 시간대).
+    [Fact]
+    public void ScanTodayUsage_ReadsTheResetTimeOfTheLatestRateLimitEntry()
+    {
+        WriteSession("proj-a/a.jsonl", RateLimitLine(Today(9)));
+
+        var stats = new SessionMonitor(_root).ScanTodayUsage();
+
+        var expected = DateTime.Today.AddHours(15);
+        Assert.Equal(new DateTimeOffset(expected, TimeZoneInfo.Local.GetUtcOffset(expected)), stats.RateLimitResetAt);
+    }
+
+    // #99: 다른 PC 에서 복사·백업 복원한 트랜스크립트는 수정 시각이 과거로 남는다(Windows 는 만든 시각만 지금으로 쓴다).
+    // 오늘 기록이 들어 있으면 집계에 들어가야 한다.
+    [Fact]
+    public void CopiedTranscriptWithAnOldModifiedTime_IsStillCounted()
+    {
+        var path = WriteSession("proj-a/copied.jsonl", AssistantLine(Today(9), input: 5, output: 5, cacheRead: 0, cacheWrite: 0));
+        File.SetLastWriteTime(path, DateTime.Today.AddDays(-3)); // 만든 시각은 지금(복사한 시각)
+
+        var stats = new SessionMonitor(_root).ScanTodayUsage();
+
+        Assert.Equal(10, stats.GrandTotal);
+    }
+
+    // 수정·만든 시각이 모두 오늘 이전이면 열지 않는다 — 매 폴링마다 수천 개 파일을 다 읽지 않게 하는 필터가 살아 있는지.
+    [Fact]
+    public void FileUntouchedToday_IsNotOpened()
+    {
+        var path = WriteSession("proj-a/old.jsonl", AssistantLine(Today(9), input: 5, output: 5, cacheRead: 0, cacheWrite: 0));
+        File.SetCreationTime(path, DateTime.Today.AddDays(-3));
+        File.SetLastWriteTime(path, DateTime.Today.AddDays(-3));
+
+        Assert.Equal(0, new SessionMonitor(_root).ScanTodayUsage().GrandTotal);
+    }
+
+    [Theory]
+    [InlineData(-30, -30, false)]
+    [InlineData(5, -30, true)]   // 오늘 쓴 파일
+    [InlineData(-30, 5, true)]   // 오늘 복사·복원한 파일
+    public void IsTouchedSince_UsesTheLaterOfModifiedAndCreated(int writeMinutes, int createMinutes, bool expected)
+    {
+        var cutoff = new DateTime(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, SessionMonitor.IsTouchedSince(
+            cutoff.AddMinutes(writeMinutes), cutoff.AddMinutes(createMinutes), cutoff));
+    }
+
     private static string SessionLine(string type, DateTime localTimestamp, string sessionId, bool sidechain,
         string cwd = "", string text = "", long tokens = 0) =>
         $"{{\"type\":\"{type}\",\"timestamp\":\"{Iso(localTimestamp)}\",\"sessionId\":\"{sessionId}\"," +

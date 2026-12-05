@@ -679,6 +679,15 @@ public static class Loc
         _ => "Claude Code hit a usage limit. Try again in a moment."
     };
 
+    /// <summary>풀리는 시각을 아는 레이트 리밋 알림 본문(#265). reset: <see cref="AlertResetsAt"/> 문구.</summary>
+    public static string RateLimitAlertBodyWithReset(string reset) => Lang switch
+    {
+        "ko" => $"Claude Code 요청이 사용 제한에 걸렸습니다 · {reset}",
+        "zh" => $"Claude Code 的请求触发了使用限制 · {reset}",
+        "ja" => $"Claude Code のリクエストが利用制限にかかりました · {reset}",
+        _ => $"Claude Code hit a usage limit · {reset}"
+    };
+
     public static string EarlyExhaustionAlertTitle => Lang switch
     {
         "ko" => "Claude 조기 소진 예상",
@@ -874,6 +883,15 @@ public static class Loc
         "zh" => "与 Claude 客户端左下角显示的信息相同。仅团队或企业组织会显示组织名称，不显示邮箱。",
         "ja" => "Claude クライアント左下と同じ情報です。組織名はチーム・エンタープライズのときだけ表示し、メールアドレスは表示しません。",
         _ => "Same info as the bottom left of the Claude app. The organization shows only for Team or Enterprise, and your email is never shown."
+    };
+
+    // #145 세션 목록 툴팁의 세션 제목(첫 프롬프트)
+    public static string ShowSessionTitles => Lang switch
+    {
+        "ko" => "세션 목록 툴팁에 첫 프롬프트(세션 제목) 표시",
+        "zh" => "在会话列表提示中显示首条提示词（会话标题）",
+        "ja" => "セッション一覧のツールチップに最初のプロンプト（セッション名）を表示",
+        _ => "Show the first prompt (session title) in session list tooltips"
     };
 
     public static string ShowAbsoluteResetTime => Lang switch
@@ -1492,6 +1510,41 @@ public static class Loc
         "zh" => "上次自动更新未完成 — 请手动执行",
         "ja" => "前回の自動アップデートが完了しませんでした — 手動で実行してください",
         _ => "The last auto-update didn't complete — please run it manually"
+    };
+
+    /// <summary>업데이트 대화상자를 만지면 자동 설치 카운트다운을 멈춘다(#97) — 멈췄다는 안내.</summary>
+    public static string AutoUpdateCountdownPaused => Lang switch
+    {
+        "ko" => "자동 설치를 멈췄습니다 — 준비되면 '지금 업데이트'를 누르세요",
+        "zh" => "已暂停自动安装 — 准备好后请点击“立即更新”",
+        "ja" => "自動インストールを止めました — 準備ができたら「今すぐ更新」を押してください",
+        _ => "Auto-install paused — press Update now when you're ready"
+    };
+
+    /// <summary>업데이트 받기 진행 칸의 취소 버튼(#89).</summary>
+    public static string UpdateCancelDownload => Lang switch
+    {
+        "ko" => "취소",
+        "zh" => "取消",
+        "ja" => "キャンセル",
+        _ => "Cancel"
+    };
+
+    public static string UpdateCancelling => Lang switch
+    {
+        "ko" => "취소하는 중…",
+        "zh" => "正在取消…",
+        "ja" => "キャンセルしています…",
+        _ => "Cancelling…"
+    };
+
+    /// <summary>사용자가 받기를 멈춘 뒤 대화상자에 남기는 문구(#89). 버튼이 다시 열려 그대로 다시 받을 수 있다.</summary>
+    public static string UpdateCancelled => Lang switch
+    {
+        "ko" => "업데이트를 취소했습니다 (받던 파일은 지웠습니다)",
+        "zh" => "已取消更新（已删除下载中的文件）",
+        "ja" => "アップデートをキャンセルしました（ダウンロード中のファイルは削除しました）",
+        _ => "Update cancelled (the partial download was deleted)"
     };
 
     /// <summary>푸터 버전 툴팁: 마지막 업데이트 확인 시각과 결과.</summary>

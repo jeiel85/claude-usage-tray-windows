@@ -236,7 +236,11 @@ public class PeerSyncTests : IDisposable
 
         await b.Client.Remove(a.Store.PcId);
         Assert.Empty(b.Client.Status());
-        Assert.Empty(a.Store.List());
+        // #213: Remove 가 끝났다고 A 가 이미 지웠다는 보장은 없다. UnpairAsync 는 6초 안에 답이 없으면 조용히 끝나는
+        // 최선 노력이고(설정 창도 기다리지 않음), 요청은 이미 A 에 닿았으니 A 는 늦게라도 처리해 지운다. 부하가 큰 전체 실행
+        // (평소 1분 48초 → 6분 48초)에서 간헐 실패한 원인으로 본다(실패 메시지는 못 잡았고 단독으로는 재현되지 않음) — A 의 처리가
+        // 그 6초보다 늦으면 바로 확인하던 단언이 먼저 본다. 제한 시간을 늘리는 대신 철회가 끝나기를 기다린다(최대 10초).
+        await WaitUntil(() => a.Store.List().Count == 0);
 
         // 다시 연결해도 A 에는 B 가 하나뿐이다.
         Assert.Equal("A", await b.Client.JoinAsync(PairingLink.Build(a.Server.CreateOffer()!)));

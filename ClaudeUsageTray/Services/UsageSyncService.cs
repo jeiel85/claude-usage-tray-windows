@@ -45,6 +45,9 @@ public class UsageSyncService
 
     public string DeviceId => EnsureDeviceId();
 
+    /// <summary>이 PC 전용 앱 데이터 폴더(기기 ID 등). 테스트는 임시 폴더를 준다 — 같은 폴더에 두는 캐시도 따라간다(#99).</summary>
+    internal string AppDataDirectory => _appDataDirectory;
+
     public bool IsConfigured(NotificationSettings settings) =>
         settings.UsageSyncEnabled && !string.IsNullOrWhiteSpace(settings.UsageSyncFolderPath);
 

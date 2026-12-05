@@ -162,4 +162,51 @@ public sealed class ClaudeAccountProfileReaderTests : IDisposable
         File.WriteAllText(_path, """{ "numStartups": 1 }""");
         Assert.Null(new ClaudeAccountProfileReader(_path).GetOrganizationUuid());
     }
+
+    // #149: 요금제를 바꾸면 Claude Code 가 다시 받아 쓰는 프로필 쪽이 먼저 바뀐다(자격 파일은 다시 로그인할 때까지 옛 값).
+    [Fact]
+    public void ReadsThePlanFromTheProfile()
+    {
+        var reader = new ClaudeAccountProfileReader(_path);
+        Assert.Equal((null, null), reader.GetPlan());
+
+        File.WriteAllText(_path, """
+            { "oauthAccount": { "organizationUuid": "o", "organizationType": "claude_max",
+                                "organizationRateLimitTier": "default_claude_max_20x" } }
+            """);
+        Assert.Equal(("max", "default_claude_max_20x"), reader.GetPlan());
+
+        File.WriteAllText(_path, """{ "oauthAccount": { "organizationUuid": "o", "organizationType": "api" } }""");
+        Assert.Equal((null, null), reader.GetPlan()); // 모르는 꼴은 요금제로 읽지 않는다
+
+        File.Delete(_path);
+        Assert.Equal((null, null), reader.GetPlan());
+    }
+
+    [Theory]
+    [InlineData("claude_max", "max")]
+    [InlineData("claude_pro", "pro")]
+    [InlineData(" Claude_Team ", "team")]
+    [InlineData("claude_", null)]
+    [InlineData("api_individual", null)]
+    [InlineData(null, null)]
+    public void PlanTypeFromOrganizationType_OnlyReadsClaudePlans(string? orgType, string? expected)
+        => Assert.Equal(expected, ClaudeAccountProfileReader.PlanTypeFromOrganizationType(orgType));
+
+    [Theory]
+    // 프로필이 있고 같은 조직 → 프로필(새 요금제)
+    [InlineData("pro", "default_claude_pro", "max", "default_claude_max_5x", "org", "org", "max", "default_claude_max_5x")]
+    // 자격 파일에 조직이 없음(최근 Claude Code) → 같은 계정으로 본다
+    [InlineData("pro", "default_claude_pro", "max", "default_claude_max_5x", null, "org", "max", "default_claude_max_5x")]
+    // 두 파일이 다른 조직 → 막 바꾼 계정일 수 있으니 자격 파일
+    [InlineData("pro", "default_claude_pro", "max", "default_claude_max_5x", "org-a", "org-b", "pro", "default_claude_pro")]
+    // 프로필에 요금제가 없음 → 자격 파일
+    [InlineData("max", "default_claude_max_5x", null, null, "org", "org", "max", "default_claude_max_5x")]
+    // 프로필에 등급만 없음 → 요금제는 프로필, 등급은 자격 파일
+    [InlineData("max", "default_claude_max_5x", "max", null, "org", "org", "max", "default_claude_max_5x")]
+    public void ChooseClaudePlan_PrefersTheRefreshedProfileForTheSameAccount(
+        string? credType, string? credTier, string? profType, string? profTier,
+        string? credOrg, string? profOrg, string? expectedType, string? expectedTier)
+        => Assert.Equal((expectedType, expectedTier),
+            ClaudeUsageTray.ViewModels.MainViewModel.ChooseClaudePlan((credType, credTier), (profType, profTier), credOrg, profOrg));
 }

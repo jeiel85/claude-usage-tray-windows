@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ClaudeUsageTray.Services;
@@ -13,6 +14,8 @@ public partial class UpdateDialog : Window
     private readonly DispatcherTimer? _countdownTimer;
     private int _secondsRemaining;
     private bool _updateStarted;
+    private bool _countdownPaused;
+    private CancellationTokenSource? _downloadCts;
 
     public event Action? OnUpdateRequested;
 
@@ -21,6 +24,12 @@ public partial class UpdateDialog : Window
     /// 이 값을 읽어 "자동 시도한 버전"을 기록하고, 적용 실패 시 무한 재시도를 막는다.
     /// </summary>
     public bool StartedAutomatically { get; private set; }
+
+    /// <summary>
+    /// 지금 진행 중인 받기를 멈추는 토큰(#89). <see cref="OnUpdateRequested"/> 가 불릴 때마다 새로 만든다 — 진행 칸의 [취소]와
+    /// 창 닫기가 취소한다. 받기를 마치고 교체·재시작에 들어가면(<see cref="BeginApplying"/>) 더는 취소할 수 없다.
+    /// </summary>
+    public CancellationToken DownloadCancellation => _downloadCts?.Token ?? CancellationToken.None;
 
     /// <param name="autoUpdateSeconds">
     /// 자동 적용까지의 대기 시간(초). 0 이하면 카운트다운 없이 수동 클릭만 받는다.
@@ -35,6 +44,7 @@ public partial class UpdateDialog : Window
         TitleText.Text    = FormatTitle(version);
         SkipBtn.Content   = Loc.SkipThisVersion;
         UpdateBtn.Content = Loc.UpdateNow;
+        CancelDownloadBtn.Content = Loc.UpdateCancelDownload;
         MinimizeBtn.ToolTip = Loc.MinimizeWindow;
 
         RenderMarkdown(releaseNotes);
@@ -53,10 +63,36 @@ public partial class UpdateDialog : Window
             _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _countdownTimer.Tick += OnCountdownTick;
             _countdownTimer.Start();
+
+            // 사용자가 창을 만지면(누르기·스크롤·키) 읽고 있는 것으로 보고 자동 설치를 멈춘다(#97) — 대기 하한(10초)이 노트를
+            // 읽고 고르기에 모자라도 손을 대는 순간 시간 압박이 사라진다. 최소화는 치워 두는 것이라 멈추지 않는다.
+            PreviewMouseDown += (_, e) => PauseCountdownUnlessMinimizing(e.OriginalSource);
+            PreviewMouseWheel += (_, _) => PauseCountdown();
+            PreviewKeyDown += (_, _) => PauseCountdown();
         }
 
         // 창이 어떤 경로로 닫히든 타이머를 반드시 멈춘다 (닫힌 창에서 자동 적용되는 것을 방지).
-        Closed += (_, _) => StopCountdown();
+        // 받는 중에 닫으면 받기도 멈춘다 — 닫힌 창 뒤에서 받기를 마치고 앱이 다시 시작되면 사용자가 고른 것과 다르다(#89).
+        Closed += (_, _) =>
+        {
+            StopCountdown();
+            _downloadCts?.Cancel();
+        };
+    }
+
+    private void PauseCountdownUnlessMinimizing(object source)
+    {
+        if (source is Visual v && (ReferenceEquals(v, MinimizeBtn) || MinimizeBtn.IsAncestorOf(v))) return;
+        PauseCountdown();
+    }
+
+    /// <summary>자동 설치 카운트다운을 멈추고 멈췄다는 안내를 남긴다. 직접 [지금 업데이트]를 누르면 설치한다.</summary>
+    private void PauseCountdown()
+    {
+        if (_countdownTimer is null || _countdownPaused || _updateStarted || !_countdownTimer.IsEnabled) return;
+        _countdownPaused = true;
+        _countdownTimer.Stop();
+        CountdownText.Text = Loc.AutoUpdateCountdownPaused;
     }
 
     private static string FormatTitle(string version) => string.IsNullOrWhiteSpace(version)
@@ -106,9 +142,37 @@ public partial class UpdateDialog : Window
         _updateStarted = true;
 
         StopCountdown();
+        _downloadCts?.Dispose();
+        _downloadCts = new CancellationTokenSource();
+        CancelDownloadBtn.IsEnabled = true;
+        CancelDownloadBtn.Visibility = Visibility.Visible;
+        ErrorText.Visibility = Visibility.Collapsed;
         ActionPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         OnUpdateRequested?.Invoke();
+    }
+
+    /// <summary>
+    /// 받기·확인을 마치고 교체·재시작에 들어갈 때 부른다. 이 뒤로는 취소 버튼을 숨긴다 — 교체 스크립트가 이미 돌기 시작하면
+    /// 멈출 수 없다. 아무 스레드에서나 불러도 된다.
+    /// </summary>
+    public void BeginApplying(string status)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            CancelDownloadBtn.Visibility = Visibility.Collapsed;
+            ProgressBar.Value = 100;
+            PercentText.Text = "100%";
+            StatusText.Text = status;
+        });
+    }
+
+    private void CancelDownload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_downloadCts is null || _downloadCts.IsCancellationRequested) return;
+        CancelDownloadBtn.IsEnabled = false;
+        StatusText.Text = Loc.UpdateCancelling;
+        _downloadCts.Cancel();
     }
 
     private void RenderMarkdown(string md)
@@ -233,6 +297,13 @@ public partial class UpdateDialog : Window
     {
         StopCountdown();
         Close();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        _downloadCts?.Dispose();
+        _downloadCts = null;
     }
 
     // 최소화해도 카운트다운은 계속 흐른다 — 잠깐 치워 두는 것이지 자동 적용을 취소하는 조작이 아니다.

@@ -622,6 +622,8 @@
                                 <!-- #218 Claude 등급 배지 줄 뒤의 계정 이름·조직 -->
                                 <CheckBox x:Name="ChkShowClaudeAccount"    Style="{StaticResource CheckStyle}" Margin="0,2,0,2" Click="Setting_Changed"/>
                                 <TextBlock x:Name="LblShowClaudeAccountHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,6" TextWrapping="Wrap"/>
+                                <!-- #145 세션 목록 툴팁의 세션 제목(첫 프롬프트) -->
+                                <CheckBox x:Name="ChkShowSessionTitles"    Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkShowAbsoluteResetTime" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <TextBlock x:Name="LblShowAbsoluteResetTimeHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                                 <!-- #354 크레딧 줄마다 표시 여부 -->
@@ -729,7 +731,8 @@
                     <!-- ===== TAB 4: 연결 (#220·#223) — 휴대폰·PC 동기화·공유 폴더를 한곳에 ===== -->
                     <TabItem x:Name="TabConnect" Style="{StaticResource DarkTabItem}">
                         <Border Style="{StaticResource TabCard}">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="540">
+                            <!-- 탭 본문 높이는 창 MaxHeight 한 곳에서 정한다(#97) — 탭마다 고정 높이를 두면 창 상한·작은 화면과 어긋난다. -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <!-- 이 PC 이름 (#271) — 휴대폰·다른 PC·공유 폴더·ntfy 알림에 보이는 이름 -->
                                 <TextBlock x:Name="LblPcAlias" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
@@ -832,7 +835,7 @@
                     <!-- ===== TAB 5: 날씨 ===== -->
                     <TabItem x:Name="TabWeather" Style="{StaticResource DarkTabItem}">
                         <Border Style="{StaticResource TabCard}">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="540">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <CheckBox x:Name="ChkWeatherEnabled" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkWeatherShowInTray" Style="{StaticResource CheckStyle}" Margin="0,0,0,8" Click="Setting_Changed"/>

@@ -79,8 +79,20 @@ public sealed class CodexDirectApiFailureTests : IDisposable
     [InlineData("")]
     [InlineData("opaque-access-token")]
     [InlineData("header.%%%.signature")]
+    [InlineData("header.aGVsbG8.signature")] // base64 는 맞지만 JSON 이 아님("hello")
     public void IsJwtExpired_IsFalseWhenTokenIsNotAJwt(string? token) =>
         Assert.False(CodexUsageMonitor.IsJwtExpired(token, DateTimeOffset.UtcNow));
+
+    // #149: 서명을 검증하지 않는 JWT 해석은 표시 전용이다. 다른 클래스가 인증·권한 판단에 끌어 쓰지 못하게 private 으로 묶어 둔다.
+    [Fact]
+    public void UnverifiedJwtDecoder_StaysPrivate()
+    {
+        var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        var decoder = typeof(CodexUsageMonitor).GetMethod("DecodeUnverifiedJwtPayload", flags);
+        Assert.NotNull(decoder);
+        Assert.True(decoder!.IsPrivate);
+        Assert.Null(typeof(CodexUsageMonitor).GetMethod("DecodeJwtPayload", flags)); // 옛 internal 이름이 돌아오지 않게
+    }
 
     [Theory]
     [InlineData("""{"sub":"user"}""")]

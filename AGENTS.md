@@ -49,6 +49,7 @@ git fetch origin && git pull origin master && git status
 ### 6. 작업 완료 후 자동 릴리즈 사이클
 - **모든 코드 수정(버그 수정, 기능 추가, 개선) 완료 후 다음 작업을 자동으로 수행한다:**
   1. `dotnet build`로 빌드 검증 (0 warning, 0 error 필수). 가능한 경우 실제 앱 실행으로 릴리즈 경로를 먼저 검증한다. 로컬 빌드/실행이 환경상 불가한 경우에만 이 단계는 예외적으로 건너뛸 수 있으며, 그 사유를 기록한다.
+     테스트는 `pwsh tools/test-like-ci.ps1`(CI 와 같은 Release·`Category!=Network`, 러너처럼 코어 4개로 보이게 3회)로 돌린다 — 로컬 1회 통과로는 러너에서만 드러나는 경합을 못 잡는다(#213).
   2. 버전 bump (`csproj` `<Version>` 및 `<AssemblyVersion>` +1)
   3. `CHANGELOG.md` 최상단에 신규 버전 섹션 추가 (변경 내역 요약, ko/en 이중 언어)
   4. 커밋 → 태그(`v{x.y.z}`) → `git push origin master && git push origin v{x.y.z}`

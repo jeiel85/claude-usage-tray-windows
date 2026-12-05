@@ -50,9 +50,11 @@ public partial class MobileConnectWindow : Window
         Loaded += (_, _) =>
         {
             RefreshView();
+            RefreshDevices();
+            // 경로·기기 목록까지 채운 뒤에 잰다 — 창이 작업 영역 높이에 걸리는지는 내용이 다 들어와야 안다.
+            FitQrToViewport();
             // 뜨기 전에 서버 변경 알림으로 이미 발급된 오퍼는 배율을 몰라 그리지 않았다 — 이제 그린다.
             if (QrImage.Source is null) RenderOfferQr();
-            RefreshDevices();
             _ = CheckFirewallAsync();
             _tick.Start();
         };
@@ -133,7 +135,28 @@ public partial class MobileConnectWindow : Window
             return;
         }
         if (!IsLoaded) return;
-        QrImage.Source = PairingQr.Render(_offerLink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        QrImage.Source = PairingQr.Render(_offerLink, VisualTreeHelper.GetDpi(this).PixelsPerDip, QrSideDip);
+    }
+
+    /// <summary>QR 칸(흰 테두리 안쪽)의 변. 낮은 화면에서는 <see cref="FitQrToViewport"/> 가 줄인다.</summary>
+    internal double QrSideDip { get; private set; } = PairingQr.MaxSideDip;
+
+    /// <summary>
+    /// 창이 작업 영역 높이(<see cref="Window.MaxHeight"/>)에 걸려 스크롤이 생기면, QR 과 그 아래 남은 시간 줄이 첫 화면 안에 들도록
+    /// QR 을 넘친 만큼 줄인다(#253). 안내 문구 줄 수가 언어마다 달라 고정값 대신 실제 배치로 잰다. 한 번만 — 창은 크기를 바꿀 수 없다.
+    /// </summary>
+    internal void FitQrToViewport()
+    {
+        UpdateLayout();
+        var viewport = QrScroll.ViewportHeight;
+        if (viewport <= 0) return;
+        var countdownRow = (FrameworkElement)CountdownText.Parent;
+        var bottom = countdownRow.TranslatePoint(new System.Windows.Point(0, countdownRow.ActualHeight), QrScroll).Y;
+        var side = PairingQr.FitSide(QrSideDip, bottom - viewport);
+        if (Math.Abs(side - QrSideDip) < 0.5) return;
+        QrSideDip = side;
+        QrFrame.Width = QrFrame.Height = side + QrFrame.Padding.Left + QrFrame.Padding.Right;
+        RenderOfferQr(); // 이미 그린 비트맵은 옛 크기라 다시 그린다
     }
 
     /// <summary>배율이 다른 모니터로 옮기면 같은 오퍼를 새 배율로 다시 그린다 — 코드는 그대로 둔다.</summary>

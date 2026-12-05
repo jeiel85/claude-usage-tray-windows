@@ -1048,7 +1048,9 @@ public class MainViewModelIntegrationTests : IDisposable
                 var teamKey = $"{TeamOrg}|{AccountUuid}";
                 Assert.Equal("회사", vm.ClaudeAccountAlias);
                 Assert.Equal(" · 회사", vm.ClaudeAccountBadgeText);
-                Assert.Equal("Claude Max · 회사 (김민준 · Acme Corp)", vm.ClaudePlanBadgeToolTip);
+                // 요금제는 Claude Code 가 다시 받아 쓰는 프로필(claude_team)이 자격 파일(max)보다 앞선다(#149) — 이 테스트가 보는 것은
+                // 별명 자리라, 예전 기댓값의 "Max" 는 자격 파일만 읽던 때의 값이었다.
+                Assert.Equal("Claude Team · 회사 (김민준 · Acme Corp)", vm.ClaudePlanBadgeToolTip);
                 Assert.Equal("회사", vm.ClaudeMobileAccountLabel(teamKey));
                 var push = vm.ClaudePushAccount();
                 Assert.Equal(teamKey, push.AccountKey);

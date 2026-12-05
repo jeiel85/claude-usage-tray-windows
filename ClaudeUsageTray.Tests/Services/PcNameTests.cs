@@ -26,6 +26,21 @@ public class PcNameTests
         Assert.Equal(name, PcName.Clean(name, 33));
     }
 
+    // #274: 이름 설정은 인스턴스마다 따로라 테스트가 전역 이름을 바꾸지 않고 저장 경로를 확인할 수 있다.
+    [Fact]
+    public void SettingInstancesAreIndependentAndCleanTheAlias()
+    {
+        var a = new PcNameSetting();
+        var b = new PcNameSetting();
+        a.SetAlias("  Desk\r\nA  ");
+        Assert.Equal("Desk A", a.Current);
+        Assert.Equal("Desk A", a.Alias);
+        Assert.Equal(Environment.MachineName, b.Current);
+        Assert.Equal("", b.Alias);
+        a.SetAlias(null);
+        Assert.Equal(Environment.MachineName, a.Current);
+    }
+
     [Fact]
     public void FixedSourceIgnoresTheGlobalNameAndBlankFallsBackToIt()
     {
