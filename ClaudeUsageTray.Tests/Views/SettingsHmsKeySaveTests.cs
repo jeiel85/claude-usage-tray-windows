@@ -169,7 +169,35 @@ public class SettingsHmsKeySaveTests : IDisposable
         Assert.Equal(7, new SettingsService(settingsPath).Load().PollingIntervalMinutes);
     }
 
-    private MainViewModel CreateViewModel()
+    // #274: 설정 저장 → 보낼 PC 이름. 이름 설정을 주입하므로 전역 PcName 을 건드리지 않아 병렬 테스트와 겹치지 않는다.
+    [Fact]
+    public async Task SavingThePcName_ChangesTheNameSentFromNowOn()
+    {
+        var pcName = new PcNameSetting();
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel(pcName);
+            try
+            {
+                vm.PcAlias = "  거실\n  데스크톱-274  ";
+                vm.SaveSettings();
+                Assert.Equal("거실 데스크톱-274", pcName.Current);
+                Assert.NotEqual("거실 데스크톱-274", PcName.Alias); // 앱 전체 이름은 그대로
+
+                vm.PcAlias = "   ";
+                vm.SaveSettings();
+                Assert.Equal(Environment.MachineName, pcName.Current); // 비우면 컴퓨터 이름
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+
+        Assert.Equal("", new SettingsService(Path.Combine(_dir, "claude-usage-tray.json")).Load().PcAlias ?? "");
+    }
+
+    private MainViewModel CreateViewModel(PcNameSetting? pcName = null)
     {
         Directory.CreateDirectory(_dir);
         var settingsService = new SettingsService(Path.Combine(_dir, "claude-usage-tray.json"));
@@ -182,6 +210,6 @@ public class SettingsHmsKeySaveTests : IDisposable
             new CodexUsageMonitor(), new OpenCodeUsageMonitor(), new AntigravityUsageMonitor(), notifier,
             settingsService, new UpdateService(), new HistoryService(_dir),
             new UsageSyncService(Path.Combine(_dir, "appdata")), weather, weatherAlert,
-            claudeAccount: new ClaudeAccountProfileReader(Path.Combine(_dir, ".claude.json")));
+            claudeAccount: new ClaudeAccountProfileReader(Path.Combine(_dir, ".claude.json")), pcName: pcName);
     }
 }

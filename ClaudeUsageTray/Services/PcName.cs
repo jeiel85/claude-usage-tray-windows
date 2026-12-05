@@ -20,13 +20,14 @@ public static class PcName
 
     private const int MaxReceivedLength = 64;
 
-    private static volatile string _alias = "";
+    /// <summary>앱 전체가 보내는 이름(전송 구성 요소가 <see cref="Current"/> 로 읽는 값).</summary>
+    public static PcNameSetting Shared { get; } = new();
 
     /// <summary>지금 보낼 이름.</summary>
-    public static string Current => _alias is { Length: > 0 } alias ? alias : Environment.MachineName;
+    public static string Current => Shared.Current;
 
     /// <summary>설정의 별칭. 비어 있으면 컴퓨터 이름을 쓴다.</summary>
-    public static string Alias => _alias;
+    public static string Alias => Shared.Alias;
 
     /// <summary>
     /// 이름을 보낼 때마다 읽을 함수. 고정 이름을 주면(테스트) 그 이름을, 아니면 <see cref="Current"/> 를 읽는다.
@@ -39,7 +40,7 @@ public static class PcName
     }
 
     /// <summary>설정을 읽거나 저장한 뒤 부른다.</summary>
-    public static void SetAlias(string? alias) => _alias = Clean(alias, MaxAliasLength);
+    public static void SetAlias(string? alias) => Shared.SetAlias(alias);
 
     /// <summary>
     /// Input : 사용자 입력 또는 다른 PC 가 보낸 이름, 최대 길이
@@ -68,4 +69,21 @@ public static class PcName
         if (char.IsHighSurrogate(sb[cut - 1])) cut--;
         return sb.ToString(0, cut).TrimEnd();
     }
+}
+
+/// <summary>
+/// 설정의 PC 이름 한 벌(#274). 앱은 <see cref="PcName.Shared"/> 하나를 쓰고, 테스트는 자기 인스턴스를
+/// <c>MainViewModel</c> 에 넣어 설정 저장 → 보낼 이름 경로를 다른 테스트와 겹치지 않게 확인한다(전역 값을 바꾸지 않음).
+/// </summary>
+public sealed class PcNameSetting
+{
+    private volatile string _alias = "";
+
+    /// <summary>지금 보낼 이름 — 별칭, 없으면 Windows 컴퓨터 이름.</summary>
+    public string Current => _alias is { Length: > 0 } alias ? alias : Environment.MachineName;
+
+    /// <summary>설정의 별칭(정리된 값). 비어 있으면 컴퓨터 이름을 쓴다.</summary>
+    public string Alias => _alias;
+
+    public void SetAlias(string? alias) => _alias = PcName.Clean(alias, PcName.MaxAliasLength);
 }

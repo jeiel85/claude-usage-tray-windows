@@ -464,6 +464,9 @@ namespace ClaudeUsageTray.ViewModels;
     /// <summary>휴대폰 연동(서버·페어링·사용량 피드). 설정 창의 "휴대폰 연결" 창이 이것을 쓴다.</summary>
     public MobileLinkService Mobile { get; } = new();
 
+    /// <summary>설정의 PC 이름을 반영할 곳(#274). 앱은 <see cref="PcName.Shared"/>, 테스트는 자기 인스턴스.</summary>
+    private readonly PcNameSetting _pcName;
+
     // v1.27.0 표시 옵션 토글 (v1.41.0: Codex 전용 → 전 공급자 공통)
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCodexPlanBadgeVisible))]
@@ -653,8 +656,10 @@ namespace ClaudeUsageTray.ViewModels;
                          OpenCodeWebUsageService? openCodeWebUsage = null,
                          ClaudeAccountProfileReader? claudeAccount = null,
                          HmsUsageService? hmsUsage = null,
-                         ClaudeConsoleCreditService? consoleCredits = null)
+                         ClaudeConsoleCreditService? consoleCredits = null,
+                         PcNameSetting? pcName = null)
     {
+        _pcName = pcName ?? PcName.Shared;
         _refresh = new CoalescedRefresh(RefreshOnceAsync);
         _consoleCredits = consoleCredits;
         _api = api;
@@ -1128,12 +1133,12 @@ namespace ClaudeUsageTray.ViewModels;
     {
         // 이름은 휴대폰 연동을 꺼도 쓰인다(공유 폴더 스냅샷·ntfy 알림) — 연동 적용이 실패해도 먼저 반영한다.
         // 시작할 때도 첫 새로고침 전에 이 함수를 거치므로 첫 알림부터 설정한 이름이 나간다.
-        var previousName = PcName.Current;
-        PcName.SetAlias(settings.PcAlias);
+        var previousName = _pcName.Current;
+        _pcName.SetAlias(settings.PcAlias);
         try
         {
             // 이름이 바뀌면 열린 휴대폰·PC 연결에 바로 한 번 보낸다(#274) — 사용량이 그대로면 하트비트(60초)까지 옛 이름이 남는다.
-            if (!string.Equals(previousName, PcName.Current, StringComparison.Ordinal))
+            if (!string.Equals(previousName, _pcName.Current, StringComparison.Ordinal))
             {
                 Mobile.Feed.Touch();
                 Mobile.PeerSync.Touch();
