@@ -88,18 +88,20 @@ object SampleData {
         return mapOf(
             desk.pcId to PcStatus(
                 desk, PcConnection.LIVE, "LAN 192.168.0.10", null, null,
-                UsageSnapshot(desk.pcId, desk.name, "1.61.1", now, listOf(claude(now - 30_000, 0.73, 0.41), codex, antigravity)),
+                UsageSnapshot(desk.pcId, desk.name, SAMPLE_PC_VERSION, now, listOf(claude(now - 30_000, 0.73, 0.41), codex, antigravity)),
                 now - 30_000,
             ),
             laptop.pcId to PcStatus(
                 laptop, PcConnection.RETRYING, null, "connect timed out", 12,
-                UsageSnapshot(laptop.pcId, laptop.name, "1.61.1", now - 2 * HOUR, listOf(claude(now - 2 * HOUR, 0.6, 0.38, ConsoleCredits(5780, 10000, 2, "USD", now + 20 * DAY, now - 10 * DAY)))),
+                UsageSnapshot(laptop.pcId, laptop.name, SAMPLE_PC_VERSION, now - 2 * HOUR, listOf(claude(now - 2 * HOUR, 0.6, 0.38, ConsoleCredits(5780, 10000, 2, "USD", now + 20 * DAY, now - 10 * DAY)))),
                 now - 2 * HOUR,
             ),
             office.pcId to PcStatus(office, PcConnection.OFFLINE, null, null, null, null, null),
         )
     }
 
+    /** A current PC version: an old one would put the "update this PC" notice on every sample row. */
+    internal const val SAMPLE_PC_VERSION = "1.77.0"
     private const val MINUTE = 60_000L
     private const val HOUR = 60 * MINUTE
     private const val DAY = 24 * HOUR
