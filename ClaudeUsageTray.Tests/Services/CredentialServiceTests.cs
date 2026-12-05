@@ -346,5 +346,17 @@ public class CredentialServiceTests : IDisposable
         }
     }
 
+    // #99: 갱신 잠금은 파일마다 — 같은 파일은 같은 잠금(refresh 토큰 경쟁 방지), 다른 파일은 서로 기다리지 않는다.
+    [Fact]
+    public void RefreshLock_IsSharedPerFile_NotAcrossFiles()
+    {
+        var other = Path.Combine(_dir, "other", ".credentials.json");
+
+        Assert.Same(CredentialService.RefreshLockFor(_path), CredentialService.RefreshLockFor(_path));
+        Assert.Same(CredentialService.RefreshLockFor(_path),
+            CredentialService.RefreshLockFor(Path.Combine(_dir, ".", ".CREDENTIALS.json")));
+        Assert.NotSame(CredentialService.RefreshLockFor(_path), CredentialService.RefreshLockFor(other));
+    }
+
     private void Write(string json) => File.WriteAllText(_path, json);
 }

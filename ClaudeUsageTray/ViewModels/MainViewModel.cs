@@ -26,6 +26,8 @@ namespace ClaudeUsageTray.ViewModels;
     private readonly UpdateService _updater;
     private readonly HistoryService _history;
     private readonly UsageSyncService _usageSync;
+    /// <summary>마지막으로 성공한 Claude 할당량(#99) — 재시작 직후 API 가 막혀 있어도 이전 값을 보인다.</summary>
+    private readonly LastClaudeQuotaCache _lastClaudeQuota;
     private readonly WeatherService _weather;
     private readonly WeatherAlertService _weatherAlert;
     private readonly ClaudeConsoleCreditService? _consoleCredits;
@@ -659,6 +661,7 @@ namespace ClaudeUsageTray.ViewModels;
         _updater = updater;
         _history = history;
         _usageSync = usageSync;
+        _lastClaudeQuota = new LastClaudeQuotaCache(System.IO.Path.Combine(usageSync.AppDataDirectory, LastClaudeQuotaCache.FileName));
         _weather = weather;
         _weatherAlert = weatherAlert;
 
@@ -2959,6 +2962,8 @@ namespace ClaudeUsageTray.ViewModels;
 
                 if (usage?.FiveHour != null || usage?.SevenDay != null)
                 {
+                    if (CreateClaudeQuotaSnapshot(usage, claudeModelLimits) is { } succeeded)
+                        _lastClaudeQuota.Save(currentOrgUuid, succeeded, DateTimeOffset.UtcNow);
                     ClaudeVm.HasError = false;
                     ClaudeVm.ErrorMessage = "";
                     ClaudeVm.ApiNote = "";
@@ -3102,6 +3107,12 @@ namespace ClaudeUsageTray.ViewModels;
                     if (claudeQuotaCandidates.LastResort is { } lastResortClaudeQuota)
                     {
                         ApplySyncedClaudeQuota(lastResortClaudeQuota);
+                    }
+                    else if (!_lastKnownShortPercent.HasValue && !_lastKnownLongPercent.HasValue
+                             && _lastClaudeQuota.TryLoad(currentOrgUuid, DateTimeOffset.UtcNow) is { } cachedClaudeQuota)
+                    {
+                        // 재시작 직후라 이번 실행에서 성공한 값이 아직 없다 — 디스크에 남긴 마지막 성공 값을 같은 규칙으로 쓴다(#99).
+                        ApplySyncedClaudeQuota(cachedClaudeQuota);
                     }
                     else
                     {

@@ -1,0 +1,93 @@
+using System.IO;
+using ClaudeUsageTray.Models;
+using ClaudeUsageTray.Services;
+using Xunit;
+
+namespace ClaudeUsageTray.Tests.Services;
+
+/// <summary>
+/// 재시작 직후 API 가 막혀 있어도 마지막으로 성공한 Claude 할당량을 보인다(#99). 읽는 규칙은 동기화의 최후 폴백과 같다.
+/// </summary>
+public class LastClaudeQuotaCacheTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "cut-last-quota-" + Guid.NewGuid().ToString("N"));
+    private readonly DateTimeOffset _now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
+
+    private string CachePath => Path.Combine(_dir, LastClaudeQuotaCache.FileName);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+        GC.SuppressFinalize(this);
+    }
+
+    private UsageSyncQuotaSnapshot Quota(double shortPct = 0.42, double longPct = 0.17, int shortResetHours = 2) => new()
+    {
+        HasData = true,
+        ShortUsagePercent = shortPct,
+        LongUsagePercent = longPct,
+        ShortResetAt = _now.AddHours(shortResetHours),
+        LongResetAt = _now.AddDays(3),
+    };
+
+    [Fact]
+    public void SavedQuota_IsReadBackForTheSameAccount_AfterARestart()
+    {
+        new LastClaudeQuotaCache(CachePath).Save("org-a", Quota(), _now);
+
+        var loaded = new LastClaudeQuotaCache(CachePath).TryLoad("org-a", _now.AddMinutes(30)); // 새 인스턴스 = 재시작
+
+        Assert.NotNull(loaded);
+        Assert.Equal(0.42, loaded!.Quota!.ShortUsagePercent);
+        Assert.Equal(0.17, loaded.Quota.LongUsagePercent);
+        Assert.Equal(_now.AddHours(2), loaded.Quota.ShortResetAt);
+        Assert.Equal(_now, loaded.ObservedAtUtc);
+    }
+
+    [Fact]
+    public void OtherAccount_GetsNothing()
+    {
+        new LastClaudeQuotaCache(CachePath).Save("org-a", Quota(), _now);
+        Assert.Null(new LastClaudeQuotaCache(CachePath).TryLoad("org-b", _now));
+        Assert.Null(new LastClaudeQuotaCache(CachePath).TryLoad(null, _now));
+    }
+
+    // 리셋이 지난 창의 % 는 실제로는 0% 대로 돌아간 값이라 보이지 않는다(동기화 최후 폴백과 같은 규칙).
+    [Fact]
+    public void WindowThatAlreadyReset_IsNotShown()
+    {
+        new LastClaudeQuotaCache(CachePath).Save("org-a", Quota(shortResetHours: 1), _now);
+        Assert.Null(new LastClaudeQuotaCache(CachePath).TryLoad("org-a", _now.AddHours(1).AddMinutes(1)));
+    }
+
+    [Fact]
+    public void ObservationOlderThanTheLastResortAge_IsNotShown()
+    {
+        var quota = Quota(shortResetHours: 48);
+        new LastClaudeQuotaCache(CachePath).Save("org-a", quota, _now);
+        Assert.Null(new LastClaudeQuotaCache(CachePath).TryLoad("org-a", _now + UsageSyncService.LastResortMaxAge + TimeSpan.FromMinutes(1)));
+    }
+
+    // 값이 그대로면 2분마다 같은 내용을 다시 쓰지 않는다.
+    [Fact]
+    public void UnchangedQuota_IsNotRewritten()
+    {
+        var cache = new LastClaudeQuotaCache(CachePath);
+        cache.Save("org-a", Quota(), _now);
+        File.SetLastWriteTimeUtc(CachePath, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        cache.Save("org-a", Quota(), _now.AddMinutes(2));
+        Assert.Equal(2000, File.GetLastWriteTimeUtc(CachePath).Year);
+
+        cache.Save("org-a", Quota(shortPct: 0.5), _now.AddMinutes(4));
+        Assert.NotEqual(2000, File.GetLastWriteTimeUtc(CachePath).Year);
+    }
+
+    [Fact]
+    public void BrokenFile_IsIgnored()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(CachePath, "{ not json");
+        Assert.Null(new LastClaudeQuotaCache(CachePath).TryLoad("org-a", _now));
+    }
+}
