@@ -75,6 +75,15 @@ internal static class AppConstants
     public const int MaxAutoUpdateCountdownSeconds = 300;
 
     /// <summary>
+    /// 주기 확인(24시간)이 찾은 업데이트를 카운트다운 대화상자로 띄우기 전에 필요한 무입력 시간 (10분, #89).
+    /// 작업 중인 화면은 가로채지 않고, 자리를 비운 사이에 설치·재시작이 끝나게 한다.
+    /// </summary>
+    public const int IdleUpdateMinutes = 10;
+
+    /// <summary>유휴 시간을 보는 간격 (1분). 제안할 업데이트가 있을 때만 돈다.</summary>
+    public const int IdleUpdatePollMs = 60_000;
+
+    /// <summary>
     /// 앱 시작 후 첫 업데이트 확인까지의 대기 시간 (5초).
     /// 부팅 직후 자동 실행되는 경우 네트워크 스택이 아직 올라오지 않은 상태에서 첫 요청이 나가는 것을 피한다.
     /// </summary>

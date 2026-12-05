@@ -1494,6 +1494,41 @@ public static class Loc
         _ => "The last auto-update didn't complete — please run it manually"
     };
 
+    /// <summary>업데이트 대화상자를 만지면 자동 설치 카운트다운을 멈춘다(#97) — 멈췄다는 안내.</summary>
+    public static string AutoUpdateCountdownPaused => Lang switch
+    {
+        "ko" => "자동 설치를 멈췄습니다 — 준비되면 '지금 업데이트'를 누르세요",
+        "zh" => "已暂停自动安装 — 准备好后请点击“立即更新”",
+        "ja" => "自動インストールを止めました — 準備ができたら「今すぐ更新」を押してください",
+        _ => "Auto-install paused — press Update now when you're ready"
+    };
+
+    /// <summary>업데이트 받기 진행 칸의 취소 버튼(#89).</summary>
+    public static string UpdateCancelDownload => Lang switch
+    {
+        "ko" => "취소",
+        "zh" => "取消",
+        "ja" => "キャンセル",
+        _ => "Cancel"
+    };
+
+    public static string UpdateCancelling => Lang switch
+    {
+        "ko" => "취소하는 중…",
+        "zh" => "正在取消…",
+        "ja" => "キャンセルしています…",
+        _ => "Cancelling…"
+    };
+
+    /// <summary>사용자가 받기를 멈춘 뒤 대화상자에 남기는 문구(#89). 버튼이 다시 열려 그대로 다시 받을 수 있다.</summary>
+    public static string UpdateCancelled => Lang switch
+    {
+        "ko" => "업데이트를 취소했습니다 (받던 파일은 지웠습니다)",
+        "zh" => "已取消更新（已删除下载中的文件）",
+        "ja" => "アップデートをキャンセルしました（ダウンロード中のファイルは削除しました）",
+        _ => "Update cancelled (the partial download was deleted)"
+    };
+
     /// <summary>푸터 버전 툴팁: 마지막 업데이트 확인 시각과 결과.</summary>
     public static string LastUpdateCheck(string when, string status) => Lang switch
     {

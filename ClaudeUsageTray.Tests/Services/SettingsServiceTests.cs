@@ -211,4 +211,45 @@ public class SettingsServiceTests : IDisposable
         Assert.Equal(SettingsService.ReadOutcome.Corrupt, SettingsService.TryRead(_path).Item1);
         Assert.Equal(SettingsService.ReadOutcome.Missing, SettingsService.TryRead(_path + ".none").Item1);
     }
+
+    // #89: 더 새 버전이 쓴 키를 옛 버전이 저장하며 지웠다(v1.35.0 의 AutoUpdateAttemptedVersion 을 v1.34.12 가 지운 실측).
+    // 모르는 키는 값의 모양(문자열·숫자·객체·배열)과 함께 그대로 다시 써야 한다 — Update 로 일부만 바꿔도.
+    [Fact]
+    public void UnknownKeysFromANewerVersion_SurviveASave()
+    {
+        File.WriteAllText(_path, """
+            {
+              "NtfyTopic": "synthetic-topic-for-tests-0001",
+              "FutureFlag": true,
+              "FutureName": "kept",
+              "FutureLimits": { "a": 1, "b": [2, 3] }
+            }
+            """);
+        var service = new SettingsService(_path);
+
+        service.Update(s => { s.Threshold50 = false; return s; });
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_path));
+        var root = doc.RootElement;
+        Assert.False(root.GetProperty("Threshold50").GetBoolean());
+        Assert.True(root.GetProperty("FutureFlag").GetBoolean());
+        Assert.Equal("kept", root.GetProperty("FutureName").GetString());
+        Assert.Equal(3, root.GetProperty("FutureLimits").GetProperty("b")[1].GetInt32());
+        Assert.Equal("synthetic-topic-for-tests-0001", root.GetProperty("NtfyTopic").GetString());
+    }
+
+    // #149: v1.40.x 의 Codex 전용 키는 읽기만 한다 — 그 시절 파일의 끄기 상태는 잇고, 저장하면 키가 사라진다.
+    [Fact]
+    public void LegacyCodexPlanBadgeKey_IsReadButNoLongerWritten()
+    {
+        File.WriteAllText(_path, """{ "ShowCodexPlanBadge": false }""");
+        var service = new SettingsService(_path);
+
+        Assert.False(service.Load().ShowPlanBadge);
+
+        service.Update(s => s);
+        var json = File.ReadAllText(_path);
+        Assert.DoesNotContain("ShowCodexPlanBadge", json);
+        Assert.False(service.Load().ShowPlanBadge);
+    }
 }

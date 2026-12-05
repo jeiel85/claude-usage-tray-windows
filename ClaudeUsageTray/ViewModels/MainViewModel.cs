@@ -32,6 +32,10 @@ namespace ClaudeUsageTray.ViewModels;
     private readonly Timer _timer;
     private readonly Timer _countdownTimer;
     private readonly Timer _updateTimer;
+    /// <summary>주기 확인이 찾은 업데이트를 자리를 비웠을 때 제안하려고 1분마다 유휴 시간을 본다(#89). 제안할 것이 있을 때만 돈다.</summary>
+    private readonly Timer _idleUpdateTimer;
+    /// <summary>주기 확인이 새 버전을 찾아 아직 대화상자로 제안하지 않았는지. 대화상자가 한 번 열리면(어느 경로든) 내린다.</summary>
+    private volatile bool _idleUpdateOfferArmed;
     private int _secondsUntilRefresh = 0;
 
     public AntigravityViewModel AntigravityVm { get; }
@@ -699,6 +703,9 @@ namespace ClaudeUsageTray.ViewModels;
         _updateTimer = new Timer(AppConstants.UpdateCheckIntervalMs); // 24 hours
         _updateTimer.Elapsed += async (_, _) => await CheckForUpdateAsync();
         _updateTimer.AutoReset = true;
+
+        _idleUpdateTimer = new Timer(AppConstants.IdleUpdatePollMs) { AutoReset = true };
+        _idleUpdateTimer.Elapsed += async (_, _) => await OfferUpdateIfIdleAsync();
     }
 
     private void OnCredentialsChanged()
@@ -1071,6 +1078,8 @@ namespace ClaudeUsageTray.ViewModels;
             MobilePort         = existing.MobilePort,
             MobileBindLoopback = existing.MobileBindLoopback,
             MobileCloudflaredPath = existing.MobileCloudflaredPath,
+            // 더 새 버전이 쓴 모르는 키도 그대로 둔다(#89).
+            UnknownFields = existing.UnknownFields,
         })!;
         ApplyMobileSettings(saved);
     }
@@ -1276,9 +1285,60 @@ namespace ClaudeUsageTray.ViewModels;
             return;
         }
 
-        // 주기 확인은 모달을 띄우지 않는다 (v1.33.8): 작업 중인 화면을 갑자기 가로채지 않도록 캐시와
-        // 푸터 라벨만 갱신하고, 실제 설치는 사용자가 버전을 클릭하거나 다음 시작 시 진행된다.
+        // 주기 확인은 바로 모달을 띄우지 않는다 (v1.33.8): 작업 중인 화면을 갑자기 가로채지 않도록 캐시와
+        // 푸터 라벨만 갱신한다. 대신 사용자가 자리를 비우면(입력 없이 IdleUpdateMinutes) 카운트다운 대화상자를 띄운다(#89) —
+        // 며칠씩 켜 두는 PC 는 다음 실행까지 업데이트가 미뤄졌다. 사용자가 버전을 클릭하거나 다음 시작 때도 그대로 열린다.
         await ApplyCheckResultAsync(result, showDialog: false);
+        if (result is not null && _settingsService.Load().SkippedVersion != result.version.ToString(3))
+        {
+            _idleUpdateOfferArmed = true;
+            _idleUpdateTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Input : 마지막 입력 뒤 지난 시간, 주기 확인이 제안을 걸어 뒀는지, 자동 설치 카운트다운(초, 0 = 자동 설치 안 함),
+    ///         대화상자가 열려 있는지, 받는 중인지
+    /// Output: 지금 업데이트 대화상자를 띄울지
+    /// 핵심 로직: 자동 설치가 꺼졌거나 직전 자동 적용이 실패한 버전(카운트다운 0)은 띄우지 않는다 — 자리에 없는 사람에게
+    ///           누를 사람 없는 모달만 남는다. 입력이 IdleUpdateMinutes 이상 없을 때만 — 작업 중인 화면은 가로채지 않는다.
+    /// </summary>
+    internal static bool ShouldOfferUpdateWhileIdle(
+        TimeSpan userIdle, bool armed, int countdownSeconds, bool dialogOpen, bool isUpdating) =>
+        armed && countdownSeconds > 0 && !dialogOpen && !isUpdating
+        && userIdle >= TimeSpan.FromMinutes(AppConstants.IdleUpdateMinutes);
+
+    private async Task OfferUpdateIfIdleAsync()
+    {
+        var update = _availableUpdate;
+        if (update is null || !_idleUpdateOfferArmed)
+        {
+            _idleUpdateTimer.Stop();
+            return;
+        }
+
+        var (seconds, _) = ResolveAutoUpdatePlan(
+            autoRetryExhausted: _settingsService.Load().AutoUpdateAttemptedVersion == update.version.ToString(3),
+            autoUpdateEnabled: AutoUpdateEnabled,
+            countdownSeconds: AutoUpdateCountdownSeconds);
+        if (seconds <= 0 || _settingsService.Load().SkippedVersion == update.version.ToString(3))
+        {
+            // 지금은 자동 설치를 하지 않는 상태다 — 다음 주기 확인이 다시 건다.
+            _idleUpdateOfferArmed = false;
+            _idleUpdateTimer.Stop();
+            return;
+        }
+
+        if (!ShouldOfferUpdateWhileIdle(UserIdle.Current(), _idleUpdateOfferArmed, seconds, _isUpdateDialogOpen, IsUpdating))
+            return;
+
+        _idleUpdateTimer.Stop();
+        await OnUiThreadAsync(() =>
+        {
+            if (!UpdateAvailable) return; // 그 사이 건너뛰기·최신 확인
+            UpdateCheckLabel = UpdateLabel;
+            ShowUpdateDialogWithCountdown(update);
+        });
     }
 
     /// <summary>확인 결과를 캐시·라벨·툴팁에 반영하고, 필요하면 카운트다운 모달을 띄운다.</summary>
@@ -1420,6 +1480,8 @@ namespace ClaudeUsageTray.ViewModels;
         try
         {
             _isUpdateDialogOpen = true;
+            // 어느 경로로든 대화상자를 보였으면 유휴 제안은 내린다 — 닫은 사람에게 같은 확인 결과로 또 띄우지 않는다.
+            _idleUpdateOfferArmed = false;
             // 받기 직전 재확인으로 더 새 버전으로 바뀌면 이 값도 따라 바뀐다. 설치가 실패해 버튼이 다시 열리면
             // '건너뛰기'와 재시도는 화면에 보이는 그 버전을 대상으로 한다.
             var current = offered;
@@ -1436,9 +1498,11 @@ namespace ClaudeUsageTray.ViewModels;
             {
                 var automatic = dialog.StartedAutomatically;
                 var requested = current;
+                var cancel = dialog.DownloadCancellation;
 
                 _ = Task.Run(async () =>
                 {
+                    string? tempPath = null;
                     try
                     {
                         IsUpdating = true;
@@ -1468,12 +1532,28 @@ namespace ClaudeUsageTray.ViewModels;
                         if (automatic) RecordAutoUpdateAttempt(target.version.ToString(3));
 
                         // 서명이 맞지 않으면 서비스가 받은 파일을 지우고 거부한다 — 사용자가 직접 누른 경우도 같다(#290).
-                        var tempPath = await _updater.DownloadAndPrepareUpdateAsync(
-                            target.downloadUrl, target.signatureUrl, target.version, onProgress: Progress);
+                        tempPath = await _updater.DownloadAndPrepareUpdateAsync(
+                            target.downloadUrl, target.signatureUrl, target.version, onProgress: Progress, cancel);
 
-                        dialog.UpdateProgress(100, Loc.UpdateRestarting);
+                        // 교체 스크립트를 띄운 뒤로는 멈출 수 없다 — 그 직전에 마지막으로 취소를 본다(#89).
+                        cancel.ThrowIfCancellationRequested();
+                        dialog.BeginApplying(Loc.UpdateRestarting);
                         await Task.Delay(500);
                         _updater.ApplyPreparedUpdate(tempPath);
+                    }
+                    catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+                    {
+                        // 사용자가 받기를 멈췄다(취소 버튼·창 닫기). 실패가 아니므로 자동 시도 표식도 지운다 — 남겨 두면 다음 실행에서
+                        // "지난 자동 업데이트가 완료되지 않았다" 며 카운트다운 없이 뜬다. 다음 기회(시작·유휴)에 다시 제안한다.
+                        IsUpdating = false;
+                        DeleteQuietly(tempPath);
+                        if (automatic) ClearAutoUpdateAttempt(current.version.ToString(3));
+                        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+                        {
+                            UpdateProgress = 0;
+                            UpdateStatusText = "";
+                        });
+                        dialog.ShowError(Loc.UpdateCancelled);
                     }
                     catch (Exception ex)
                     {
@@ -1524,6 +1604,24 @@ namespace ClaudeUsageTray.ViewModels;
             settings.AutoUpdateAttemptedVersion = version;
             return settings;
         });
+    }
+
+    /// <summary>사용자가 자동 받기를 취소했으면(#89) 그 버전의 자동 시도 표식을 지운다 — 취소는 적용 실패가 아니다.</summary>
+    private void ClearAutoUpdateAttempt(string version)
+    {
+        _settingsService.Update(settings =>
+        {
+            if (settings.AutoUpdateAttemptedVersion != version) return null;
+            settings.AutoUpdateAttemptedVersion = "";
+            return settings;
+        });
+    }
+
+    private static void DeleteQuietly(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try { System.IO.File.Delete(path); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { GC.KeepAlive(ex); }
     }
 
     /// <summary>
@@ -3841,6 +3939,7 @@ namespace ClaudeUsageTray.ViewModels;
         _timer.Dispose();
         _countdownTimer.Dispose();
         _updateTimer.Dispose();
+        _idleUpdateTimer.Dispose();
         Mobile.Dispose();
         CancelClaudeLoginWatch();
         GC.SuppressFinalize(this);

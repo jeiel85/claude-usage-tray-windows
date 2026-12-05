@@ -91,14 +91,17 @@ public class NotificationSettings
     public bool ShowPlanBadge { get; set; } = true;
 
     /// <summary>
-    /// v1.40.x 까지 쓰던 Codex 전용 키. 예전 설정 파일을 그대로 읽고(끄기 상태 보존),
-    /// 새로 저장할 때도 같은 값을 함께 써 이전 버전으로 되돌아가도 토글이 유지되도록 한다.
+    /// v1.40.x 까지 쓰던 Codex 전용 키. 그 시절 파일의 끄기 상태를 읽기만 하고 더는 쓰지 않는다(#149, v1.78.0) —
+    /// 쓰기 호환은 v1.40.x 로 되돌아갈 때만 쓸모가 있었는데, 업데이트는 더 새 버전만 설치하고 v1.41.0 부터 모든 저장이
+    /// <see cref="ShowPlanBadge"/> 를 함께 썼다. 읽기 쪽은 v1.40.x 에서 바로 올라오는 파일을 위해 남긴다(값이 늘 null 이라
+    /// 저장하면 키가 사라진다). v1.41.0 이후 파일은 두 키가 같은 값이라 어느 순서로 읽혀도 결과가 같다.
     /// </summary>
     [JsonPropertyName("ShowCodexPlanBadge")]
-    public bool ShowCodexPlanBadgeCompat
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyShowCodexPlanBadge
     {
-        get => ShowPlanBadge;
-        set => ShowPlanBadge = value;
+        get => null;
+        set { if (value is { } legacy) ShowPlanBadge = legacy; }
     }
 
     /// <summary>
@@ -258,4 +261,12 @@ public class NotificationSettings
     /// 모델 선택을 지원하지 않는 provider 에서는 무시된다.
     /// </summary>
     public string WeatherForecastModel { get; set; } = OpenMeteoForecastProvider.AutoModel;
+
+    /// <summary>
+    /// 이 버전이 모르는 키(더 새 버전이 쓴 설정)를 그대로 들고 있다가 저장할 때 다시 쓴다(#89). 예전에는 옛 버전으로 되돌아가
+    /// 한 번 저장하면 새 버전의 설정(예: v1.35.0 의 AutoUpdateAttemptedVersion)이 지워졌다. 설정 일부를 바꿔 새 객체를 만드는
+    /// 곳(<c>MainViewModel.SaveSettings</c>)도 이 값을 옮겨 담는다.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? UnknownFields { get; set; }
 }

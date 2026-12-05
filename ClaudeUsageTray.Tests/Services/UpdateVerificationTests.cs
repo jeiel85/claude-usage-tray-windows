@@ -322,6 +322,87 @@ public class UpdateVerificationTests
         Assert.Equal(expected, MainViewModel.ClampAutoUpdateCountdown(stored));
     }
 
+    // #89: 받기가 시작된 뒤에도 멈출 수 있어야 한다. 반쯤 받은 파일은 남기지 않는다.
+    [Fact]
+    public async Task Download_CanBeCancelledMidway_AndLeavesNoPartialFile()
+    {
+        var before = TempUpdateFiles();
+        using var cts = new CancellationTokenSource();
+        using var http = new HttpClient(new StallingDownloadHandler());
+        var service = new UpdateService(http);
+
+        var progressed = false;
+        var download = service.DownloadAndPrepareUpdateAsync(
+            "https://example.invalid/ClaudeUsageTray.exe", "https://example.invalid/ClaudeUsageTray.exe.sig",
+            new Version(9, 9, 9),
+            onProgress: (percent, _) =>
+            {
+                if (percent > 0 && !progressed) { progressed = true; cts.Cancel(); }
+            },
+            cts.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(progressed);
+        Assert.Empty(TempUpdateFiles().Except(before));
+    }
+
+    // #89: 주기 확인이 찾은 업데이트는 자리를 비웠을 때만, 자동 설치가 가능할 때만 대화상자로 띄운다.
+    [Theory]
+    [InlineData(10, true, 60, false, false, true)]
+    [InlineData(9, true, 60, false, false, false)]   // 아직 작업 중
+    [InlineData(30, false, 60, false, false, false)] // 걸어 둔 제안 없음(이미 보였거나 주기 확인이 찾지 않음)
+    [InlineData(30, true, 0, false, false, false)]   // 자동 설치 꺼짐·직전 자동 적용 실패 — 누를 사람 없는 모달만 남는다
+    [InlineData(30, true, 60, true, false, false)]   // 이미 대화상자가 떠 있음
+    [InlineData(30, true, 60, false, true, false)]   // 받는 중
+    public void IdleUpdateOffer_OnlyWhenAwayAndAutoInstallCanRun(
+        int idleMinutes, bool armed, int countdown, bool dialogOpen, bool updating, bool expected)
+    {
+        Assert.Equal(expected, MainViewModel.ShouldOfferUpdateWhileIdle(
+            TimeSpan.FromMinutes(idleMinutes), armed, countdown, dialogOpen, updating));
+    }
+
+    /// <summary>서명은 바로 주고, exe 는 앞부분만 보낸 뒤 취소될 때까지 멈춘다.</summary>
+    private sealed class StallingDownloadHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var isSig = request.RequestUri!.AbsolutePath.EndsWith(".sig", StringComparison.Ordinal);
+            HttpContent content = isSig
+                ? new ByteArrayContent(Encoding.UTF8.GetBytes("not-a-real-signature"))
+                : new StreamContent(new StallingStream());
+            if (!isSig) content.Headers.ContentLength = 8192; // 앞부분 4096 바이트로 50%
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        private bool _sentHead;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!_sentHead)
+            {
+                _sentHead = true;
+                var n = Math.Min(buffer.Length, 4096);
+                buffer.Span[..n].Fill(0x4D);
+                return n;
+            }
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+    }
+
     private static (int seconds, string? notice) Plan(
         bool autoRetryExhausted = false, bool autoUpdateEnabled = true, int countdownSeconds = 60) =>
         MainViewModel.ResolveAutoUpdatePlan(autoRetryExhausted, autoUpdateEnabled, countdownSeconds);

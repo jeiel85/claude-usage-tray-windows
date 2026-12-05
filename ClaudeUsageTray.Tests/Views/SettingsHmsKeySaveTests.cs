@@ -87,7 +87,9 @@ public class SettingsHmsKeySaveTests : IDisposable
                 settings = new SettingsWindow(vm);
                 var tab = Assert.IsType<System.Windows.Controls.TabItem>(settings.FindName(tabName));
                 var card = Assert.IsType<System.Windows.Controls.Border>(tab.Content);
-                Assert.IsType<System.Windows.Controls.ScrollViewer>(card.Child);
+                var scroll = Assert.IsType<System.Windows.Controls.ScrollViewer>(card.Child);
+                // 탭 본문 높이는 창 MaxHeight 한 곳에서 정한다(#97) — 탭마다 고정 상한을 두면 창 상한·작은 화면과 어긋난다.
+                Assert.True(double.IsPositiveInfinity(scroll.MaxHeight), $"{tabName} 의 ScrollViewer 에 MaxHeight 가 있다");
             }
             finally
             {
@@ -96,6 +98,75 @@ public class SettingsHmsKeySaveTests : IDisposable
                 vm.Dispose();
             }
         });
+    }
+
+    // #97: 작업 영역이 창 상한보다 낮으면 창을 줄인다(모든 탭이 스크롤되므로 내용은 잘리지 않는다).
+    [Theory]
+    [InlineData(1040, 720)]  // 1080p 100% — 디자인 상한 그대로
+    [InlineData(472, 456)]   // 1366×768 150%(작업 영역 ≈ 472 DIP) — 작업 영역에 맞춤
+    [InlineData(100, 200)]   // 못 읽은 값 — 하한
+    public void WindowHeight_FitsTheWorkArea(double workAreaHeight, double expected) =>
+        Assert.Equal(expected, SettingsWindow.FitHeight(SettingsWindow.DesignMaxHeight, workAreaHeight, 16));
+
+    // #97: 슬라이더를 끄는 동안 눈금마다 설정 파일 전체를 다시 쓰지 않는다 — 조용해지거나 창이 숨을 때 한 번 저장한다.
+    [Fact]
+    public async Task SliderDrag_IsSavedOnceAfterItSettles()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            var settingsPath = Path.Combine(_dir, "claude-usage-tray.json");
+            SettingsWindow? settings = null;
+            try
+            {
+                settings = new SettingsWindow(vm);
+                var slider = (System.Windows.Controls.Slider)settings.FindName("SliderPolling");
+                var stamp = File.Exists(settingsPath) ? File.GetLastWriteTimeUtc(settingsPath) : DateTime.MinValue;
+
+                slider.Value = 3;
+                slider.Value = 4;
+                slider.Value = 5;
+
+                Assert.Equal(5, vm.PollingIntervalMinutes); // 화면·타이머 반영은 바로
+                Assert.Equal(stamp, File.Exists(settingsPath) ? File.GetLastWriteTimeUtc(settingsPath) : DateTime.MinValue);
+
+                settings.FlushPendingSliderSave();
+                Assert.Equal(5, new SettingsService(settingsPath).Load().PollingIntervalMinutes);
+            }
+            finally
+            {
+                settings?.Close();
+                settings?.Dispose();
+                vm.Dispose();
+            }
+        });
+    }
+
+    // #89: 화면의 [저장]은 설정을 새 객체로 다시 만든다 — 더 새 버전이 쓴 모르는 키도 옮겨 담아야 한다.
+    [Fact]
+    public async Task SaveSettings_KeepsKeysWrittenByANewerVersion()
+    {
+        Directory.CreateDirectory(_dir);
+        var settingsPath = Path.Combine(_dir, "claude-usage-tray.json");
+        File.WriteAllText(settingsPath, """{ "PollingIntervalMinutes": 3, "FromTheFuture": "keep-me" }""");
+
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                vm.PollingIntervalMinutes = 7;
+                vm.SaveSettings();
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+
+        var json = File.ReadAllText(settingsPath);
+        Assert.Contains("\"FromTheFuture\": \"keep-me\"", json);
+        Assert.Equal(7, new SettingsService(settingsPath).Load().PollingIntervalMinutes);
     }
 
     private MainViewModel CreateViewModel()

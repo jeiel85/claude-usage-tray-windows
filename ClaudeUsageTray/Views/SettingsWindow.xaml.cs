@@ -24,10 +24,19 @@ public partial class SettingsWindow : Window, IDisposable
     /// </summary>
     private bool _nativeDialogOpen;
 
+    /// <summary>
+    /// 슬라이더는 끌 때 눈금마다 값이 바뀐다. 그때마다 설정 파일 전체를 다시 쓰고 휴대폰 연동을 다시 적용하지 않도록,
+    /// 마지막 변경 뒤 잠깐 조용해지면 한 번만 저장한다(#97). 화면 반영(라벨·투명도·폴링 간격)은 바로 한다.
+    /// </summary>
+    private readonly System.Windows.Threading.DispatcherTimer _sliderSaveDebounce;
+    internal static readonly TimeSpan SliderSaveDelay = TimeSpan.FromMilliseconds(400);
+
     public SettingsWindow(MainViewModel vm)
     {
         _vm = vm;
         _isLoadingValues = true;
+        _sliderSaveDebounce = new System.Windows.Threading.DispatcherTimer { Interval = SliderSaveDelay };
+        _sliderSaveDebounce.Tick += (_, _) => FlushPendingSliderSave();
         InitializeComponent();
 
         MouseLeftButtonDown += (_, e) => DragMove();
@@ -36,7 +45,12 @@ public partial class SettingsWindow : Window, IDisposable
         Deactivated += (_, _) => { if (OwnedWindows.Count == 0 && !_nativeDialogOpen) Hide(); };
         PreviewKeyDown += OnPreviewKeyDown;
         // 바깥을 눌러 창이 숨으면 칸의 LostFocus 가 오지 않는다(키보드 포커스만 떠난다) — 입력해 둔 별명을 여기서 저장한다(#307).
-        IsVisibleChanged += (_, e) => { if (e.NewValue is false) CommitClaudeAccountAlias(this, new RoutedEventArgs()); };
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is not false) return;
+            CommitClaudeAccountAlias(this, new RoutedEventArgs());
+            FlushPendingSliderSave(); // 끌다가 바로 바깥을 눌러 숨겨도 마지막 값이 남게
+        };
 
         Loc.LanguageChanged += OnLanguageChanged;
         _vm.PropertyChanged += OnVmPropertyChanged;
@@ -65,9 +79,22 @@ public partial class SettingsWindow : Window, IDisposable
     private void AnchorToTrayCorner()
     {
         var workArea = SystemParameters.WorkArea;
+        // 작업 영역이 창 상한보다 낮으면(1366×768·150% 등) 창을 작업 영역에 맞춰 줄인다 — 모든 탭이 스크롤되므로
+        // 내용은 잘리지 않고, 창 아래가 작업 표시줄 뒤로 밀려나지 않는다(#97·#253).
+        MaxHeight = FitHeight(DesignMaxHeight, workArea.Height, 16);
         Left = workArea.Right - Width - 8;
         Top  = Math.Max(workArea.Top, workArea.Bottom - ActualHeight - 8);
     }
+
+    /// <summary>XAML 의 창 상한(MaxHeight="720"). 작업 영역이 이보다 낮으면 <see cref="FitHeight"/> 로 줄인다.</summary>
+    internal const double DesignMaxHeight = 720;
+
+    /// <summary>
+    /// Input : 디자인 상한, 작업 영역 높이(DIP), 위아래 여백 합
+    /// Output: 창에 줄 상한 — 작업 영역에 들어가는 쪽. 너무 작은 값(작업 영역을 못 읽은 경우 등)은 200 으로 받친다.
+    /// </summary>
+    internal static double FitHeight(double designMax, double workAreaHeight, double margin) =>
+        Math.Max(200, Math.Min(designMax, workAreaHeight - margin));
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -1064,8 +1091,8 @@ public partial class SettingsWindow : Window, IDisposable
         int minutes = (int)SliderPolling.Value;
         UpdatePollingLabel(minutes);
         _vm.PollingIntervalMinutes = minutes;
-        _vm.SaveSettingsCommand.Execute(null);
         _vm.ApplyPollingInterval();
+        ScheduleSliderSave();
     }
 
     private void SliderAutoUpdateCountdown_ValueChanged(object sender, System.Windows.RoutedPropertyChangedEventArgs<double> e)
@@ -1076,6 +1103,20 @@ public partial class SettingsWindow : Window, IDisposable
         int seconds = (int)SliderAutoUpdateCountdown.Value;
         UpdateAutoUpdateCountdownLabel(seconds);
         _vm.AutoUpdateCountdownSeconds = seconds;
+        ScheduleSliderSave();
+    }
+
+    private void ScheduleSliderSave()
+    {
+        _sliderSaveDebounce.Stop();
+        _sliderSaveDebounce.Start();
+    }
+
+    /// <summary>미뤄 둔 슬라이더 저장이 있으면 지금 한다(조용해졌을 때·창이 숨을 때·닫을 때).</summary>
+    internal void FlushPendingSliderSave()
+    {
+        if (!_sliderSaveDebounce.IsEnabled) return;
+        _sliderSaveDebounce.Stop();
         _vm.SaveSettingsCommand.Execute(null);
     }
 
@@ -1267,7 +1308,7 @@ public partial class SettingsWindow : Window, IDisposable
         if (_isLoadingValues) return;
 
         _vm.UsagePanelOpacity = Math.Clamp(e.NewValue, 0.5, 1.0);
-        _vm.SaveSettingsCommand.Execute(null);
+        ScheduleSliderSave();
     }
 
     public void Dispose()
@@ -1546,6 +1587,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         if (disposing)
         {
+            FlushPendingSliderSave();
             Loc.LanguageChanged -= OnLanguageChanged;
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Mobile.Changed -= OnMobileChanged;

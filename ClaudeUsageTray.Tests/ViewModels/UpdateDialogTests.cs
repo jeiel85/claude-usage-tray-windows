@@ -99,4 +99,100 @@ public class UpdateDialogTests
 
         await WpfTestHost.RunAsync(() => dialog!.Close());
     }
+
+    // #97: 대화상자를 만지면(누르기) 읽는 중으로 보고 자동 설치를 멈춘다 — 대기 하한(10초)이 짧아도 시간 압박이 사라진다.
+    [Fact]
+    public async Task TouchingTheDialog_PausesTheCountdown()
+    {
+        var requested = false;
+        UpdateDialog? dialog = null;
+
+        await WpfTestHost.RunAsync(() =>
+        {
+            dialog = new UpdateDialog("v9.9.9", "- note", onSkip: () => { }, autoUpdateSeconds: 1);
+            dialog.OnUpdateRequested += () => requested = true;
+            dialog.NotesRichText.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+            {
+                RoutedEvent = System.Windows.UIElement.PreviewMouseDownEvent,
+            });
+        });
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        await WpfTestHost.RunAsync(() =>
+        {
+            Assert.False(requested);
+            Assert.Equal(ClaudeUsageTray.Services.Loc.AutoUpdateCountdownPaused, dialog!.CountdownText.Text);
+            dialog.Close();
+        });
+    }
+
+    // #97: 최소화는 치워 두는 것이라 카운트다운을 멈추지 않는다.
+    [Fact]
+    public async Task Minimizing_DoesNotPauseTheCountdown()
+    {
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        UpdateDialog? dialog = null;
+
+        await WpfTestHost.RunAsync(() =>
+        {
+            dialog = new UpdateDialog("v9.9.9", "- note", onSkip: () => { }, autoUpdateSeconds: 1);
+            dialog.OnUpdateRequested += () => started.TrySetResult(true);
+            dialog.MinimizeBtn.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(
+                System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+            {
+                RoutedEvent = System.Windows.UIElement.PreviewMouseDownEvent,
+            });
+        });
+
+        Assert.Same(started.Task, await Task.WhenAny(started.Task, Task.Delay(TimeSpan.FromSeconds(10))));
+        await WpfTestHost.RunAsync(() => dialog!.Close());
+    }
+
+    // #89: 받기가 시작되면 [취소]와 창 닫기가 받기를 멈추는 토큰을 취소한다.
+    [Fact]
+    public async Task CancelButtonAndClosing_CancelTheDownload()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var dialog = new UpdateDialog("v9.9.9", "- note", onSkip: () => { });
+            var token = CancellationToken.None;
+            dialog.OnUpdateRequested += () => token = dialog.DownloadCancellation;
+
+            Click(dialog.UpdateBtn);
+            Assert.True(token.CanBeCanceled);
+            Assert.False(token.IsCancellationRequested);
+            Assert.Equal(System.Windows.Visibility.Visible, dialog.CancelDownloadBtn.Visibility);
+
+            Click(dialog.CancelDownloadBtn);
+            Assert.True(token.IsCancellationRequested);
+
+            // 실패·취소 뒤 다시 누르면 새 토큰으로 받는다. 이번에는 창을 닫아 멈춘다.
+            dialog.ShowError("cancelled");
+            Click(dialog.UpdateBtn);
+            var second = token;
+            Assert.False(second.IsCancellationRequested);
+            dialog.Close();
+            Assert.True(second.IsCancellationRequested);
+        });
+    }
+
+    // 교체·재시작 단계에 들어가면 더는 멈출 수 없으므로 취소 버튼을 숨긴다.
+    [Fact]
+    public async Task BeginApplying_HidesTheCancelButton()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var dialog = new UpdateDialog("v9.9.9", "- note", onSkip: () => { });
+            Click(dialog.UpdateBtn);
+            dialog.BeginApplying("restarting");
+            Assert.Equal(System.Windows.Visibility.Collapsed, dialog.CancelDownloadBtn.Visibility);
+            Assert.Equal("restarting", dialog.StatusText.Text);
+            dialog.Close();
+        });
+    }
+
+    private static void Click(System.Windows.Controls.Button button) =>
+        button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 }
