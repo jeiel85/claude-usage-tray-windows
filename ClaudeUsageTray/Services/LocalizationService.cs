@@ -1995,6 +1995,14 @@ public static class Loc
     public static string OpenCodeConnectWeb => Lang switch { "ko" => "OpenCode 로그인", "zh" => "登录 OpenCode", "ja" => "OpenCode にログイン", _ => "Sign in to OpenCode" };
     public static string OpenCodeConnectingWeb => Lang switch { "ko" => "로그인 확인 중…", "zh" => "正在检查登录…", "ja" => "ログインを確認中…", _ => "Checking sign-in…" };
     public static string OpenCodeWebLoginTitle => Lang switch { "ko" => "OpenCode 사용량 연결", "zh" => "连接 OpenCode 用量", "ja" => "OpenCode 使用量を接続", _ => "Connect OpenCode usage" };
+    /// <summary>설정 > 트레이의 OpenCode 웹 연결 안내(#118).</summary>
+    public static string OpenCodeWebSettingsHint => Lang switch
+    {
+        "ko" => "OpenCode Go 할당량을 앱 전용 창에서 로그인해 읽습니다(브라우저 쿠키는 읽지 않습니다). Go 할당량이 있는 작업공간은 자동으로 찾습니다. 다른 계정으로 바꾸려면 연결을 해제한 뒤 다시 로그인하세요.",
+        "zh" => "在应用专用窗口中登录以读取 OpenCode Go 配额（不读取浏览器 Cookie）。会自动查找有 Go 配额的工作区。要切换账户，请断开连接后重新登录。",
+        "ja" => "アプリ専用ウィンドウでログインして OpenCode Go の使用枠を読み取ります（ブラウザーの Cookie は読みません）。Go の使用枠があるワークスペースは自動で探します。別のアカウントに切り替えるには、接続を解除してから再度ログインしてください。",
+        _ => "Reads your OpenCode Go quota by signing in through an app-only window (browser cookies are not read). The workspace with a Go quota is found automatically. To switch accounts, disconnect and sign in again."
+    };
     public static string OpenCodeWebLoginCancelled => Lang switch
     {
         "ko" => "OpenCode 로그인이 완료되지 않았습니다.",

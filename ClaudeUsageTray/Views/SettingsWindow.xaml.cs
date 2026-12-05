@@ -228,6 +228,10 @@ public partial class SettingsWindow : Window, IDisposable
         ChkShowAntigravityCredits.Content   = Loc.ShowAntigravityCredits;
         LblShowCreditsHint.Text             = Loc.ShowCreditsHint;
         UpdateConsoleStatus();
+        LblOpenCodeWeb.Text                 = Loc.OpenCodeWebLoginTitle;
+        LblOpenCodeWebHint.Text             = Loc.OpenCodeWebSettingsHint;
+        BtnOpenCodeWebDisconnect.Content    = Loc.ConsoleDisconnect;
+        UpdateOpenCodeWebStatus();
         BtnHmsKeySave.Content               = Loc.HmsKeySave;
         UpdateHmsKeyStatus();
 
@@ -720,6 +724,56 @@ public partial class SettingsWindow : Window, IDisposable
         _consoleError = null;
         await _vm.DisconnectConsoleCreditsAsync();
         if (!_disposed) UpdateConsoleStatus();
+    }
+
+    private bool _openCodeWebConnecting;
+
+    /// <summary>OpenCode 웹 연결 상태 줄(#118) — 상태 문구는 Console 연결과 같은 말(연결됨·연결 안 됨)을 쓴다.</summary>
+    private void UpdateOpenCodeWebStatus()
+    {
+        var openCode = _vm.OpenCodeVm;
+        var connected = openCode.IsWebConnected;
+        var connecting = _openCodeWebConnecting || openCode.IsWebLoginRunning;
+        LblOpenCodeWebStatus.Text = connecting ? Loc.ConsoleConnecting
+            : !string.IsNullOrEmpty(openCode.WebLoginError) ? openCode.WebLoginError
+            : connected ? Loc.ConsoleConnected : Loc.ConsoleNotConnected;
+        BtnOpenCodeWebConnect.IsEnabled = !connecting;
+        BtnOpenCodeWebConnect.Content = connected ? Loc.ConsoleCreditsReconnect : Loc.OpenCodeConnectWeb;
+        BtnOpenCodeWebDisconnect.Visibility = connected && !connecting ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// OpenCode 로그인 창을 연다(#118). 팝업의 로그인 버튼과 같은 경로이고, Console 연결처럼 로그인 창이 앞으로 오는 동안
+    /// 설정 창이 비활성으로 숨지 않게 한다. 연결되면 바로 새로 읽어 팝업·동기화·휴대폰에도 반영한다.
+    /// </summary>
+    private async void BtnOpenCodeWebConnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (_openCodeWebConnecting || _vm.OpenCodeVm.IsWebLoginRunning) return;
+        _openCodeWebConnecting = true;
+        _nativeDialogOpen = true;
+        UpdateOpenCodeWebStatus();
+        var connected = false;
+        try
+        {
+            connected = await _vm.OpenCodeVm.ConnectWebUsageAsync();
+        }
+        finally
+        {
+            _nativeDialogOpen = false;
+            _openCodeWebConnecting = false;
+            if (!_disposed)
+            {
+                UpdateOpenCodeWebStatus();
+                Activate();
+            }
+        }
+        if (connected) await _vm.RefreshAsync();
+    }
+
+    private async void BtnOpenCodeWebDisconnect_Click(object sender, RoutedEventArgs e)
+    {
+        await _vm.OpenCodeVm.DisconnectWebUsageAsync();
+        if (!_disposed) UpdateOpenCodeWebStatus();
     }
 
     private void BtnCloudflareTokenClear_Click(object sender, RoutedEventArgs e)

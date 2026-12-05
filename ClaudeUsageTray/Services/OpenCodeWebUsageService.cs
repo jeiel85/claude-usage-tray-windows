@@ -817,6 +817,58 @@ public sealed class OpenCodeWebUsageService : IDisposable
 
     internal static bool IsValidOrgId(string? orgId) => orgId != null && OrgIdPattern.IsMatch(orgId);
 
+    /// <summary>
+    /// 연결을 끊는다(#118) — 저장한 작업공간·읽어 둔 값과 앱 전용 세션 쿠키를 지운다. 다른 계정으로 바꾸려면 끊고 다시 로그인한다.
+    /// 브라우저의 OpenCode 로그인에는 영향이 없다(브라우저 쿠키는 처음부터 쓰지 않는다).
+    /// </summary>
+    public async Task DisconnectAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            _orgId = null;
+            _cachedUsage = null;
+            _cacheExpiresAt = default;
+            _retryAfter = default;
+            _lastFailureState = OpenCodeWebSessionState.Unknown;
+            _lastInactive = null;
+            _consecutiveUnavailable = 0;
+            LastError = null;
+            try
+            {
+                if (File.Exists(_orgIdPath)) File.Delete(_orgIdPath);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"OpenCode console workspace file could not be removed: {ex.Message}");
+            }
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            var cleared = dispatcher != null && await dispatcher.InvokeAsync(() =>
+            {
+                if (_webView?.CoreWebView2 is not { } core) return false;
+                core.CookieManager.DeleteAllCookies();
+                return true;
+            });
+            // 이번 실행에서 WebView2 를 만든 적이 없으면 폴더가 잠겨 있지 않다 — 세션 데이터를 통째로 지운다.
+            if (!cleared)
+            {
+                try
+                {
+                    if (Directory.Exists(_dataRoot)) Directory.Delete(_dataRoot, recursive: true);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceWarning($"OpenCode web session folder could not be removed: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            if (!_disposed) _gate.Release();
+        }
+    }
+
     internal static string? ReadOrgId(string path)
     {
         if (!File.Exists(path)) return null;
