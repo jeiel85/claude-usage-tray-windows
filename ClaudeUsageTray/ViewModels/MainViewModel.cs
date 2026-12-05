@@ -2369,9 +2369,9 @@ namespace ClaudeUsageTray.ViewModels;
                 ObservedAtUtc = usage.ObservedAtUtc,
                 OpenCode = new UsageSyncOpenCodeQuota
                 {
-                    Rolling = CreateOpenCodeQuotaWindow(usage.Rolling),
-                    Weekly = CreateOpenCodeQuotaWindow(usage.Weekly),
-                    Monthly = CreateOpenCodeQuotaWindow(usage.Monthly),
+                    Rolling = CreateOpenCodeQuotaWindow(usage.Rolling, OpenCodeViewModel.RollingWindowLength),
+                    Weekly = CreateOpenCodeQuotaWindow(usage.Weekly, OpenCodeViewModel.WeeklyWindowLength),
+                    Monthly = CreateOpenCodeQuotaWindow(usage.Monthly, OpenCodeViewModel.MonthlyWindowLength(usage.Monthly.ResetAt)),
                     Product = usage.Product,
                     ExtraUsageEnabled = usage.ExtraUsageEnabled,
                     CreditsUsd = usage.CreditsUsd,
@@ -2462,8 +2462,9 @@ namespace ClaudeUsageTray.ViewModels;
         CodexAdditionalLimits = CodexViewModel.BuildAdditionalLimitRows(windows, DateTimeOffset.Now, ShowAbsoluteResetTime);
     }
 
-    private static UsageSyncOpenCodeQuotaWindow CreateOpenCodeQuotaWindow(OpenCodeQuotaWindow window) =>
-        new() { UsagePercent = window.UsagePercent, ResetAt = window.ResetAt };
+    // 창 길이(#272)를 함께 실어 휴대폰이 PC 와 같은 시간선을 그리게 한다.
+    private static UsageSyncOpenCodeQuotaWindow CreateOpenCodeQuotaWindow(OpenCodeQuotaWindow window, TimeSpan length) =>
+        new() { UsagePercent = window.UsagePercent, ResetAt = window.ResetAt, WindowMinutes = (int)length.TotalMinutes };
 
     internal static OpenCodeWebUsage? CreateOpenCodeWebUsage(
         UsageSyncQuotaSnapshot? quota,
@@ -4059,6 +4060,7 @@ namespace ClaudeUsageTray.ViewModels;
         Window = model.TokenType,
         GroupName = model.GroupName,
         GroupDescription = model.GroupDescription,
+        WindowMinutes = AntigravityViewModel.ResolveWindowLength(model) is { } length ? (int)length.TotalMinutes : null,
     };
 
     internal static IReadOnlyList<AntigravityModelQuota> ToAntigravityModelQuotas(UsageSyncModelQuota[] models) =>

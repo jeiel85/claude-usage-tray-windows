@@ -170,6 +170,12 @@ public sealed class UsageSyncModelQuota
 
     /// <summary>서버가 준 그룹 포함 모델 설명. 없거나 구버전 스냅샷이면 빈 문자열.</summary>
     public string GroupDescription { get; set; } = "";
+
+    /// <summary>
+    /// 창 길이(분, #272) — 시간선 마커 계산에 쓰는 PC 규칙(<c>AntigravityUsageMonitor.ResolveWindowLength</c>)의 결과를 그대로
+    /// 실어 휴대폰이 규칙을 다시 구현하지 않게 한다. 모르면 null(마커 없음). 이 필드가 없던 버전의 스냅샷에서도 null.
+    /// </summary>
+    public int? WindowMinutes { get; set; }
 }
 
 public sealed class UsageSyncOpenCodeQuota
@@ -197,6 +203,9 @@ public sealed class UsageSyncOpenCodeQuotaWindow
 {
     public double UsagePercent { get; set; }
     public DateTimeOffset ResetAt { get; set; }
+
+    /// <summary>창 길이(분, #272) — 롤링 300·주간 10080·월간은 리셋 한 달 전부터(<c>OpenCodeViewModel</c> 의 길이 규칙). 구버전 스냅샷은 null.</summary>
+    public int? WindowMinutes { get; set; }
 }
 
 public sealed class UsageSyncLocalTotals

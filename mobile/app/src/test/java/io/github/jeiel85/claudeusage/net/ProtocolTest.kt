@@ -120,8 +120,13 @@ class ProtocolTest {
         val cards = AccountAggregator.aggregate(
             listOf(PcView(s.pcId, s.pcName, true, s, now)), now, todayDate = "2026-11-14",
         )
-        assertEquals(listOf("claude", "100milionseek"), cards.map { it.provider })
+        assertEquals(listOf("claude", "opencode", "100milionseek", "antigravity"), cards.map { it.provider })
         assertTrue(cards.all(AccountAggregator::hasUsage))
+
+        // OpenCode·Antigravity windows carry the PC's own lengths (#272): November's monthly window is 31 days here
+        // because the PC counts from one month before the 30 Nov reset; Antigravity's weekly bucket has no window name.
+        assertEquals(listOf(300, 7 * 24 * 60, 31 * 24 * 60), cards[1].gauges.map { it.windowMinutes })
+        assertEquals(listOf(300, 7 * 24 * 60), cards[3].gauges.map { it.windowMinutes })
 
         val claude = cards[0]
         assertEquals("김민준 · Acme Corp", claude.label)
@@ -129,7 +134,7 @@ class ProtocolTest {
         assertEquals(listOf(GaugeKind.SHORT, GaugeKind.LONG), claude.gauges.map { it.kind })
         assertEquals(2_734_000L, claude.today?.totalTokens)
 
-        val deepseek = cards[1]
+        val deepseek = cards[2]
         assertTrue(deepseek.accountScoped)
         assertTrue(AccountAggregator.authFailedOn(deepseek).isEmpty())
         val gauge = deepseek.gauges.single()
@@ -249,6 +254,24 @@ class ProtocolTest {
         assertEquals(listOf("rolling", "weekly", "monthly"), gauges.map { it.name })
         // 월간은 초기화 한 달 전부터 — 11월은 30일.
         assertEquals(listOf(300, 7 * 24 * 60, 30 * 24 * 60), gauges.map { it.windowMinutes })
+    }
+
+    @Test
+    fun window_length_from_the_pc_wins_over_the_phone_inference() {
+        // A PC from #272 on sends the length it uses itself; the phone's inference is only for older PCs.
+        val o = org.json.JSONObject(
+            """{"hasData":true,"openCode":{
+                "rolling":{"usagePercent":0.1,"resetAt":"2026-11-16T05:00:00+09:00","windowMinutes":240},
+                "monthly":{"usagePercent":0.3,"resetAt":"2026-12-01T00:00:00+09:00","windowMinutes":43200}}}""",
+        )
+        assertEquals(listOf(240, 43200), Quota.parse(o, "opencode")!!.gauges.map { it.windowMinutes })
+
+        val a = org.json.JSONObject(
+            """{"hasData":true,"models":[
+                {"displayName":"Gemini","modelId":"gemini-weekly","window":"weekly","windowMinutes":1440,"remainingFraction":0.5},
+                {"displayName":"Gemini 3 Pro","modelId":"gemini-3-pro","windowMinutes":300,"remainingFraction":0.5}]}""",
+        )
+        assertEquals(listOf(1440, 300), Quota.parse(a, "antigravity")!!.gauges.map { it.windowMinutes })
     }
 
     @Test

@@ -41,6 +41,50 @@
       }
     },
     {
+      "provider": "opencode",
+      "accountHash": "a302b3be9c46a5386991a8bf27e9df7f054c53edeb279ac47290e0ab08b45ffe",
+      "accountScope": "device",
+      "accountLabel": "",
+      "observedAt": "2026-11-14T03:00:00+00:00",
+      "errorKind": "",
+      "quota": {
+        "hasData": true,
+        "observedAtUtc": "2026-11-14T03:00:00+00:00",
+        "shortUsagePercent": 0,
+        "isShortResetEstimated": false,
+        "longUsagePercent": 0,
+        "extraUsageEnabled": false,
+        "extraHasLimit": false,
+        "extraCreditsLabel": "",
+        "planType": "",
+        "hasLongWindow": false,
+        "tierName": "",
+        "paidTierName": "",
+        "models": [],
+        "openCode": {
+          "rolling": {
+            "usagePercent": 0.1,
+            "resetAt": "2026-11-14T05:00:00+00:00",
+            "windowMinutes": 300
+          },
+          "weekly": {
+            "usagePercent": 0.2,
+            "resetAt": "2026-11-17T03:00:00+00:00",
+            "windowMinutes": 10080
+          },
+          "monthly": {
+            "usagePercent": 0.3,
+            "resetAt": "2026-11-30T00:00:00+00:00",
+            "windowMinutes": 44640
+          },
+          "product": "go",
+          "extraUsageEnabled": false,
+          "subscription": "Renews"
+        },
+        "additionalQuotas": []
+      }
+    },
+    {
       "provider": "100milionseek",
       "accountHash": "7a9198a6e5065dd96729e306ffa09ee2b686a1c4eed4cd6aff9a413f08bece8f",
       "accountScope": "account",
@@ -63,6 +107,51 @@
         "tierName": "",
         "paidTierName": "",
         "models": [],
+        "additionalQuotas": []
+      }
+    },
+    {
+      "provider": "antigravity",
+      "accountHash": "a68455dce5960fe3109323fe9137bbdc28aa6aacd170aa0ebcb483393acaa7a6",
+      "accountScope": "account",
+      "accountLabel": "",
+      "observedAt": "2026-11-14T03:00:00+00:00",
+      "errorKind": "",
+      "quota": {
+        "hasData": true,
+        "observedAtUtc": "2026-11-14T03:00:00+00:00",
+        "shortUsagePercent": 0,
+        "isShortResetEstimated": false,
+        "longUsagePercent": 0,
+        "extraUsageEnabled": false,
+        "extraHasLimit": false,
+        "extraCreditsLabel": "",
+        "planType": "",
+        "hasLongWindow": false,
+        "tierName": "",
+        "paidTierName": "",
+        "models": [
+          {
+            "modelId": "gemini-5h",
+            "remainingFraction": 0.7,
+            "resetAt": "2026-11-14T07:00:00+00:00",
+            "displayName": "",
+            "window": "5h",
+            "groupName": "Gemini Models",
+            "groupDescription": "",
+            "windowMinutes": 300
+          },
+          {
+            "modelId": "gemini-weekly",
+            "remainingFraction": 0.4,
+            "resetAt": "2026-11-19T03:00:00+00:00",
+            "displayName": "",
+            "window": "",
+            "groupName": "Gemini Models",
+            "groupDescription": "",
+            "windowMinutes": 10080
+          }
+        ],
         "additionalQuotas": []
       }
     }

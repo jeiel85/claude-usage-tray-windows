@@ -61,6 +61,38 @@ public class MobileServedSnapshotTests : IDisposable
         feed.Publish(new MobileFeedEntry(HmsUsageService.MobileProvider, deepSeek.KeyId, "", Now,
             MainViewModel.HmsMobileErrorKind(deepSeek.State), HmsViewModel.CreateMobileQuota(deepSeek, Now), null));
 
+        // OpenCode·Antigravity(#272): 창 길이(windowMinutes)를 PC 규칙 그대로 싣는다 — 휴대폰은 다시 추론하지 않는다.
+        // OpenCode 는 계정을 몰라 device 해시(pcId 에 기댐)라, 아래에서 pcId 와 함께 고정 값으로 바꾼다.
+        feed.Publish(new MobileFeedEntry(UsageProviderKind.OpenCode, null, "", Now, "",
+            MainViewModel.CreateProviderQuotaSnapshot(UsageProviderKind.OpenCode, new ProviderUsageSnapshot
+            {
+                HasData = true,
+                OpenCodeDetails = new OpenCodeUsageDetails
+                {
+                    WebUsage = new OpenCodeWebUsage
+                    {
+                        ObservedAtUtc = Now,
+                        Rolling = new OpenCodeQuotaWindow { UsagePercent = 0.1, ResetAt = Now.AddHours(2) },
+                        Weekly = new OpenCodeQuotaWindow { UsagePercent = 0.2, ResetAt = Now.AddDays(3) },
+                        // 11월 30일 리셋 → 한 달 전(10월 30일)부터: 31일 창.
+                        Monthly = new OpenCodeQuotaWindow { UsagePercent = 0.3, ResetAt = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero) },
+                        Product = "go",
+                    },
+                },
+            }), null));
+        var antigravity = new AntigravitySnapshot
+        {
+            HasData = true,
+            UserEmail = "Minjun@Example.com",
+            Models =
+            [
+                new AntigravityModelQuota { ModelId = "gemini-5h", TokenType = "5h", RemainingFraction = 0.7, ResetTime = Now.AddHours(4), GroupName = "Gemini Models" },
+                new AntigravityModelQuota { ModelId = "gemini-weekly", RemainingFraction = 0.4, ResetTime = Now.AddDays(5), GroupName = "Gemini Models" },
+            ],
+        };
+        feed.Publish(new MobileFeedEntry(UsageProviderKind.Antigravity, MainViewModel.AntigravityMobileAccountKey(antigravity), "", Now, "",
+            MainViewModel.CreateAntigravityMobileQuotaSnapshot(antigravity, showThirdParty: true), null));
+
         var offer = server.CreateOffer()!;
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
         var paired = await http.PostAsync("/api/v1/pair",
@@ -78,6 +110,13 @@ public class MobileServedSnapshotTests : IDisposable
         frame["ts"] = Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
         frame["pcId"] = MobileProtocolFixtures.PcId;
         frame["appVersion"] = "1.72.6";
+        foreach (var provider in frame["providers"]!.AsArray())
+        {
+            if ((string?)provider!["accountScope"] != MobileAccountScope.Device) continue;
+            var name = (string)provider["provider"]!;
+            Assert.Equal(MobileAccountHash.For(name, null, store.PcId).Hash, (string?)provider["accountHash"]);
+            provider["accountHash"] = MobileAccountHash.For(name, null, MobileProtocolFixtures.PcId).Hash;
+        }
 
         MobileProtocolGoldenTests.AssertGoldenFile("usage-snapshot.served.v1.json",
             frame.ToJsonString(new JsonSerializerOptions
