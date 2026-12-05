@@ -592,7 +592,7 @@
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
                                 <ProgressBar views:GaugeAnimation.Value="{Binding HmsVm.Percent, Mode=OneWay}" Maximum="1"
                                              Style="{StaticResource DeepSeekBarStyle}" VerticalAlignment="Center"/>
-                                <views:TimelineMarker Percent="{Binding HmsVm.LeadRow.TimePercent, FallbackValue=0}" Visibility="{Binding HmsVm.LeadRow.HasTimeline, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"/>
+                                <views:TimelineMarker Percent="{Binding HmsVm.MarkerRow.TimePercent}" Visibility="{Binding HmsVm.MarkerRow.HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding HmsVm.PercentLabel}"
                                        Foreground="#93C5FD" FontSize="11" FontWeight="SemiBold"
@@ -611,7 +611,7 @@
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
                                 <ProgressBar views:GaugeAnimation.Value="{Binding AntigravityPercent}" Maximum="1"
                                              Style="{StaticResource AntigravityBarStyle}" VerticalAlignment="Center"/>
-                                <views:TimelineMarker Percent="{Binding AntigravityVm.LeadRow.TimePercent, FallbackValue=0}" Visibility="{Binding AntigravityVm.LeadRow.HasTimeline, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"/>
+                                <views:TimelineMarker Percent="{Binding AntigravityVm.MarkerRow.TimePercent}" Visibility="{Binding AntigravityVm.MarkerRow.HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding AntigravityPercent, StringFormat={}{0:P0}}"
                                        Foreground="#A5B4FC" FontSize="11" FontWeight="SemiBold"

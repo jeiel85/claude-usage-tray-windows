@@ -32,6 +32,11 @@ public partial class AntigravityViewModel : ObservableObject
     /// </summary>
     [ObservableProperty] private QuotaGaugeRow? _leadRow;
 
+    /// <summary>간단히 보기 마커가 묶는 행 — 행이 없으면 시간선 없는 빈 행(#361, null 경로 바인딩 진단 방지).</summary>
+    public QuotaGaugeRow MarkerRow => LeadRow ?? QuotaGaugeRow.NoTimeline;
+
+    partial void OnLeadRowChanged(QuotaGaugeRow? value) => OnPropertyChanged(nameof(MarkerRow));
+
     /// <summary>설정 화면의 "초기화 절대 시간 표시" 토글 — Claude·Codex 와 같은 값을 MainViewModel 이 그대로 밀어 넣는다.</summary>
     [ObservableProperty] private bool _showAbsoluteResetTime = false;
 
