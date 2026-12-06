@@ -20,7 +20,7 @@ public class MobileCreditFeedTests
     {
         var credits = new ClaudeConsoleCredits(5780, 10000, 2, "USD", Now.AddDays(20), Now.AddDays(-10));
 
-        var quota = MainViewModel.WithMobileCredits(Quota(), credits, null, Now);
+        var quota = MainViewModel.WithMobileCredits(Quota(), credits, null);
 
         Assert.NotNull(quota!.ConsoleCredits);
         Assert.Equal(5780, quota.ConsoleCredits!.RemainingMinor);
@@ -35,7 +35,7 @@ public class MobileCreditFeedTests
     [Fact]
     public void CodexCreditsAreCopiedIntoThePhoneQuota()
     {
-        var quota = MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(12.5m, false), Now);
+        var quota = MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(12.5m, false));
 
         Assert.Equal(12.5m, quota!.CodexCredits!.Balance);
         Assert.False(quota.CodexCredits.Unlimited);
@@ -48,20 +48,27 @@ public class MobileCreditFeedTests
     [Fact]
     public void MissingQuotaStillCarriesCredits()
     {
-        var quota = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(1, 2, 2, "USD", null), null, Now);
+        var quota = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(1, 2, 2, "USD", null), null);
 
         Assert.NotNull(quota);
         Assert.False(quota!.HasData);
         Assert.Equal(1, quota.ConsoleCredits!.RemainingMinor);
-        Assert.Null(MainViewModel.WithMobileCredits(null, null, null, Now));
+        Assert.Null(MainViewModel.WithMobileCredits(null, null, null));
     }
 
+    // 크레딧 시각은 크레딧을 실제로 읽은 시각이다 — 캐시·일시 실패로 이어 보이는 옛 값에 갱신 시각을 찍지 않는다(PR #371 리뷰).
     [Fact]
     public void CreditsCarryTheTimeTheyWereRead()
     {
-        var quota = MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(1m, false), Now)!;
-        Assert.Equal(Now, quota.CreditsObservedAtUtc);
-        Assert.Null(MainViewModel.WithMobileCredits(Quota(), null, null, Now)!.CreditsObservedAtUtc);
+        var readAt = Now.AddMinutes(-40);
+        var quota = MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(1m, false) { ReadAtUtc = readAt })!;
+        Assert.Equal(readAt, quota.CreditsObservedAtUtc);
+
+        var console = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(1, 2, 2, "USD", null) { ReadAtUtc = readAt }, null)!;
+        Assert.Equal(readAt, console.CreditsObservedAtUtc);
+
+        Assert.Null(MainViewModel.WithMobileCredits(Quota(), null, null)!.CreditsObservedAtUtc);
+        Assert.Null(MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(1m, false))!.CreditsObservedAtUtc); // 모르면 비움
     }
 
     // 할당량 조회가 실패해 크레딧만 새로 읽힌 경우, 이어 붙인 쿼터의 크레딧 시각은 직전 할당량 시각이 아니라 새로 읽은 시각이다(Backlog, PR #368 리뷰).
@@ -70,12 +77,12 @@ public class MobileCreditFeedTests
     {
         var feed = new MobileUsageFeed();
         var quotaAt = DateTimeOffset.UtcNow.AddMinutes(-30);
-        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null), null, quotaAt)!;
+        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null) { ReadAtUtc = quotaAt }, null)!;
         previous.ObservedAtUtc = quotaAt;
         feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", quotaAt, "", previous, null));
 
         var readAt = DateTimeOffset.UtcNow;
-        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null), null, readAt);
+        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null) { ReadAtUtc = readAt }, null);
         feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", readAt, "rate_limited", creditsOnly, null));
 
         var sent = feed.Current("pc-a").Single().Quota!;
@@ -88,12 +95,12 @@ public class MobileCreditFeedTests
     public void FeedKeepsThePreviousQuotaButShowsTheNewCredits()
     {
         var feed = new MobileUsageFeed();
-        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null), null, Now)!;
+        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null), null)!;
         previous.ObservedAtUtc = DateTimeOffset.UtcNow;
         feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "", previous, null));
 
         // 다음 갱신: 사용량 조회는 실패, Console 크레딧은 새로 읽음.
-        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null), null, Now);
+        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null), null);
         feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "rate_limited", creditsOnly, null));
 
         var sent = feed.Current("pc-a").Single().Quota!;

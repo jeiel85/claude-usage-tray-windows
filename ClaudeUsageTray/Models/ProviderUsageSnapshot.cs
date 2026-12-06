@@ -54,7 +54,11 @@ public class ProviderUsageSnapshot
 
 /// <param name="Balance">남은 크레딧. 서버는 숫자를 문자열("0", "12.5")로 준다.</param>
 /// <param name="Unlimited">크레딧 제한이 없는 계정(서버 <c>unlimited</c>).</param>
-public sealed record CodexCredits(decimal Balance, bool Unlimited);
+public sealed record CodexCredits(decimal Balance, bool Unlimited)
+{
+    /// <summary>이 PC 가 Direct API 에서 이 값을 읽은 시각(UTC) — 크레딧을 고를 때 비교하는 시각(PR #371 리뷰). 모르면 null.</summary>
+    public DateTimeOffset? ReadAtUtc { get; init; }
+}
 
 /// <summary>
 /// Codex Direct API 조회 결과(#198). "못 읽었다" 를 한 덩어리로 묶으면 로그인 만료와 일시적 네트워크 실패를

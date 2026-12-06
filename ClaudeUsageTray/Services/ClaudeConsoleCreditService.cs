@@ -415,7 +415,10 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             }
 
             if (currency != null)
-                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, mixedWindows ? null : grantedAt);
+                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, mixedWindows ? null : grantedAt)
+                {
+                    ReadAtUtc = now.ToUniversalTime(),
+                };
             return true;
         }
         catch (JsonException)

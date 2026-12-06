@@ -388,7 +388,7 @@ public class CodexUsageMonitor
             snapshot.PlanType = planEl.GetString();
 
         ReadAdditionalRateLimits(root, snapshot.AdditionalQuotas, now);
-        snapshot.Credits = ParseCredits(root);
+        snapshot.Credits = ParseCredits(root) is { } credits ? credits with { ReadAtUtc = now.ToUniversalTime() } : null;
 
         // API 응답이라고 리셋 시각이 항상 미래인 것은 아니다(캐시된 응답·시계 어긋남).
         DropExpiredWindows(snapshot, now);

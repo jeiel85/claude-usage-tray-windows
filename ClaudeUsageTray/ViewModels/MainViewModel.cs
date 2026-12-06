@@ -2094,8 +2094,7 @@ namespace ClaudeUsageTray.ViewModels;
         UsageSyncLocalTotals? Today,
         string ErrorKind,
         DateTimeOffset QuotaObservedAtUtc,
-        ClaudeConsoleCredits? ConsoleCredits,
-        DateTimeOffset CreditsObservedAtUtc);
+        ClaudeConsoleCredits? ConsoleCredits);
 
     private ClaudeMobilePublish? _lastClaudeMobilePublish;
 
@@ -2105,7 +2104,7 @@ namespace ClaudeUsageTray.ViewModels;
             var quota = CreateClaudeQuotaSnapshot(publish.Usage, publish.ModelLimits);
             // 다시 보낼 때도 할당량은 처음 읽은 시각 그대로 — 새로 찍으면 휴대폰이 낡은 값을 "방금 관측" 으로 고른다.
             if (quota is { HasData: true }) quota.ObservedAtUtc = publish.QuotaObservedAtUtc;
-            return WithMobileCredits(quota, publish.ConsoleCredits, null, publish.CreditsObservedAtUtc);
+            return WithMobileCredits(quota, publish.ConsoleCredits, null);
         }, publish.Today, publish.ErrorKind);
 
     /// <summary>Console 크레딧이 마지막으로 휴대폰에 보낸 값과 다르면 Claude 피드를 바로 다시 보낸다(#367). UI 스레드에서 부른다.</summary>
@@ -2114,7 +2113,7 @@ namespace ClaudeUsageTray.ViewModels;
         if (_lastClaudeMobilePublish is not { } last || !IsMobileProviderVisible(UsageProviderKind.Claude)) return;
         var current = ClaudeVm.CurrentConsoleCredits;
         if (Equals(last.ConsoleCredits, current)) return;
-        var updated = last with { ConsoleCredits = current, CreditsObservedAtUtc = DateTimeOffset.UtcNow };
+        var updated = last with { ConsoleCredits = current };
         _lastClaudeMobilePublish = updated;
         PublishClaudeMobile(updated);
     }
@@ -2437,7 +2436,7 @@ namespace ClaudeUsageTray.ViewModels;
         if (IsMobileProviderVisible(UsageProviderKind.Claude))
         {
             var publish = new ClaudeMobilePublish(mobileKey, ClaudeMobileAccountLabel(mobileKey), usage, modelLimits,
-                CreateLocalTotals(sessionStats), errorKind, DateTimeOffset.UtcNow, ClaudeVm.CurrentConsoleCredits, DateTimeOffset.UtcNow);
+                CreateLocalTotals(sessionStats), errorKind, DateTimeOffset.UtcNow, ClaudeVm.CurrentConsoleCredits);
             _lastClaudeMobilePublish = publish;
             PublishClaudeMobile(publish);
         }
@@ -2486,7 +2485,7 @@ namespace ClaudeUsageTray.ViewModels;
                 provider == UsageProviderKind.Codex ? CodexUsageMonitor.GetCurrentAccountIdentity() : null,
                 provider == UsageProviderKind.Codex ? CodexUsageMonitor.GetCurrentAccountName() ?? "" : "",
                 () => provider == UsageProviderKind.Codex
-                    ? WithMobileCredits(CreateProviderQuotaSnapshot(provider, snapshot), null, snapshot.Credits, DateTimeOffset.UtcNow)
+                    ? WithMobileCredits(CreateProviderQuotaSnapshot(provider, snapshot), null, snapshot.Credits)
                     : CreateProviderQuotaSnapshot(provider, snapshot),
                 CreateLocalTotals(snapshot),
                 ClassifyProviderError(snapshot.ErrorMessage));
@@ -2502,7 +2501,7 @@ namespace ClaudeUsageTray.ViewModels;
             var localSnapshot = _usageSync.CreateSnapshot(
                 provider,
                 null,
-                CreateProviderSyncQuotaSnapshot(provider, snapshot, DateTimeOffset.UtcNow),
+                CreateProviderSyncQuotaSnapshot(provider, snapshot),
                 CreateLocalTotals(snapshot),
                 ClassifyProviderError(snapshot.ErrorMessage));
             localSnapshot.AccountIdHash = accountIdHash;
@@ -2592,7 +2591,7 @@ namespace ClaudeUsageTray.ViewModels;
     /// PC 의 크레딧 줄 숨김 설정은 PC 화면 옵션이라 여기서 보지 않는다(추가 사용 문구와 같음).
     /// </summary>
     internal static UsageSyncQuotaSnapshot? WithMobileCredits(
-        UsageSyncQuotaSnapshot? quota, ClaudeConsoleCredits? console, CodexCredits? codex, DateTimeOffset creditsObservedAt)
+        UsageSyncQuotaSnapshot? quota, ClaudeConsoleCredits? console, CodexCredits? codex)
     {
         if (console is null && codex is null) return quota;
         // 할당량이 없어도(Codex 리셋 시각 없음·조회 실패) 크레딧은 보낸다(#367) — HasData=false 라 게이지는 없고, 피드는 직전 할당량이
@@ -2600,7 +2599,8 @@ namespace ClaudeUsageTray.ViewModels;
         quota ??= new UsageSyncQuotaSnapshot { HasData = false };
         quota.ConsoleCredits = UsageSyncConsoleCredits.From(console);
         quota.CodexCredits = UsageSyncCodexCredits.From(codex);
-        quota.CreditsObservedAtUtc = creditsObservedAt.ToUniversalTime();
+        // 크레딧을 실제로 읽은 시각 — 캐시·일시 실패로 이어 보이는 옛 값에 갱신 시각을 찍지 않는다(PR #371 리뷰).
+        quota.CreditsObservedAtUtc = console?.ReadAtUtc ?? codex?.ReadAtUtc;
         return quota;
     }
 
@@ -2609,14 +2609,13 @@ namespace ClaudeUsageTray.ViewModels;
     /// 크레딧은 계정 단위라, Direct API 로 읽지 못한 PC(로그 폴백·로그인 없음)가 다른 PC 값을 보여 줄 수 있다.
     /// 할당량(리셋 시각)이 없어도 크레딧만 담은 쿼터(HasData=false)로 보낸다.
     /// </summary>
-    internal static UsageSyncQuotaSnapshot? CreateProviderSyncQuotaSnapshot(
-        string provider, ProviderUsageSnapshot snapshot, DateTimeOffset creditsObservedAt)
+    internal static UsageSyncQuotaSnapshot? CreateProviderSyncQuotaSnapshot(string provider, ProviderUsageSnapshot snapshot)
     {
         var quota = CreateProviderQuotaSnapshot(provider, snapshot);
         if (provider != UsageProviderKind.Codex || snapshot.Credits is not { } credits) return quota;
         quota ??= new UsageSyncQuotaSnapshot { HasData = false };
         quota.CodexCredits = UsageSyncCodexCredits.From(credits);
-        quota.CreditsObservedAtUtc = creditsObservedAt.ToUniversalTime();
+        quota.CreditsObservedAtUtc = credits.ReadAtUtc;
         return quota;
     }
 

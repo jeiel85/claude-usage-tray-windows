@@ -68,6 +68,7 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), credits.ExpiresAt);
         Assert.Equal(new DateTimeOffset(2026, 11, 7, 3, 15, 33, 865, TimeSpan.Zero), credits.GrantedAt);
         Assert.Equal(0.422, credits.UsedFraction, 3);
+        Assert.Equal(Now, credits.ReadAtUtc);   // 캐시·일시 실패 때도 이 시각을 들고 다닌다(PR #371 리뷰)
     }
 
     // #86: exponent 가 숫자가 아니면(null·문자열) TryGetInt32 가 예외를 던져 크레딧 읽기 전체가 실패했다. 그 값만 기본(2)이다.

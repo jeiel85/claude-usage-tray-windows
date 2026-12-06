@@ -205,9 +205,9 @@ public sealed class UsageSyncHardeningTests : IDisposable
     [Fact]
     public void CodexSyncQuota_CarriesCredits_EvenWithoutResetTimes()
     {
-        var local = new ProviderUsageSnapshot { Credits = new CodexCredits(12.5m, false) };
+        var local = new ProviderUsageSnapshot { Credits = new CodexCredits(12.5m, false) { ReadAtUtc = Local(24, 12, 0) } };
 
-        var quota = MainViewModel.CreateProviderSyncQuotaSnapshot(UsageProviderKind.Codex, local, Local(24, 12, 0));
+        var quota = MainViewModel.CreateProviderSyncQuotaSnapshot(UsageProviderKind.Codex, local);
 
         Assert.NotNull(quota);
         Assert.False(quota!.HasData);
@@ -220,18 +220,18 @@ public sealed class UsageSyncHardeningTests : IDisposable
     {
         var local = new ProviderUsageSnapshot { Credits = new CodexCredits(12.5m, false) };
 
-        Assert.Null(MainViewModel.CreateProviderSyncQuotaSnapshot(UsageProviderKind.OpenCode, local, Local(24, 12, 0)));
+        Assert.Null(MainViewModel.CreateProviderSyncQuotaSnapshot(UsageProviderKind.OpenCode, local));
     }
 
     [Fact]
     public void MobileFeed_SendsCreditsOnlyQuota_WhenThereIsNoQuota()
     {
-        var quota = MainViewModel.WithMobileCredits(null, null, new CodexCredits(3m, false), Local(24, 12, 0));
+        var quota = MainViewModel.WithMobileCredits(null, null, new CodexCredits(3m, false));
 
         Assert.NotNull(quota);
         Assert.False(quota!.HasData);
         Assert.Equal(3m, quota.CodexCredits!.Balance);
-        Assert.Null(MainViewModel.WithMobileCredits(null, null, null, Local(24, 12, 0)));
+        Assert.Null(MainViewModel.WithMobileCredits(null, null, null));
     }
 
     [Fact]

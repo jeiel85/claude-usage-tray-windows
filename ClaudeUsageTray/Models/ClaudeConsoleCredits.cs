@@ -13,6 +13,12 @@ public sealed record ClaudeConsoleCredits(
     DateTimeOffset? GrantedAt = null)
 {
     /// <summary>
+    /// 이 PC 가 이 값을 Console 에서 읽은 시각(UTC). 캐시(10분)나 일시 실패 때 그대로 보이는 값도 처음 읽은 시각을 들고 다녀,
+    /// 휴대폰·동기화가 크레딧을 고를 때 갱신 시각이 아니라 실제로 읽은 시각으로 비교한다(PR #371 리뷰). 모르면 null.
+    /// </summary>
+    public DateTimeOffset? ReadAtUtc { get; init; }
+
+    /// <summary>
     /// 시간선 위치(0..1, #359) — 지급 시각(<see cref="GrantedAt"/>)부터 만료(<see cref="ExpiresAt"/>)까지 지난 비율.
     /// 둘 중 하나라도 없거나 기간 밖이면 null — 마커를 숨긴다(위치를 지어내지 않는다).
     /// </summary>
