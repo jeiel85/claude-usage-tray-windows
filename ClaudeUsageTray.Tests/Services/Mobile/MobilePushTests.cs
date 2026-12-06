@@ -73,9 +73,10 @@ public class MobilePushTests : IDisposable
 
     public static PushMessage SampleMessage() => new(MobileProtocol.Schema,
         "5b0e1c2d3f4a49b8a1c2d3e4f5a6b7c8", MobileProtocolFixtures.PcId, "HOME-PC", PushCategories.Usage, PushPriority.Warning,
-        "Claude 90% · 5시간 한도", "15:30 초기화 · 1h 12m 남음", "claude-usage-short-90-a1b2c3_1794620400", 300, null,
+        "Claude 90% · 5시간 한도", "15:30 초기화 · 3h 30m 남음", "claude-usage-short-90-a1b2c3_1794620400", 300, null,
         MobileProtocolFixtures.Now, "claude",
-        MobileAccountHash.For("claude", "org-uuid|account-uuid", MobileProtocolFixtures.PcId).Hash, "김민준 · Acme Corp");
+        MobileAccountHash.For("claude", "org-uuid|account-uuid", MobileProtocolFixtures.PcId).Hash, "김민준 · Acme Corp",
+        "usage|claude|short", new DateTimeOffset(2026, 11, 14, 15, 30, 0, TimeSpan.FromHours(9)));
 
     [Fact]
     public void PushFixturesMatch()
@@ -239,5 +240,28 @@ public class MobilePushTests : IDisposable
         Assert.Equal(AppPushSender.MaxAccountLabelLength, message.AccountLabel!.Length);
         Assert.StartsWith("이름 가", message.AccountLabel);
         Assert.True(PushPayload.Serialize(message).Length <= WebPushEncryption.MaxPlaintextBytes);
+    }
+
+    /// <summary>
+    /// 교체 키와 본문 시각(#265)이 메시지에 실리고, 없는 알림(날씨·예전 호출)에는 JSON 필드가 아예 없다(예전 앱 그대로).
+    /// </summary>
+    [Fact]
+    public void BuildCarriesReplaceKeyAndBodyTimes()
+    {
+        var store = new MobileDeviceStore(_dir);
+        var sender = new AppPushSender(store, new HttpClient(new FakeHandler(_ => HttpStatusCode.Created)), "HOME-PC");
+        var resetAt = new DateTimeOffset(2026, 11, 14, 15, 30, 0, TimeSpan.FromHours(9));
+
+        var usage = sender.Build(PushCategories.Usage, "t", "b", 4, null, TimeSpan.Zero, null,
+            new PushAccount("claude", "org|acct", "Me"), new PushDetail("usage|claude|short", resetAt));
+        var json = JsonDocument.Parse(PushPayload.Serialize(usage)).RootElement;
+        Assert.Equal("usage|claude|short", json.GetProperty("replaceKey").GetString());
+        Assert.Equal("2026-11-14T15:30:00+09:00", json.GetProperty("resetAt").GetString());
+        Assert.False(json.TryGetProperty("depletionAt", out _));
+
+        var weather = JsonDocument.Parse(PushPayload.Serialize(
+            sender.Build(PushCategories.Weather, "t", "b", 2, null, TimeSpan.Zero, null))).RootElement;
+        Assert.False(weather.TryGetProperty("replaceKey", out _));
+        Assert.False(weather.TryGetProperty("resetAt", out _));
     }
 }

@@ -172,7 +172,8 @@ data class Quota(
         private const val GROUP_MODELS_PREFIX = "Models within this group:"
 
         /**
-         * Antigravity names its window ("weekly", "5h") instead of giving its length. Snapshots from PCs that
+         * Antigravity names its window ("weekly", "5h") instead of giving its length. Current PCs send the length they
+         * use (`windowMinutes`, #272); this is the fallback for older PCs. Snapshots from PCs that
          * didn't send the name still carry it as the bucket id's tail ("gemini-weekly") — the PC's
          * `AntigravityViewModel.ResolveWindowLength` reads it the same way. Anything else: unknown, no marker.
          */
@@ -242,7 +243,8 @@ data class Quota(
                 openCode != null -> {
                     for (key in listOf("rolling", "weekly", "monthly")) {
                         val w = openCode.optJSONObject(key) ?: continue
-                        val minutes = when (key) {
+                        // The PC sends each window's length (#272); PCs before that didn't, so infer it the PC's way.
+                        val minutes = optInt(w, "windowMinutes") ?: when (key) {
                             "rolling" -> SHORT_MINUTES
                             "weekly" -> WEEK_MINUTES
                             else -> monthMinutesBefore(w, "resetAt")
@@ -258,7 +260,7 @@ data class Quota(
                         val rawName = listOf(rawDisplayName, rawGroupName, modelId)
                             .firstOrNull { it.isNotBlank() } ?: continue
                         val window = m.optString("window").takeIf { it.isNotBlank() }
-                        val windowMinutes = antigravityWindowMinutes(window, modelId)
+                        val windowMinutes = optInt(m, "windowMinutes") ?: antigravityWindowMinutes(window, modelId)
                         val group = rawGroupName
                             .ifBlank { rawDisplayName.substringBefore(" · ", "").takeIf { " · " in rawDisplayName }.orEmpty() }
                             .ifBlank { fallbackGroupName(modelId) }

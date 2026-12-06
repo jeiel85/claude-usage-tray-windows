@@ -76,7 +76,7 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 | DELETE | `/api/v1/pair` | Bearer | 200 `{schema, deviceId, paired: false}` · 401 (#285) |
 | GET | `/api/v1/endpoints` | Bearer | 200 `{schema, endpoints}`([`endpoints.v1.json`](mobile-protocol/endpoints.v1.json)) · 401 |
 | GET | `/api/v1/usage` | Bearer | 200 `UsageSnapshot` · 401 |
-| POST | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: true}` · 400 `invalid_subscription` · 401 |
+| POST | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: true}` · 400 `invalid_subscription` · 400 `push_host_not_allowed`(#344) · 401 |
 | DELETE | `/api/v1/push` | Bearer | 200 `{schema, deviceId, registered: false}` · 401 |
 | GET (WS) | `/api/v1/sync` | Bearer | PC 동기화 WebSocket(아래) |
 
@@ -105,7 +105,7 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 | `providers[].accountLabel` | 표시 이름. Claude는 사용자가 PC 설정에서 붙인 계정 별명(#307), 없으면 "이름 · 팀 조직"(`~/.claude.json`), Codex는 이름(`~/.codex/auth.json` id_token의 `name`, 이메일 꼴이면 생략·64자 제한, #266 — ChatGPT에서 이름을 바꿔도 Codex가 토큰을 새로 받기 전까지는 옛 이름이 보임). 이메일·UUID는 넣지 않음 |
 | `providers[].observedAt`, `errorKind` | 이 PC가 마지막으로 조회한 시각, 실패 종류(빈 값 = 성공). `auth_failed`(#320, 지금은 DeepSeek 키 거절)는 PC에서 키·로그인을 다시 넣어야 풀리는 상태 — 피드는 직전 쿼터를 잇지 않고, 앱은 카드에 "그 PC 설정에서 키를 다시 넣어 주세요"와 PC 이름을 보입니다(값이 없어도 카드를 숨기지 않음). 그 밖의 값(`source_error`·`api_error` 등)은 일시 실패로 보고 앱이 따로 표시하지 않습니다 |
 | `appVersion` 안내 | 앱 PC 탭은 `appVersion` 이 `PcVersions.RECOMMENDED_MIN`(1.68.0) 보다 낮은 PC에 업데이트 안내를 보입니다(#299) — 그 전 PC는 날씨 예보 같은 일상 알림도 `warning` 으로 보내 휴대폰에서 울립니다. 읽을 수 없는 버전은 안내하지 않습니다 |
-| `providers[].quota` | 다중 PC 동기화와 같은 `UsageSyncQuotaSnapshot`(사용률은 0~1 비율). Antigravity 는 `paidTierName`·`tierName`, `aiCredits`·`aiCreditsMinimum`, `models[].groupName`·`groupDescription` 을 함께 싣고 앱은 그룹별 헤더·모델 요약·크레딧 잔액을 표시한다. 크레딧(#365, 휴대폰 피드에만): Claude 는 `consoleCredits`(`remainingMinor`·`grantedMinor` 통화 최소 단위, `exponent` 소수 자릿수, `currency`, `expiresAt`·`grantedAt` — Console 을 연결한 PC 만), Codex 는 `codexCredits`(`balance` 숫자, `unlimited`). 없으면 필드 생략. 앱은 같은 계정 카드의 PC 중 그 필드를 보낸 가장 최근 쿼터에서 따로 고른다 |
+| `providers[].quota` | 다중 PC 동기화와 같은 `UsageSyncQuotaSnapshot`(사용률은 0~1 비율). Antigravity 는 `paidTierName`·`tierName`, `aiCredits`·`aiCreditsMinimum`, `models[].groupName`·`groupDescription` 을 함께 싣고 앱은 그룹별 헤더·모델 요약·크레딧 잔액을 표시한다. 창 길이(#272): OpenCode `openCode.{rolling,weekly,monthly}.windowMinutes`(300·10080·리셋 한 달 전부터의 분)와 Antigravity `models[].windowMinutes`(창 이름·버킷 꼬리로 PC 가 정한 값, 모르면 생략)를 PC 의 시간선 규칙 그대로 싣고, 앱은 이 값을 쓴다 — 없으면(예전 PC) 앱이 같은 규칙으로 추론한다. 크레딧(#365, 휴대폰 피드에만): Claude 는 `consoleCredits`(`remainingMinor`·`grantedMinor` 통화 최소 단위, `exponent` 소수 자릿수, `currency`, `expiresAt`·`grantedAt` — Console 을 연결한 PC 만), Codex 는 `codexCredits`(`balance` 숫자, `unlimited`). 없으면 필드 생략. 앱은 같은 계정 카드의 PC 중 그 필드를 보낸 가장 최근 쿼터에서 따로 고른다 |
 | `providers[].today` | 오늘 이 PC의 토큰·세션·요청 수와 그 PC의 현지 날짜 `date`(없으면 생략). 앱은 휴대폰의 오늘 날짜와 같은 것만 더함 — 밤새 꺼진 PC의 어제 합계가 섞이지 않게 |
 
 ## 앱 푸시 알림 (#222, Homebase M-19·M-21·M-25)
@@ -117,6 +117,8 @@ QR로 PC를 연결하면 알림도 함께 연결됩니다. 토픽 이름을 정�
 3. PC는 알림마다 RFC 8291(`aes128gcm`)로 암호화해 엔드포인트로 POST합니다. 중계 서버(ntfy.sh)는 암호문만 봅니다. `TTL` 86400초, `Urgency`는 경고·심각이면 `high`.
    - 429: `Retry-After`(기본 60초, 최대 1시간) 동안 그 엔드포인트를 쉼. 404·410: 구독 삭제(앱이 다음 연결 때 다시 등록).
    - 같은 엔드포인트를 가진 다른 기기 항목은 같은 휴대폰의 옛 페어링이므로 철회합니다(알림 중복 방지).
+   - PC 는 공인 호스트로만 보냅니다(#340, SSRF 방지): 엔드포인트가 로컬·사설 주소(`localhost`·`.local`·`.internal`, 사설·CGNAT·링크 로컬 IP)면 등록을 `400 push_host_not_allowed` 로 거부하고(v1.72.13~v1.77.0 PC 는 `invalid_subscription` + 메시지 `Endpoint host is not allowed.`), 앱은 두 응답 모두 "사설망의 자체 호스팅 푸시 서버로는 보내지 않음, 공개 서버를 쓰라" 는 안내로 알림 설정에 보입니다. 보낼 때도 DNS 를 푼 실제 접속 IP 를 다시 검사합니다(이름이 사설 IP 로 풀리면 거부).
+   - 시스템 프록시(#344): 프록시를 거치면 PC 가 직접 닿는 곳은 프록시라, 그 연결이 OS 에 설정된 프록시와 호스트·포트가 같을 때만 프록시 자체(사내 10.x 등)는 허용하고 **목적지 호스트**를 같은 규칙으로 검사합니다. 목적지를 이 PC 에서 풀 수 없거나 사설 IP 로 풀리면 프록시에 연결하지 않습니다.
 4. **기존 ntfy 토픽 이전**: 앱 푸시를 등록한 휴대폰이 있으면 PC는 평문 토픽으로 보내지 않습니다. 앱 푸시가 모두 실패했거나 등록된 휴대폰이 없을 때만 토픽으로 보냅니다(iOS·앱 미설치 호환). 휴대폰이 그 범주를 껐으면 토픽으로도 보내지 않습니다.
 
 복호화된 메시지([`push-message.v1.json`](mobile-protocol/push-message.v1.json)):
@@ -132,6 +134,8 @@ QR로 PC를 연결하면 알림도 함께 연결됩니다. 토픽 이름을 정�
 | `clickUrl` | 날씨 알림의 예보 링크(https만) |
 | `ts` | 생성 시각 |
 | `provider`, `accountHash`, `accountLabel` | 어느 계정의 알림인지(#262). 사용량 피드의 `providers[].provider`·`accountHash`·`accountLabel`과 같은 값(계정 키를 모르면 `device` 해시). 날씨·테스트 알림과 예전 PC에는 없음. `accountLabel`이 없는 계정(이름을 모르는 Codex, OpenCode·Antigravity)은 PC 이름으로 보임 |
+| `replaceKey` | 선택(#265). 같은 계정(`accountHash`, 없으면 `pcId`)·같은 키의 알림은 앱이 알림창에서 앞의 것을 바꿔 씀(Android 알림 tag). 지금은 사용량 알림만 `usage\|<서비스>\|<창>`(예: `usage\|claude\|short`) — 50→75→90% 가 한 줄로 남습니다. 알림센터 기록은 따로 남음 |
+| `resetAt`, `depletionAt` | 선택(#265). 본문에 적은 초기화·예상 소진 시각을 **PC 현지 오프셋**을 붙인 ISO 8601로(예: `2026-11-14T15:30:00+09:00`). 사용량 알림은 본문이 리셋 시각을 적었을 때만 `resetAt`, 조기 소진 알림은 둘 다. 앱은 그 시각의 자기 시간대 오프셋이 다를 때만(출장 등) 본문을 자기 시간대·언어로 다시 만들고(`PushLocalTime`), 같으면 PC 본문을 그대로 씁니다. 예전 앱·예전 PC 는 PC 본문 그대로 |
 
 앱은 알림 보조 문구와 알림센터에 `accountLabel`을, 없으면 `pcName`을 보입니다 — 같은 계정을 여러 PC가 보면 중복 제거 뒤 남는 PC 이름은 먼저 도착한 쪽일 뿐이라 계정이 더 정확합니다. `provider`가 있으면 알림 강조색을 그 서비스 색으로 칠합니다.
 계정 필드는 종단 암호화되는 앱 푸시에만 싣고, 평문 ntfy 토픽에는 넣지 않습니다.

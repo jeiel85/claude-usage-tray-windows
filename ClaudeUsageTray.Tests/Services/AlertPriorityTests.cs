@@ -15,7 +15,8 @@ public class AlertPriorityTests
         public bool HasTargets => true;
 
         public Task<AppPushResult> SendAsync(string category, string title, string? body, int ntfyPriority, string? eventKey,
-            TimeSpan eventTolerance, string? clickUrl, PushAccount? account = null, CancellationToken ct = default)
+            TimeSpan eventTolerance, string? clickUrl, PushAccount? account = null, PushDetail? detail = null,
+            CancellationToken ct = default)
         {
             Sent.Add((category, PushPriority.FromNtfy(ntfyPriority)), ct);
             return Task.FromResult(AppPushResult.Delivered);

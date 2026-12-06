@@ -406,14 +406,17 @@ public partial class OpenCodeViewModel : ObservableObject
     }
 
     internal static (double? Rolling, double? Weekly, double? Monthly) CalculateTimeProgress(
-        OpenCodeWebUsage usage, DateTimeOffset now)
-    {
-        var monthlyStart = usage.Monthly.ResetAt.AddMonths(-1);
-        return (
-            UsageCalculator.TimeProgress(usage.Rolling.ResetAt, TimeSpan.FromHours(5), now),
-            UsageCalculator.TimeProgress(usage.Weekly.ResetAt, TimeSpan.FromDays(7), now),
-            UsageCalculator.TimeProgress(usage.Monthly.ResetAt, usage.Monthly.ResetAt - monthlyStart, now));
-    }
+        OpenCodeWebUsage usage, DateTimeOffset now) =>
+        (UsageCalculator.TimeProgress(usage.Rolling.ResetAt, RollingWindowLength, now),
+            UsageCalculator.TimeProgress(usage.Weekly.ResetAt, WeeklyWindowLength, now),
+            UsageCalculator.TimeProgress(usage.Monthly.ResetAt, MonthlyWindowLength(usage.Monthly.ResetAt), now));
+
+    // 세 창의 길이. 시간선(위)과 휴대폰 피드의 windowMinutes(#272)가 같은 값을 쓴다.
+    internal static readonly TimeSpan RollingWindowLength = TimeSpan.FromHours(5);
+    internal static readonly TimeSpan WeeklyWindowLength = TimeSpan.FromDays(7);
+
+    /// <summary>월간 창은 리셋 한 달 전부터 리셋까지 — 달에 따라 28~31일.</summary>
+    internal static TimeSpan MonthlyWindowLength(DateTimeOffset resetAt) => resetAt - resetAt.AddMonths(-1);
 
     partial void OnHasWebQuotaChanged(bool value)
     {
