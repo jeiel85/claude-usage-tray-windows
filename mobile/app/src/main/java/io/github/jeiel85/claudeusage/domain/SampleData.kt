@@ -101,7 +101,7 @@ object SampleData {
     }
 
     /** A current PC version: an old one would put the "update this PC" notice on every sample row. */
-    internal const val SAMPLE_PC_VERSION = "1.77.0"
+    internal const val SAMPLE_PC_VERSION = "1.78.0"
     private const val MINUTE = 60_000L
     private const val HOUR = 60 * MINUTE
     private const val DAY = 24 * HOUR

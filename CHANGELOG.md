@@ -3,6 +3,66 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.78.0] - 2026-12-06
+
+<!-- ko -->
+하드닝 이슈 일괄 대응 — 열려 있던 하드닝 후보 28건의 항목을 모두 확인해 고치거나 근거와 함께 정리했습니다.
+
+### 추가
+- 설정 > 트레이에 **OpenCode 사용량 연결·다시 로그인·연결 해제** 줄을 추가했습니다(계정 전환용) (#118).
+- 세션 목록에서 잘린 세션을 "+N개 더" 툴팁으로 볼 수 있고, 툴팁에서 **세션 제목을 숨기는 설정**이 생겼습니다 (#145).
+- 휴대폰 설정 > 화면에 막대 위 흰 시간 마커가 무엇인지 설명을 넣었고, TalkBack 이 게이지를 "42% 사용, 기간의 60% 지남" 처럼 읽습니다 (#272).
+
+### 개선
+- **업데이트**: 자리를 비운 사이에 새 버전이 나오면 자동 설치 카운트다운이 뜹니다. 대화상자를 건드리면 카운트다운이 멈추고, 다운로드 중에도 취소할 수 있습니다. 다른 버전으로 바꿔도 이 버전이 모르는 설정이 지워지지 않습니다 (#89 #97).
+- **알림**: 사용 제한 알림에 풀리는 시각이 나옵니다. 휴대폰 알림의 초기화 시각은 휴대폰 시간대로 표시하고, 같은 창의 50→75→90% 알림은 쌓이지 않고 한 줄로 바뀝니다 (#265).
+- 앱을 다시 켠 직후 API 가 막혀 있어도 마지막 Claude 사용량이 보이고, 복사해 온 세션 기록도 오늘 사용량에 셉니다. Claude 요금제를 바꾸면 다시 로그인하지 않아도 배지가 따라 바뀝니다 (#99 #149).
+- 설정 창·휴대폰 연결 창이 낮은 화면에서도 작업 영역 안에 들어오고(QR 이 스크롤 없이 보임), 슬라이더를 끄는 동안 저장이 반복되지 않습니다 (#97 #253).
+- **동기화**: 바뀐 것 없는 빈 스냅샷은 덜 쓰고, Codex·Antigravity 계정 식별자로 다른 계정 값이 섞이지 않게 하며, 시간대가 다른 PC 의 값도 읽고, 공급자별 동기화 실패를 상태 줄에 보입니다. 다른 PC 에서 받은 Claude 추가 사용 문구가 이 PC 언어를 따릅니다 (#113 #158 #344 #353).
+- **Console 크레딧**: 새로 읽으면 휴대폰에 바로 반영하고, 일시 실패에도 마지막 값을 유지합니다. 응답 형식이 바뀌면 설정에 안내하고, 기간이 섞인 시간선은 숨깁니다. 팝업에서 다시 연결이 실패하면 이유를 보이고, 로그인 창이 떠 있는 동안 팝업이 닫히지 않습니다 (#356 #361).
+- OpenCode 로컬 DB 형식이 바뀌면 "오늘 사용 없음" 대신 형식 변화 안내를 보입니다 (#115).
+- 휴대폰이 OpenCode·Antigravity 시간선 길이를 PC 가 보낸 값으로 그립니다(예전 PC 는 지금처럼 추론) (#272).
+- 휴대폰 앱이 앞으로 PC 가 낼 더 작은 페어링 QR(가장 촘촘한 경우 QR 버전 23 → 15)을 미리 읽습니다. PC 는 옛 휴대폰 앱을 위해 아직 지금 QR 을 냅니다 (#253).
+- 휴대폰 앱: 글자 대비를 높였고, 큰 글꼴이나 긴 금액에서 이름·칩·글자가 잘리던 곳을 고쳤습니다. 하루 넘게 소식이 없는 PC 의 크레딧은 카드에 표시하지 않습니다 (#246 #363 #367).
+- 휴대폰 자동 업데이트: 앱을 보고 있어 미뤄진 설치는 앱을 닫을 때 다시 시도하고, 남은 설치 세션을 정리하며, 마지막 자동 설치 결과를 설정에 보여 줍니다 (#283).
+- 휴대폰 앱 빌드를 Android Gradle Plugin 8.13 으로 올려 API 36 을 공식 지원하는 조합으로 빌드하고, Play 번들에 네이티브 디버그 기호를 넣었습니다. 릴리스 워크플로가 Play 번들의 패키지명·targetSdk·권한을 검사합니다 (#280).
+
+### 수정
+- 사내 프록시를 쓰는 PC 에서 휴대폰 푸시 발송이 막히던 문제를 고쳤습니다. 사설망 푸시 서버(자체 호스팅 ntfy 등)는 여전히 거부하지만, 휴대폰 알림 설정에 그 이유가 보입니다 (#344).
+- 늦게 도착한 알림이 바뀐 PC 이름을 예전 이름으로 되돌리지 않습니다 (#274).
+- Play 스토어가 없는 기기에서 휴대폰 '지금 확인' 이 "잠시 뒤 다시" 를 반복하지 않습니다 (#250 #288).
+- 휴대폰 앱의 PC 권장 버전을 1.76.1 로 올렸습니다(그보다 옛 PC 에는 업데이트 안내가 뜹니다).
+<!-- /ko -->
+
+<!-- en -->
+Hardening sweep — every item of the 28 open hardening-candidate issues was checked and either fixed or closed with its reason.
+
+### Added
+- Settings > Tray has an **OpenCode usage connect / sign in again / disconnect** row, for switching accounts (#118).
+- Sessions cut from the list show in a "+N more" tooltip, and a new setting **hides session titles** in tooltips (#145).
+- Phone Settings > Display explains the white time marker on the bars, and TalkBack reads a gauge as "42% used, 60% of the period elapsed" (#272).
+
+### Improved
+- **Updates**: a new version found while you are away opens the auto-install countdown. Touching the dialog stops the countdown, and a download can be cancelled. Switching to another version no longer drops settings that version does not know (#89 #97).
+- **Alerts**: rate-limit alerts say when the limit lifts. Phone alerts show reset times in the phone's time zone, and the 50→75→90% alerts of one window replace each other instead of piling up (#265).
+- The last Claude usage shows right after a restart even while the API is blocked, and copied-in session logs count toward today. The plan badge follows a Claude plan change without signing in again (#99 #149).
+- The settings and phone-connect windows fit short screens (the QR shows without scrolling), and dragging a slider no longer saves on every step (#97 #253).
+- **Sync**: unchanged empty snapshots are written less often, Codex and Antigravity account ids keep other accounts' values apart, PCs in other time zones are read, and per-provider sync failures show in the status line. Claude extra-usage text received from another PC follows this PC's language (#113 #158 #344 #353).
+- **Console credits**: a fresh read reaches the phone right away and the last value survives a temporary failure. A changed response format is reported in settings, and a timeline mixing periods is hidden. A failed reconnect from the popup says why, and the popup stays open while the sign-in window is up (#356 #361).
+- A changed OpenCode local database format shows a notice instead of "no usage today" (#115).
+- The phone draws OpenCode and Antigravity timelines with the window lengths the PC sends (older PCs: inferred as before) (#272).
+- The phone app already reads the smaller pairing QR a later PC will show (densest case: QR version 23 → 15). PCs keep showing today's QR for older phone apps (#253).
+- Phone app: higher text contrast, and names, chips and text no longer clip with large fonts or long amounts. Credits from a PC silent for over a day are not shown (#246 #363 #367).
+- Phone auto-update: an install postponed because the app was on screen retries when you leave it, leftover install sessions are cleaned up, and settings show the last auto-install result (#283).
+- The phone app builds with Android Gradle Plugin 8.13, a combination that officially supports API 36, and the Play bundle carries native debug symbols. The release workflow checks the Play bundle's package, targetSdk and permissions (#280).
+
+### Fixed
+- Phone push from a PC behind a corporate proxy no longer fails. Push servers on a private network (self-hosted ntfy and the like) are still refused, and the phone's alert settings now say why (#344).
+- A late alert no longer turns a renamed PC back to its old name (#274).
+- On devices without the Play Store, the phone's "Check now" no longer keeps saying "try again later" (#250 #288).
+- The phone app's recommended PC version is now 1.76.1 (older PCs get an update notice).
+<!-- /en -->
+
 ## [1.77.0] - 2026-12-05
 
 <!-- ko -->
