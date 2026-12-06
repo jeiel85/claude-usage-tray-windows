@@ -2393,6 +2393,20 @@ namespace ClaudeUsageTray.ViewModels;
         return (todaySnapshots, pool);
     }
 
+    /// <summary>
+    /// 할당량 후보 풀(오늘 + PC 동기화의 어제·내일)에 공유 폴더의 어제·내일 날짜 스냅샷을 더한다. 할당량 선택
+    /// (<see cref="UsageSyncService.SelectQuotaCandidates"/>)은 폴더의 옆 날짜를 스스로 읽지만, 크레딧·추가 한도 선택은 이 목록만 본다.
+    /// </summary>
+    private IEnumerable<UsageSyncSnapshot> AdjacentDatePool(string provider, DateOnly today, IReadOnlyList<UsageSyncSnapshot> quotaPool) =>
+        WithAdjacentFolderDates(_usageSync, SyncFolderOrEmpty, provider, today, quotaPool);
+
+    /// <summary>폴더가 없으면(빈 문자열) 풀 그대로 — <see cref="UsageSyncService.ReadSnapshots"/> 가 빈 경로면 아무것도 읽지 않는다.</summary>
+    internal static IEnumerable<UsageSyncSnapshot> WithAdjacentFolderDates(
+        UsageSyncService sync, string syncFolder, string provider, DateOnly today, IReadOnlyList<UsageSyncSnapshot> pool) =>
+        pool
+            .Concat(sync.ReadSnapshots(syncFolder, provider, null, today.AddDays(-1)).Snapshots)
+            .Concat(sync.ReadSnapshots(syncFolder, provider, null, today.AddDays(1)).Snapshots);
+
     private TimeSpan UsageSyncApiTtl =>
         TimeSpan.FromMinutes(Math.Clamp(UsageSyncApiSnapshotTtlMinutes, 1, 60));
 
@@ -2502,7 +2516,8 @@ namespace ClaudeUsageTray.ViewModels;
                     ? _usageSync.SelectQuotaCandidates(
                         SyncFolderOrEmpty, provider, null, today, quotaPool, UsageSyncQuotaTtl(provider), accountIdHash)
                     : UsageSyncQuotaCandidates.None,
-                [.. todaySnapshots.Where(s => UsageSyncService.IsSameAccountOrUnknown(s, accountIdHash))]);
+                // 크레딧·추가 한도도 계정 단위라 할당량처럼 어제·내일 날짜 값까지 본다 — 시간대가 다른 PC 가 보낸 값(#158, PR #368 리뷰).
+                [.. AdjacentDatePool(provider, today, quotaPool).Where(s => UsageSyncService.IsSameAccountOrUnknown(s, accountIdHash))]);
         }
         catch (Exception ex)
         {

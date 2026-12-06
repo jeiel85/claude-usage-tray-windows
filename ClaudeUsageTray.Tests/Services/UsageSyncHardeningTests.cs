@@ -275,6 +275,29 @@ public sealed class UsageSyncHardeningTests : IDisposable
         Assert.Equal(9m, written.Quota.CodexCredits!.Balance);
     }
 
+    // 날짜가 이미 바뀐 시간대의 PC 가 쓴 크레딧(내일 날짜 폴더)도 받는 PC 가 고른다(#158, PR #368 리뷰).
+    [Fact]
+    public void CreditsFromAPcOnTheNextLocalDate_AreSelected()
+    {
+        var now = Local(24, 12, 0);
+        var today = DateOnly.FromDateTime(now.LocalDateTime);
+        var ahead = CreateService("pc-ahead", now);
+        var snapshot = ahead.CreateSnapshot(UsageProviderKind.Codex, null,
+            new UsageSyncQuotaSnapshot { HasData = false, ObservedAtUtc = now, CodexCredits = new UsageSyncCodexCredits { Balance = 11m } },
+            new UsageSyncLocalTotals());
+        snapshot.LocalDate = today.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        ahead.WriteSnapshot(SyncRoot, snapshot);
+
+        var reader = CreateService("pc-here", now);
+        var todayOnly = reader.ReadSnapshots(SyncRoot, UsageProviderKind.Codex, null, today).Snapshots;
+        var pool = MainViewModel.WithAdjacentFolderDates(reader, SyncRoot, UsageProviderKind.Codex, today, todayOnly).ToList();
+
+        var local = new ProviderUsageSnapshot { DataSource = "log" };
+        Assert.Null(MainViewModel.SelectCodexCredits(local, todayOnly, now));
+        Assert.Equal(11m, MainViewModel.SelectCodexCredits(local, pool, now)!.Balance);
+        Assert.Empty(MainViewModel.WithAdjacentFolderDates(reader, "", UsageProviderKind.Codex, today, []));
+    }
+
     private static UsageSyncSnapshot SnapshotWithCredits(DateTimeOffset observedAt, decimal balance) => new()
     {
         ObservedAtUtc = observedAt,
