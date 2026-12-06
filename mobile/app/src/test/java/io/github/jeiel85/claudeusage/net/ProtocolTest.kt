@@ -71,6 +71,8 @@ class ProtocolTest {
         assertEquals(10080, codex.quota!!.gauges[1].windowMinutes)
         assertNull(codex.today)
         assertEquals(CodexCredits(12.5, unlimited = false), codex.quota!!.codexCredits)
+        assertEquals(ms("2026-11-14T03:00:00+00:00"), codex.quota!!.creditsObservedAtMs)
+        assertNull(q.creditsObservedAtMs) // field omitted when the PC has no credit read time
         assertNull(codex.quota!!.consoleCredits)
 
         val antigravity = s.providers[2]

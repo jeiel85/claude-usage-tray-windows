@@ -206,6 +206,25 @@ class AccountAggregatorTest {
     }
 
     /**
+     * A PC whose quota read failed keeps its older quota but sends credits it just read: those credits are newer than
+     * another PC's, even though that PC's quota is newer (PC backlog, PR #368 review).
+     */
+    @Test
+    fun credits_are_compared_by_when_they_were_read() {
+        val fresh = CodexCredits(3.0, unlimited = false)
+        val older = CodexCredits(8.0, unlimited = false)
+        val cards = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = listOf(
+            pc("p1", "KEPT", usage(hashA, now - 10_000,
+                quota(0.30, now - 7_200_000).copy(codexCredits = fresh, creditsObservedAtMs = now - 10_000))),
+            pc("p2", "OTHER", usage(hashA, now - 3_600_000,
+                quota(0.35, now - 3_600_000).copy(codexCredits = older, creditsObservedAtMs = now - 3_600_000))),
+        ))
+        val card = cards.single()
+        assertEquals("OTHER", card.quotaFromPcName)
+        assertEquals(fresh, card.codexCredits)
+    }
+
+    /**
      * #367: a PC that stopped sending Console credits (disconnected) and then went off leaves a cached snapshot that
      * still carries them. Nothing newer replaces that value, so past a day it is dropped instead of shown for ever.
      */

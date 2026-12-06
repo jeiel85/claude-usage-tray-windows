@@ -122,6 +122,13 @@ public sealed class UsageSyncQuotaSnapshot
     /// </summary>
     public UsageSyncCodexCredits? CodexCredits { get; set; }
 
+    /// <summary>
+    /// 크레딧(<see cref="ConsoleCredits"/>·<see cref="CodexCredits"/>)을 이 PC 가 읽은 시각(UTC). 할당량 조회가 실패해 크레딧만 새로 읽힌
+    /// 스냅샷을 직전 할당량에 이으면 <see cref="ObservedAtUtc"/> 는 옛 할당량 시각이라, 받는 쪽은 크레딧을 고를 때 이 시각을 먼저 본다
+    /// (여러 PC 중 가장 최근 크레딧). 크레딧이 없거나 이 필드가 없던 버전이 올린 스냅샷이면 null — 그때는 <see cref="ObservedAtUtc"/>.
+    /// </summary>
+    public DateTimeOffset? CreditsObservedAtUtc { get; set; }
+
     /// <summary>얕은 복사 — 배열·하위 객체는 함께 쓴다(이 타입을 다루는 코드는 그것들을 고치지 않고 새로 만든다).</summary>
     public UsageSyncQuotaSnapshot ShallowCopy() => (UsageSyncQuotaSnapshot)MemberwiseClone();
 
@@ -138,6 +145,8 @@ public sealed class UsageSyncQuotaSnapshot
         var copy = ShallowCopy();
         copy.ConsoleCredits = incoming.ConsoleCredits ?? ConsoleCredits;
         copy.CodexCredits = incoming.CodexCredits ?? CodexCredits;
+        // 새 크레딧의 시각을 따른다 — 직전 쿼터의 할당량 시각을 물려받으면 방금 읽은 크레딧이 옛 값처럼 보인다.
+        copy.CreditsObservedAtUtc = incoming.CreditsObservedAtUtc ?? CreditsObservedAtUtc;
         return copy;
     }
 }

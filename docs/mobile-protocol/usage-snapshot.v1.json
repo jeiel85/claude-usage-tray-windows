@@ -87,7 +87,8 @@
         "codexCredits": {
           "balance": 12.5,
           "unlimited": false
-        }
+        },
+        "creditsObservedAtUtc": "2026-11-14T03:00:00+00:00"
       }
     },
     {
