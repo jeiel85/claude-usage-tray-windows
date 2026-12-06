@@ -801,6 +801,125 @@ public class CodexUsageMonitorTests
         Assert.False(MainViewModel.IsPaidCodexSubscription(snapshot.PlanType));
     }
 
+    // #86: 리셋 시각이 FromUnixTimeSeconds 범위를 넘으면(백엔드가 밀리초로 바꾸는 등) 예외로 응답 전체가 버려지고
+    // 로컬 로그로 폴백했다. 그 필드만 "없음" 이고 사용률·창 길이는 그대로 읽어야 한다.
+    [Fact]
+    public void ParseDirectApiUsage_OutOfRangeResetAt_SkipsOnlyThatField()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var resetMs = now.AddHours(2).ToUnixTimeMilliseconds();
+        using var doc = JsonDocument.Parse($$"""
+        {
+            "rate_limit": {
+                "primary_window": { "used_percent": 42, "limit_window_seconds": 18000, "reset_at": {{resetMs}} },
+                "secondary_window": { "used_percent": 8, "limit_window_seconds": 604800, "reset_at": 9223372036854775807 }
+            }
+        }
+        """);
+
+        var snapshot = CodexUsageMonitor.ParseDirectApiUsage(doc.RootElement, now);
+
+        Assert.NotNull(snapshot);
+        Assert.Equal(0.42, snapshot!.ShortUsagePercent, 3);
+        Assert.Equal(300, snapshot.ShortWindowMinutes);
+        Assert.Null(snapshot.ShortResetAt);
+        Assert.Equal(0.08, snapshot.LongUsagePercent, 3);
+        Assert.Null(snapshot.LongResetAt);
+    }
+
+    // #86: 로그 줄도 같다 — 범위를 넘는 resets_at 때문에 줄 전체(토큰 합계 포함)가 버려지지 않는다.
+    [Fact]
+    public void LocalLog_OutOfRangeResetsAt_KeepsTokensAndWindow()
+    {
+        var root = CreateTempCodexRoot();
+        try
+        {
+            var dir = Path.Combine(root, "s");
+            Directory.CreateDirectory(dir);
+            File.WriteAllLines(Path.Combine(dir, "rollout-today-ms.jsonl"), new[]
+            {
+                TokenCountLine(MakeTodayLocalIsoUtc(9, 0), input: 1000, cached: 0, output: 10, reasoning: 0,
+                    total: 1010, primaryPercent: 30.0, primaryWindowMinutes: 300, secondaryJson: "null",
+                    primaryResetsAt: DateTimeOffset.UtcNow.AddHours(2).ToUnixTimeMilliseconds()),
+            });
+
+            var monitor = new CodexUsageMonitor();
+            // 추정 리셋(9:00 + 300분)이 아직 남은 시각으로 고정한다 — 지난 창은 버려진다.
+            var snap = monitor.GetTodaySnapshot(root, new DateTimeOffset(DateTime.Today.AddHours(10)));
+
+            Assert.Equal(1000, snap.TotalInputTokens);
+            Assert.Equal(0.30, snap.ShortUsagePercent, 3);
+            Assert.Equal(300, snap.ShortWindowMinutes);
+            Assert.True(snap.IsShortResetEstimated); // 리셋 시각을 모르면 첫 활동 + 창 길이로 추정
+            Assert.Equal(0, monitor.SkippedLinesLastScan);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    // #86: 시각·type 이 문자열이 아니어도(숫자 epoch 등) 예외로 줄이 "깨진 줄" 이 되지 않는다. 시각을 모르는 줄은 차분의
+    // 기준으로 쓰지 않으므로 그 줄의 증가분은 다음 줄에 실려 오늘 사용량으로 그대로 세어진다(1000 → ? → 1500 = 1500).
+    [Fact]
+    public void LocalLog_NonStringTimestampOrType_IsNotAFailure_AndKeepsTheDelta()
+    {
+        var root = CreateTempCodexRoot();
+        try
+        {
+            var dir = Path.Combine(root, "s");
+            Directory.CreateDirectory(dir);
+            var epoch = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            File.WriteAllLines(Path.Combine(dir, "rollout-today-numericts.jsonl"), new[]
+            {
+                TokenCountLine(MakeTodayLocalIsoUtc(9, 0), input: 1000, cached: 0, output: 10, reasoning: 0,
+                    total: 1010, primaryPercent: 10.0, primaryWindowMinutes: 300, secondaryJson: "null"),
+                $$$"""{"timestamp":{{{epoch}}},"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1200,"cached_input_tokens":0,"output_tokens":15,"reasoning_output_tokens":0,"total_tokens":1215}},"rate_limits":null}}""",
+                """{"timestamp":"2026-01-01T00:00:00Z","type":7,"payload":"x"}""",
+                """{"timestamp":"2026-01-01T00:00:00Z","type":"event_msg","payload":["token_count"]}""",
+                TokenCountLine(MakeTodayLocalIsoUtc(9, 20), input: 1500, cached: 0, output: 20, reasoning: 0,
+                    total: 1520, primaryPercent: 12.0, primaryWindowMinutes: 300, secondaryJson: "null"),
+            });
+
+            var monitor = new CodexUsageMonitor();
+            var snap = monitor.GetTodaySnapshot(root);
+
+            Assert.Equal(1500, snap.TotalInputTokens);
+            Assert.Equal(20, snap.TotalOutputTokens);
+            Assert.Equal(0, monitor.SkippedLinesLastScan);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    // #86: 정말 읽지 못한 줄(JSON 이 아닌 줄)은 예전처럼 건너뛰되 세어 둔다 — 형식 변화로 줄마다 버려지면 진단 로그로 보인다.
+    // 세는 수는 캐시한 파일까지 포함한 "지금 로그 전체" 기준이라, 다시 읽지 않은 갱신에서도 같다.
+    [Fact]
+    public void LocalLog_MalformedLines_AreCounted_AndOtherLinesStillSum()
+    {
+        var root = CreateTempCodexRoot();
+        try
+        {
+            var dir = Path.Combine(root, "s");
+            Directory.CreateDirectory(dir);
+            File.WriteAllLines(Path.Combine(dir, "rollout-today-malformed.jsonl"), new[]
+            {
+                TokenCountLine(MakeTodayLocalIsoUtc(9, 0), input: 1000, cached: 0, output: 10, reasoning: 0,
+                    total: 1010, primaryPercent: 10.0, primaryWindowMinutes: 300, secondaryJson: "null"),
+                "{\"timestamp\":\"broken",
+                "not json at all",
+                TokenCountLine(MakeTodayLocalIsoUtc(9, 20), input: 1500, cached: 0, output: 20, reasoning: 0,
+                    total: 1520, primaryPercent: 12.0, primaryWindowMinutes: 300, secondaryJson: "null"),
+            });
+
+            var monitor = new CodexUsageMonitor();
+            var first = monitor.GetTodaySnapshot(root);
+            Assert.Equal(1500, first.TotalInputTokens);
+            Assert.Equal(2, monitor.SkippedLinesLastScan);
+
+            monitor.GetTodaySnapshot(root);
+            Assert.Equal(0, monitor.FilesReadLastScan); // 캐시에서 왔어도
+            Assert.Equal(2, monitor.SkippedLinesLastScan); // 같은 수
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     /// <summary>서명 없는 표시용 id_token 을 만들어 auth.json 형태로 저장한다(payload 만 base64url).</summary>
     private static void WriteAuthFile(string authPath, string authClaimJson) =>
         File.WriteAllText(authPath, "{\"tokens\":{\"id_token\":\"" + IdToken(authClaimJson) + "\"}}");

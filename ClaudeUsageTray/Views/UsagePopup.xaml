@@ -1272,6 +1272,11 @@
                         <TextBlock Text="{Binding LblCodexNoUsage}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"
                                    Visibility="{Binding IsCodexUsageEmpty, Converter={StaticResource BoolToVisibility}}"/>
 
+                        <!-- 조회 실패 사유(세션 폴더 없음·읽기 예외 등, #86) — 예전에는 트레이 "사용 불가" 와 ⚠ 시각만 보이고 팝업은
+                             "사용 기록 없음" 처럼 보였다. Claude·OpenCode 섹션과 같은 오류 줄. -->
+                        <TextBlock x:Name="CodexErrorText" Text="{Binding CodexErrorMessage}" Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding CodexHasError, Converter={StaticResource BoolToVisibility}}"/>
+
                         <!-- 오늘의 토큰 3타일 — Codex 는 cache write 개념이 없어 항상 "—" 이므로 표시하지 않는다(빈 타일이 스크롤만 늘리는 것을 방지).
                              게이지 영역과는 선 없이 여백으로 나눈다 — 선이 빈 게이지 트랙과 같은 색이라 바로 위 줄의 막대로 읽혔다(#354, UI_GUIDELINES 구분선 규칙). -->
                         <UniformGrid Columns="3" Rows="1" Margin="0,14,0,0"

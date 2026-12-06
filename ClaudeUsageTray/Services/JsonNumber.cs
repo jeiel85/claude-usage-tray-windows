@@ -28,6 +28,20 @@ internal static class JsonNumber
         return TryGetNumber(element, name, out var number) && number.TryGetDecimal(out value);
     }
 
+    /// <summary>
+    /// 유닉스 초(epoch seconds) 시각. 0·음수는 "시각 없음" 이고(1970-01-01 로 읽으면 시간선이 100% 경과로 박힌다),
+    /// <see cref="DateTimeOffset.FromUnixTimeSeconds"/> 가 받는 범위를 넘으면(백엔드가 밀리초로 바꾸는 등) 예외 대신 false 다(#86).
+    /// </summary>
+    public static bool TryReadUnixSeconds(JsonElement element, string name, out DateTimeOffset value)
+    {
+        value = default;
+        if (!TryReadInt64(element, name, out var seconds) || seconds <= 0 || seconds > MaxUnixSeconds) return false;
+        value = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return true;
+    }
+
+    private static readonly long MaxUnixSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
     // 객체가 아닌 요소에서 TryGetProperty 를 불러도 같은 예외가 나므로 그것도 함께 거른다.
     private static bool TryGetNumber(JsonElement element, string name, out JsonElement number)
     {

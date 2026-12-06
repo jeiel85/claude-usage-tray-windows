@@ -431,7 +431,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             if (tranche.TryGetProperty(name, out var amount) && amount.ValueKind == JsonValueKind.Object
                 && amount.TryGetProperty("credits", out var creditsAmount) && creditsAmount.ValueKind == JsonValueKind.Object
-                && creditsAmount.TryGetProperty("exponent", out var exp) && exp.TryGetInt32(out var value)
+                // TryGetInt32 는 숫자가 아닌 값(null·문자열)에서 예외를 던진다 — 그러면 크레딧 읽기 전체가 실패한다(#86).
+                && JsonNumber.TryReadInt32(creditsAmount, "exponent", out var value)
                 && value is >= 0 and <= 6)
                 return value;
         }
