@@ -114,6 +114,21 @@ public class PeerSyncTests : IDisposable
         Assert.Null(PeerSyncClient.ParseOffer("hello"));
     }
 
+    [Fact]
+    public void CompactSyncCodeReadsAsTheSameOffer()
+    {
+        // 압축 QR(#253) 로 바뀐 PC 의 동기화 코드도 이 버전이 읽는다 — 경로 검사(IsValidEndpoint)도 v1 과 똑같이 거친다.
+        var v1 = PeerSyncClient.ParseOffer(PairingLink.Build(MobileProtocolFixtures.Offer()));
+        var compact = PeerSyncClient.ParseOffer(PairingLink.BuildCompact(MobileProtocolFixtures.Offer()));
+        Assert.NotNull(compact);
+        Assert.Equal(CompactOffer.Marker, compact!.Cu);
+        Assert.Equal(v1!.Code, compact.Code);
+        Assert.Equal(v1.Endpoints, compact.Endpoints);
+
+        // 압축 형식이어도 공인 IP 의 "LAN" 처럼 불변식을 어긴 경로는 버린다.
+        Assert.Null(PeerSyncClient.ParseOffer("""{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"h":"T5qKfRwrPk9aa3yNng8RIjNEVWZ3iJkAqrvM3e7_ABE","e":[["l","8.8.8.8"]]}"""));
+    }
+
     private sealed record Pc(string Name, MobileDeviceStore Store, PeerSyncHub Hub, MobileApiServer Server, PeerSyncClient Client) : IDisposable
     {
         public void Dispose()

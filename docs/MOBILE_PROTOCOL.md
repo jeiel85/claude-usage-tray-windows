@@ -65,7 +65,29 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 - 오퍼는 fragment(`#`)에만 있어 서버로 가지 않습니다. `cu: 1`이 이 앱 QR 표시입니다(Homebase QR은 `hb`).
 - 앱이 없으면 휴대폰 카메라가 [`docs/pair/`](pair/index.html) 설치 안내 페이지를 엽니다. 그 페이지의 **앱에서 열기**는 같은 내용을 `claudeusage://pair/<payload>`로 앱에 넘깁니다.
 - 링크로 열린 경우 앱은 내용을 채워 두고 사용자가 **연결**을 눌러야 페어링합니다(웹 페이지가 임의 링크를 보낼 수 있으므로).
-- 코드: 128bit, 5분, 1회용, 새 QR이 이전 것을 무효화, 5분에 10번 틀리면 잠금. 연결 창을 닫으면 코드도 버립니다.
+- 코드: 128bit, 5분, 1회용, 새 QR이 이전 것을 무효화, 5분에 10번 틀리면 잠금. 연결 창을 닫으면 코드도 버립니다. `expiresAt` 은 초 단위로 자릅니다(#253).
+
+### 압축 오퍼 `cu: 2` (#253, `docs/DECISIONS.md` D-3)
+
+같은 링크 접두어에 짧은 키의 JSON 을 담습니다([`pairing-offer.v2.json`](mobile-protocol/pairing-offer.v2.json), [`pairing-link.v2.txt`](mobile-protocol/pairing-link.v2.txt)).
+
+```
+{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["t","100.64.0.1",50000],["c","x.trycloudflare.com"]]}
+```
+
+- 경로 한 줄은 `[전송 약자, 호스트, 포트?]` — `l` LAN(TLS, 기본 47830), `t` Tailscale(평문, 47830), `c` Cloudflare(TLS, 443), `o` 루프백(평문, 47830). 포트가 기본값이면 생략합니다. 모르는 약자의 줄은 건너뜁니다.
+- LAN 인증서는 서버 하나의 것이라 모든 LAN 줄이 `h` 하나를 함께 씁니다. 압축 형식에 담을 수 없는 오퍼(LAN 인증서가 여럿 등)는 `cu: 1` 로 냅니다(`PairingLink.BuildCompact`).
+- 읽는 쪽은 줄마다 `cu: 1` 과 같은 경로 검사(휴대폰 `Endpoint.parse`, PC `PeerSyncClient.IsValidEndpoint`)를 거칩니다.
+- **지금 PC 는 QR 에 `cu: 1` 을 계속 냅니다.** v1.78.0 부터 휴대폰 앱·PC 동기화·설치 안내 페이지가 `cu: 2` 를 읽고, PC 가 `cu: 2` 로 바꾸는 시점은 D-3 의 전환 조건을 따릅니다.
+
+### 스캐너 실측 확인 (#253)
+
+`ui/PairScanActivity`·`Views/PairingQr.cs` 를 바꾸거나 PC 가 QR 형식을 바꿀 때, JVM 디코드 시험(`PairingQrTests`)에 더해 실제 카메라 경로로 한 번 읽어 본다. 에뮬레이터는 여유 램이 4 GB 이상일 때만 띄운다(전역 지침).
+
+1. PC 앱의 **휴대폰 연결** 창을 열고 QR 부분만 PNG 로 캡처한다(예: `qr.png`, 배율 100%·150% 두 장). 가장 촘촘한 경우를 보려면 LAN·Tailscale·Cloudflare 경로를 모두 켠다.
+2. `emulator -avd <AVD> -camera-back imagefile:<qr.png 절대 경로>` — 뒤 카메라가 이 이미지를 비춘다(`emulator -help-camera-back`; 3D 장면에 붙이려면 `-camera-back virtualscene -virtualscene-poster wall=<png>`).
+3. `adb install -r app-github-debug.apk` 후 앱에서 **QR 스캔**을 눌러 3초 안에 연결 확인 화면(PC 이름)이 뜨는지 본다. 같은 일을 PNG 마다 반복한다.
+4. 결과(이미지·배율·인식 여부)를 PR 에 적는다. 이 PC(램 16 GB, 여유 1 GB 안팎)에서는 대개 4단계를 CI·실기기로 넘긴다 — 실기기면 PC 화면을 그대로 비춘다.
 
 ## REST
 

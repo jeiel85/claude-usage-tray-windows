@@ -816,8 +816,9 @@ public sealed class PeerSyncClient : IDisposable
         if (json is null) return null;
         try
         {
-            var offer = JsonSerializer.Deserialize<PairingOffer>(json, MobileProtocol.Json);
-            if (offer is not { Cu: MobileProtocol.OfferMarker } || string.IsNullOrEmpty(offer.Code)
+            // 압축 오퍼(#253, cu 2)도 읽는다 — 나중에 PC 가 압축 QR 로 바꿔도 지금 버전이 동기화 코드를 읽을 수 있게.
+            var offer = CompactOffer.Read(json) ?? JsonSerializer.Deserialize<PairingOffer>(json, MobileProtocol.Json);
+            if (offer is not { Cu: MobileProtocol.OfferMarker or CompactOffer.Marker } || string.IsNullOrEmpty(offer.Code)
                 || offer.Endpoints is not { Count: > 0 })
                 return null;
             var valid = offer.Endpoints.Where(ep => IsValidEndpoint(ep, allowLoopback: true)).ToList();

@@ -10,7 +10,9 @@ namespace ClaudeUsageTray.Tests.Views;
 public class PairingQrTests
 {
     // 실제 크기의 오퍼: LAN 2개(인증서 지문 포함) + Tailscale 이름·IP + Cloudflare — 가장 촘촘한 경우.
-    private static string DenseLink() => PairingLink.Build(new PairingOffer(
+    private static string DenseLink() => PairingLink.Build(DenseOffer());
+
+    private static PairingOffer DenseOffer() => new(
         MobileProtocol.OfferMarker,
         new string('0', 32),
         "DESKTOP-ABC123",
@@ -22,7 +24,7 @@ public class PairingQrTests
             new MobileEndpoint(MobileTransport.Tailscale, "desktop-abc123.tail1a2b3c.ts.net", 47321, false),
             new MobileEndpoint(MobileTransport.Tailscale, "100.101.102.103", 47321, false),
             new MobileEndpoint(MobileTransport.Cloudflare, "quiet-river-lemon-sample.trycloudflare.com", 443, true),
-        ]));
+        ]);
 
     [Theory]
     [InlineData(117, 1.0, 3)]   // 버전 23 + 여백: 100% 에서도 칸당 3px(예전 216 DIP 칸은 1.85px)
@@ -96,6 +98,23 @@ public class PairingQrTests
                 Assert.True(pixels[y * side + x] == expected, $"({x},{y}) 픽셀이 칸 ({x / ppm},{y / ppm}) 과 다르다");
             }
         }
+    }
+
+    // 압축 오퍼(#253, docs/DECISIONS.md D-3)의 실익: 가장 촘촘한 오퍼에서 QR 버전이 얼마나 줄어드는지 고정한다.
+    // 숫자가 바뀌면 D-3 의 측정표도 고친다.
+    [Fact]
+    public void Compact_offer_needs_a_much_smaller_qr()
+    {
+        var offer = DenseOffer();
+        Assert.Equal(23, QrVersion(PairingLink.Build(offer)));
+        Assert.Equal(16, QrVersion(PairingLink.BuildCompact(offer))); // 기본이 아닌 포트(47321)라 줄마다 포트가 붙는 경우
+    }
+
+    private static int QrVersion(string text)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.L);
+        return data.Version;
     }
 
     [Fact]

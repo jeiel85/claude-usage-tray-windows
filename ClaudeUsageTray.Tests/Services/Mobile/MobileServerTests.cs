@@ -48,6 +48,17 @@ public class MobileServerTests : IDisposable
     }
 
     [Fact]
+    public void PairingExpiryIsWholeSeconds()
+    {
+        // 소수초는 QR 에 자리만 차지한다(#253). 잘라 낸 만큼(1초 미만) 수명이 짧아질 뿐 늘지는 않는다.
+        var time = new FakeTime(MobileProtocolFixtures.Now.AddTicks(1_234_567));
+        var pairing = new PairingService(new MobileDeviceStore(_dir, time), time);
+        var (_, expiresAt) = pairing.Begin();
+        Assert.Equal(0, expiresAt.Ticks % TimeSpan.TicksPerSecond);
+        Assert.Equal(MobileProtocolFixtures.Now + PairingService.CodeLifetime, expiresAt);
+    }
+
+    [Fact]
     public void RepeatedWrongCodesLockPairing()
     {
         var time = new FakeTime(MobileProtocolFixtures.Now);

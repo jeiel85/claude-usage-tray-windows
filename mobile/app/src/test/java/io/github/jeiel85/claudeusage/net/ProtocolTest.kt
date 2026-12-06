@@ -163,6 +163,30 @@ class ProtocolTest {
     }
 
     @Test
+    fun compact_pairing_link_reads_as_the_same_offer() {
+        // The PC's compact form (#253, D-3) — same PC, code and paths as the full v1 fixture, in a smaller QR.
+        val v1 = PairingOffer.parse(fixture("pairing-link.v1.txt").trim())!!
+        val link = fixture("pairing-link.v2.txt").trim()
+        assertTrue(PairingLink.isLink(link))
+        assertTrue(link.length < fixture("pairing-link.v1.txt").trim().length * 2 / 3)
+        assertEquals(v1, PairingOffer.parse(link))
+        assertEquals(v1, PairingOffer.parse(fixture("pairing-offer.v2.json")))
+    }
+
+    @Test
+    fun compact_rows_keep_ports_skip_unknown_letters_and_still_check_each_path() {
+        val o = PairingOffer.parse(
+            """{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"h":"T5qKfRwrPk9aa3yNng8RIjNEVWZ3iJkAqrvM3e7_ABE",
+               "e":[["t","100.64.0.1",50000],["z","x"],["c","a.example.com"],["l","8.8.8.8"],["l","10.0.0.2","bad"],["l","10.0.0.3"]]}""",
+        )!!
+        assertEquals(listOf("tailscale|100.64.0.1|50000", "cloudflare|a.example.com|443", "lan|10.0.0.3|47830"), o.endpoints.map { it.key })
+        assertEquals(listOf(false, true, true), o.endpoints.map { it.tls })
+        assertEquals("4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011", o.endpoints.last().certSha256)
+        // Without the pin a LAN row is no path at all (TLS pinning is not optional), so this offer has none left.
+        assertNull(PairingOffer.parse("""{"cu":2,"i":"p","n":"N","c":"k","e":[["l","10.0.0.3"]]}"""))
+    }
+
+    @Test
     fun raw_offer_json_parses_and_foreign_qr_is_rejected() {
         assertNotNull(PairingOffer.parse(fixture("pairing-offer.v1.json")))
         // A Homebase QR (hb instead of cu) is not this app's code.
