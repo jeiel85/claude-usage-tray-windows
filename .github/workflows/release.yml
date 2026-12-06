@@ -235,6 +235,36 @@ jobs:
           rm -f play-upload.jks
           keytool -printcert -jarfile ../ClaudeUsageTray-Mobile-play.aab | grep -E "Owner:|SHA256:"
 
+      # Play 가 거절하거나 정책 문제가 될 AAB 를 Play Console 에 올리기 전에 막는다(#280 — targetSdk 미달을 Play 검토 미리보기에서야 알았다).
+      # 패키지명·targetSdk·앱 내 설치 권한(play 에는 없어야 함)·광고 ID 권한(광고가 없는 앱이라 라이브러리가 몰래 넣은 것 — 들어오면 Play 의 광고 ID 선언을 바꿔야 함)·네이티브 디버그 기호.
+      # bundletool 은 버전과 SHA-256 을 고정해 받는다(서드파티 Action 을 커밋 SHA 로 고정하는 것과 같은 이유).
+      - name: Verify Play bundle
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool.jar" | sha256sum -c -
+          AAB=ClaudeUsageTray-Mobile-play.aab
+          MANIFEST="$(java -jar bundletool.jar dump manifest --bundle "$AAB")"
+          PACKAGE="$(java -jar bundletool.jar dump manifest --bundle "$AAB" --xpath /manifest/@package)"
+          TARGET_SDK="$(java -jar bundletool.jar dump manifest --bundle "$AAB" --xpath /manifest/uses-sdk/@android:targetSdkVersion)"
+          echo "package=$PACKAGE targetSdk=$TARGET_SDK"
+          [ "$PACKAGE" = "com.jeiel85.aiusage" ] || { echo "::error::AAB package is not com.jeiel85.aiusage"; exit 1; }
+          [ "$TARGET_SDK" -ge 36 ] || { echo "::error::AAB targetSdk $TARGET_SDK is below Play's requirement (36)"; exit 1; }
+          if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' <<< "$MANIFEST"; then
+            echo "::error::Play bundle carries REQUEST_INSTALL_PACKAGES (github flavor leaked into play)"; exit 1
+          fi
+          if grep -q 'com.google.android.gms.permission.AD_ID' <<< "$MANIFEST"; then
+            echo "::error::Play bundle carries AD_ID (a library added it; the app shows no ads and Play's advertising-ID declaration would have to change)"; exit 1
+          fi
+          # 라이브러리가 넣은 .so 가 있으면 기호도 같이 들어가야 한다(debugSymbolLevel, Play 의 "디버그 기호 없음" 경고).
+          if unzip -l "$AAB" | grep -q '/lib/.*\.so$'; then
+            unzip -l "$AAB" | grep -q 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/' \
+              || { echo "::error::AAB has native libraries but no debug symbols"; exit 1; }
+          fi
+          rm -f bundletool.jar
+
       - name: Upload Play bundle
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

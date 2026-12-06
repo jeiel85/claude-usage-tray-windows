@@ -23,16 +23,35 @@ public class OpenCodeUsageMonitor
         _authPath = authPath ?? Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "auth.json");
     }
 
-    /// <summary>로그인된 OpenCode 상품 키. 로그인 파일이 없거나 OpenCode 항목이 없으면 null.</summary>
-    public string? GetPlanProviderId() => TryReadAuthProviderId(_authPath);
+    private string? _lastAuthDiagnostic;
+
+    /// <summary>
+    /// 로그인된 OpenCode 상품 키. 로그인 파일이 없거나 OpenCode 항목이 없으면 null.
+    /// 파일은 있는데 OpenCode 항목을 못 찾았거나 읽지 못하면 진단 로그를 한 번 남긴다(#149) — 배지가 안 뜨는 이유가 "OpenCode 로
+    /// 로그인하지 않음" 인지 "OpenCode 가 키 이름을 바꿈" 인지 로그의 항목 이름으로 가릴 수 있게. 같은 내용은 되풀이하지 않는다.
+    /// </summary>
+    public string? GetPlanProviderId()
+    {
+        var id = TryReadAuthProviderId(_authPath, out var diagnostic);
+        if (diagnostic is not null && diagnostic != _lastAuthDiagnostic)
+            System.Diagnostics.Trace.TraceWarning($"[OpenCode] {diagnostic}");
+        _lastAuthDiagnostic = diagnostic;
+        return id;
+    }
+
+    internal static string? TryReadAuthProviderId(string authPath) => TryReadAuthProviderId(authPath, out _);
 
     /// <summary>
     /// OpenCode 로그인 파일에서 <b>OpenCode 자체 상품</b>의 항목 키를 찾는다("opencode-go").
     /// 이 파일에는 사용자가 붙여 둔 다른 공급자(anthropic 등)의 키도 함께 들어 있으므로,
     /// 이름이 opencode 로 시작하는 항목만 본다. 값(API 키)은 읽지 않는다.
     /// </summary>
-    internal static string? TryReadAuthProviderId(string authPath)
+    /// <param name="diagnostic">
+    /// 찾지 못한 이유(파일이 없으면 null — 로그인하지 않은 평범한 상태). 항목 이름(공급자 id)만 담고 값은 담지 않는다.
+    /// </param>
+    internal static string? TryReadAuthProviderId(string authPath, out string? diagnostic)
     {
+        diagnostic = null;
         try
         {
             if (!File.Exists(authPath)) return null;
@@ -40,20 +59,33 @@ public class OpenCodeUsageMonitor
             using var stream = new FileStream(authPath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
             using var doc = JsonDocument.Parse(stream);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                diagnostic = $"auth.json root is {doc.RootElement.ValueKind}, not an object — plan badge not shown";
+                return null;
+            }
 
+            var names = new List<string>();
             foreach (var entry in doc.RootElement.EnumerateObject())
             {
                 if (entry.Name.StartsWith("opencode", StringComparison.OrdinalIgnoreCase))
                     return entry.Name;
+                names.Add(entry.Name);
             }
+            diagnostic = names.Count == 0
+                ? "auth.json has no entries — plan badge not shown"
+                : $"auth.json has no opencode* entry (entries: {string.Join(", ", names.Take(10).Select(SafeEntryName))}) — plan badge not shown";
             return null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
+            diagnostic = $"auth.json unreadable ({ex.GetType().Name}) — plan badge not shown";
             return null;
         }
     }
+
+    /// <summary>항목 이름은 공급자 id 라 비밀이 아니지만, 이상한 파일에서 긴 값이 키 자리에 와도 로그에 통째로 남지 않게 줄인다.</summary>
+    private static string SafeEntryName(string name) => name.Length <= 32 ? name : name[..32] + "…";
 
     public ProviderUsageSnapshot GetTodaySnapshot()
         => GetSnapshot(DateTimeOffset.Now);
@@ -84,6 +116,8 @@ public class OpenCodeUsageMonitor
             var hourlyTokens = new long[24];
             var details = new OpenCodeUsageDetails();
             long latestLimitMs = 0;
+            // 형식 변화 감지(#115): 읽은 assistant 행 수, tokens 가 있던 행 수, JSON 으로 못 읽은 행 수.
+            int scannedRows = 0, rowsWithTokens = 0, unreadableRows = 0;
 
             var connStr = $"Data Source={_dbPath};Mode=ReadOnly;Cache=Shared";
             using var conn = new SqliteConnection(connStr);
@@ -105,6 +139,7 @@ public class OpenCodeUsageMonitor
             {
                 var dataJson  = reader.GetString(0);
                 var createdMs = reader.IsDBNull(1) ? 0L : reader.GetInt64(1);
+                scannedRows++;
 
                 try
                 {
@@ -113,6 +148,7 @@ public class OpenCodeUsageMonitor
 
                     DetectLimit(root, createdMs, ref latestLimitMs, details);
                     if (!root.TryGetProperty("tokens", out var tokensEl)) continue;
+                    rowsWithTokens++;
 
                     // 숫자가 아닌 값(null 등)은 그 필드만 0 이다 — 예외로 행 전체를 빼지 않는다(#201).
                     JsonNumber.TryReadInt64(tokensEl, "input",  out var inp);
@@ -147,8 +183,16 @@ public class OpenCodeUsageMonitor
                         hourlyTokens[hour] += out_;
                     }
                 }
-                catch { /* ignore malformed rows */ }
+                catch (Exception)
+                {
+                    // 깨진 행 하나는 건너뛴다 — 모든 행이 이렇다면 아래 형식 변화 판정이 잡는다.
+                    unreadableRows++;
+                }
             }
+            reader.Close();
+
+            var formatProblem = DescribeFormatProblem(scannedRows, rowsWithTokens, unreadableRows)
+                ?? (scannedRows == 0 ? DescribeLatestMessageShape(conn) : null);
 
             snapshot.TotalInputTokens      = totalInput;
             snapshot.TotalOutputTokens     = totalOutput;
@@ -163,7 +207,9 @@ public class OpenCodeUsageMonitor
             }
             snapshot.OpenCodeDetails = details;
             snapshot.HasData      = requestCount > 0;
-            snapshot.ErrorMessage = requestCount == 0 ? Loc.OpenCodeNoUsageToday : null;
+            snapshot.ErrorMessage = requestCount > 0 ? null
+                : formatProblem != null ? ReportFormatProblem(formatProblem)
+                : Loc.OpenCodeNoUsageToday;
             
             // OpenCode free/Zen limits are not exposed in the local database.
             // Never turn a recent local maximum into a provider quota.
@@ -171,12 +217,64 @@ public class OpenCodeUsageMonitor
             snapshot.IsLimited = details.LimitKind != null;
             snapshot.PlanType = "Local";
         }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 1)
+        {
+            // SQLITE_ERROR — "no such table: message"·"no such column: data" 처럼 스키마가 바뀐 경우(#115).
+            snapshot.ErrorMessage = ReportFormatProblem("sqlite: " + ex.Message);
+        }
         catch (Exception ex)
         {
             snapshot.ErrorMessage = ex.Message;
         }
 
         return snapshot;
+    }
+
+    /// <summary>
+    /// 읽은 행으로 본 형식 변화(#115) — 기간 집계가 "오늘 사용 없음" 으로 조용히 비지 않게. 행이 적으면 판단하지 않는다
+    /// (토큰 없이 끝난 요청 한두 개는 정상일 수 있다). 문제없으면 null.
+    /// </summary>
+    internal static string? DescribeFormatProblem(int scannedRows, int rowsWithTokens, int unreadableRows)
+    {
+        const int minRows = 3;
+        if (scannedRows < minRows) return null;
+        if (unreadableRows == scannedRows) return $"{scannedRows} assistant rows are not JSON objects";
+        if (rowsWithTokens == 0) return $"{scannedRows} assistant rows have no 'tokens'";
+        return null;
+    }
+
+    /// <summary>
+    /// 기간 안에서 assistant 행을 하나도 못 찾았을 때 — 정말 안 쓴 것인지, <c>$.role</c>·<c>$.time.created</c> 자리가 바뀌어
+    /// 조건에 안 걸린 것인지 가른다. 가장 최근 행 하나만 본다. 행이 없거나 모양이 같으면 null.
+    /// </summary>
+    internal static string? DescribeLatestMessageShape(SqliteConnection conn)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT data FROM message ORDER BY rowid DESC LIMIT 1";
+        if (cmd.ExecuteScalar() is not string latest) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(latest);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return "latest message is not a JSON object";
+            var hasRole = root.TryGetProperty("role", out var role) && role.ValueKind == JsonValueKind.String;
+            var hasCreated = root.TryGetProperty("time", out var time) && time.ValueKind == JsonValueKind.Object
+                && time.TryGetProperty("created", out var created) && created.ValueKind == JsonValueKind.Number;
+            if (hasRole && hasCreated) return null;
+            var keys = string.Join(",", root.EnumerateObject().Select(p => p.Name).Take(20));
+            return $"latest message lacks {(hasRole ? "" : "$.role ")}{(hasCreated ? "" : "$.time.created ")}(keys: {keys})";
+        }
+        catch (JsonException)
+        {
+            return "latest message is not JSON";
+        }
+    }
+
+    /// <summary>진단 로그에 한 번 남기고(키·필드 이름만, 메시지 내용은 넣지 않는다) 화면 문구를 돌려준다.</summary>
+    private static string ReportFormatProblem(string problem)
+    {
+        DiagnosticLog.Once("opencode-db-format:" + problem, $"OpenCode DB: 형식 변화 의심 — {problem} (#115).");
+        return Loc.OpenCodeDbFormatChanged;
     }
 
     private static void AddPeriod(OpenCodePeriodUsage period, bool include, long tokens, decimal cost)

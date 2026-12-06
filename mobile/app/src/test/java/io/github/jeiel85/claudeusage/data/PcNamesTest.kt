@@ -30,6 +30,37 @@ class PcNamesTest {
         assertEquals(name, PcNames.clean(name, 33))
     }
 
+    /** #274: snapshots and pushes in the order they arrive, each stamped with the PC's send time. */
+    private fun applyAll(start: PcNames.Stamped, vararg messages: Pair<String, Long>): PcNames.Stamped =
+        messages.fold(start) { stored, (name, at) -> PcNames.next(stored, name, at) ?: stored }
+
+    @Test
+    fun aLatePushDoesNotBringBackTheOldName() {
+        val start = PcNames.Stamped("DESKTOP-1", 0L)
+        // Renamed at 2000; a push sent at 1500 (old name) is delivered after the snapshot with the new one.
+        assertEquals("Study", applyAll(start, "Study" to 2_000L, "DESKTOP-1" to 1_500L).name)
+        // In order, the rename still applies.
+        assertEquals("Study", applyAll(start, "DESKTOP-1" to 1_500L, "Study" to 2_000L).name)
+    }
+
+    @Test
+    fun anUnchangedNameMovesItsTimeSoAnInBetweenRenameCannotWin() {
+        // A → B (missed) → A again: the late B from between must lose to the newer A.
+        val start = PcNames.Stamped("A", 1_000L)
+        val confirmed = applyAll(start, "A" to 3_000L)
+        assertEquals(PcNames.Stamped("A", 3_000L), confirmed)
+        assertEquals("A", applyAll(confirmed, "B" to 2_000L).name)
+        // Nothing to store for the same message twice.
+        assertNull(PcNames.next(confirmed, "A", 3_000L))
+    }
+
+    @Test
+    fun messagesWithoutATimeApplyButLeaveTheStampAlone() {
+        val start = PcNames.Stamped("A", 3_000L)
+        assertEquals(PcNames.Stamped("B", 3_000L), PcNames.next(start, "B", 0L))
+        assertNull(PcNames.next(start, "A", 0L))
+    }
+
     @Test
     fun aliasWinsOverThePcsNameUntilCleared() {
         val pc = PcEntry("pc", "DESKTOP-1", listOf(Endpoint(Endpoint.LAN, "192.168.0.10", 47830, true)), "dev", "token")

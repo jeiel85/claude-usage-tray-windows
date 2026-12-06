@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using ClaudeUsageTray.Services.Mobile;
 using Xunit;
@@ -49,6 +50,56 @@ public class MobileProtocolGoldenTests
     [Fact]
     public void PairingLinkMatchesFixture() =>
         AssertGolden("pairing-link.v1.txt", PairingLink.Build(MobileProtocolFixtures.Offer()));
+
+    // 압축 오퍼(#253, D-3). 휴대폰 ProtocolTest 가 같은 링크를 v1 과 같은 오퍼로 읽는지 본다.
+    [Fact]
+    public void CompactOfferMatchesFixture() =>
+        AssertGolden("pairing-offer.v2.json", Encoding.UTF8.GetString(CompactOffer.Write(MobileProtocolFixtures.Offer())!));
+
+    [Fact]
+    public void CompactPairingLinkMatchesFixture() =>
+        AssertGolden("pairing-link.v2.txt", PairingLink.BuildCompact(MobileProtocolFixtures.Offer()));
+
+    [Fact]
+    public void CompactOfferReadsBackAsTheSameOffer()
+    {
+        var v1 = MobileProtocolFixtures.Offer();
+        var read = CompactOffer.Read(PairingLink.DecodeJson(PairingLink.BuildCompact(v1))!);
+        Assert.NotNull(read);
+        Assert.Equal(CompactOffer.Marker, read!.Cu);
+        Assert.Equal((v1.PcId, v1.PcName, v1.Code, v1.ExpiresAt), (read.PcId, read.PcName, read.Code, read.ExpiresAt));
+        Assert.Equal(v1.Endpoints, read.Endpoints);
+        // v1 JSON 은 압축 오퍼가 아니다 — 부르는 쪽이 v1 으로 읽는다.
+        Assert.Null(CompactOffer.Read(JsonSerializer.Serialize(v1, MobileProtocol.Json)));
+    }
+
+    [Fact]
+    public void CompactOfferKeepsNonDefaultPortsAndSkipsUnknownRows()
+    {
+        var read = CompactOffer.Read("""{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"e":[["t","100.64.0.1",50000],["z","x"],["c","a.example.com"],["l","10.0.0.2","bad"]]}""");
+        Assert.NotNull(read);
+        Assert.Equal(
+            [new MobileEndpoint(MobileTransport.Tailscale, "100.64.0.1", 50000, false),
+             new MobileEndpoint(MobileTransport.Cloudflare, "a.example.com", 443, true)],
+            read!.Endpoints);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1794625500), read.ExpiresAt);
+    }
+
+    [Fact]
+    public void OfferThatCompactCannotCarryStaysV1()
+    {
+        // LAN 인증서가 둘이면 h 하나로 담을 수 없다 — 같은 뜻을 잃느니 v1 링크로 둔다.
+        var offer = MobileProtocolFixtures.Offer() with
+        {
+            Endpoints =
+            [
+                new(MobileTransport.Lan, "192.168.0.10", MobileProtocol.DefaultPort, true, new string('a', 64)),
+                new(MobileTransport.Lan, "192.168.0.11", MobileProtocol.DefaultPort, true, new string('b', 64)),
+            ],
+        };
+        Assert.Null(CompactOffer.Write(offer));
+        Assert.Equal(PairingLink.Build(offer), PairingLink.BuildCompact(offer));
+    }
 
     [Fact]
     public void EndpointsMatchFixture() =>

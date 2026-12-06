@@ -120,8 +120,13 @@ class ProtocolTest {
         val cards = AccountAggregator.aggregate(
             listOf(PcView(s.pcId, s.pcName, true, s, now)), now, todayDate = "2026-11-14",
         )
-        assertEquals(listOf("claude", "100milionseek"), cards.map { it.provider })
+        assertEquals(listOf("claude", "opencode", "100milionseek", "antigravity"), cards.map { it.provider })
         assertTrue(cards.all(AccountAggregator::hasUsage))
+
+        // OpenCode·Antigravity windows carry the PC's own lengths (#272): November's monthly window is 31 days here
+        // because the PC counts from one month before the 30 Nov reset; Antigravity's weekly bucket has no window name.
+        assertEquals(listOf(300, 7 * 24 * 60, 31 * 24 * 60), cards[1].gauges.map { it.windowMinutes })
+        assertEquals(listOf(300, 7 * 24 * 60), cards[3].gauges.map { it.windowMinutes })
 
         val claude = cards[0]
         assertEquals("김민준 · Acme Corp", claude.label)
@@ -129,7 +134,7 @@ class ProtocolTest {
         assertEquals(listOf(GaugeKind.SHORT, GaugeKind.LONG), claude.gauges.map { it.kind })
         assertEquals(2_734_000L, claude.today?.totalTokens)
 
-        val deepseek = cards[1]
+        val deepseek = cards[2]
         assertTrue(deepseek.accountScoped)
         assertTrue(AccountAggregator.authFailedOn(deepseek).isEmpty())
         val gauge = deepseek.gauges.single()
@@ -155,6 +160,30 @@ class ProtocolTest {
         assertTrue(lan.tls)
         assertEquals(64, lan.certSha256!!.length)
         assertEquals("https://192.168.0.10:47830/api/v1/live", lan.url("/api/v1/live"))
+    }
+
+    @Test
+    fun compact_pairing_link_reads_as_the_same_offer() {
+        // The PC's compact form (#253, D-3) — same PC, code and paths as the full v1 fixture, in a smaller QR.
+        val v1 = PairingOffer.parse(fixture("pairing-link.v1.txt").trim())!!
+        val link = fixture("pairing-link.v2.txt").trim()
+        assertTrue(PairingLink.isLink(link))
+        assertTrue(link.length < fixture("pairing-link.v1.txt").trim().length * 2 / 3)
+        assertEquals(v1, PairingOffer.parse(link))
+        assertEquals(v1, PairingOffer.parse(fixture("pairing-offer.v2.json")))
+    }
+
+    @Test
+    fun compact_rows_keep_ports_skip_unknown_letters_and_still_check_each_path() {
+        val o = PairingOffer.parse(
+            """{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"h":"T5qKfRwrPk9aa3yNng8RIjNEVWZ3iJkAqrvM3e7_ABE",
+               "e":[["t","100.64.0.1",50000],["z","x"],["c","a.example.com"],["l","8.8.8.8"],["l","10.0.0.2","bad"],["l","10.0.0.3"]]}""",
+        )!!
+        assertEquals(listOf("tailscale|100.64.0.1|50000", "cloudflare|a.example.com|443", "lan|10.0.0.3|47830"), o.endpoints.map { it.key })
+        assertEquals(listOf(false, true, true), o.endpoints.map { it.tls })
+        assertEquals("4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011", o.endpoints.last().certSha256)
+        // Without the pin a LAN row is no path at all (TLS pinning is not optional), so this offer has none left.
+        assertNull(PairingOffer.parse("""{"cu":2,"i":"p","n":"N","c":"k","e":[["l","10.0.0.3"]]}"""))
     }
 
     @Test
@@ -249,6 +278,24 @@ class ProtocolTest {
         assertEquals(listOf("rolling", "weekly", "monthly"), gauges.map { it.name })
         // 월간은 초기화 한 달 전부터 — 11월은 30일.
         assertEquals(listOf(300, 7 * 24 * 60, 30 * 24 * 60), gauges.map { it.windowMinutes })
+    }
+
+    @Test
+    fun window_length_from_the_pc_wins_over_the_phone_inference() {
+        // A PC from #272 on sends the length it uses itself; the phone's inference is only for older PCs.
+        val o = org.json.JSONObject(
+            """{"hasData":true,"openCode":{
+                "rolling":{"usagePercent":0.1,"resetAt":"2026-11-16T05:00:00+09:00","windowMinutes":240},
+                "monthly":{"usagePercent":0.3,"resetAt":"2026-12-01T00:00:00+09:00","windowMinutes":43200}}}""",
+        )
+        assertEquals(listOf(240, 43200), Quota.parse(o, "opencode")!!.gauges.map { it.windowMinutes })
+
+        val a = org.json.JSONObject(
+            """{"hasData":true,"models":[
+                {"displayName":"Gemini","modelId":"gemini-weekly","window":"weekly","windowMinutes":1440,"remainingFraction":0.5},
+                {"displayName":"Gemini 3 Pro","modelId":"gemini-3-pro","windowMinutes":300,"remainingFraction":0.5}]}""",
+        )
+        assertEquals(listOf(1440, 300), Quota.parse(a, "antigravity")!!.gauges.map { it.windowMinutes })
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.jeiel85.claudeusage.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +23,15 @@ class SampleDataTest {
         assertEquals(2, claude.devices.size)
         assertTrue(claude.gauges.isNotEmpty())
         assertEquals(1, status.values.count { it.connection == PcConnection.LIVE })
+    }
+
+    @Test
+    fun samplePcsDoNotLookOutdated() {
+        val status = SampleData.status(System.currentTimeMillis())
+        for (pc in status.values) {
+            val version = pc.snapshot?.appVersion ?: continue
+            assertNull("${pc.pc.name} $version", PcVersions.outdated(version))
+        }
     }
 
     @Test

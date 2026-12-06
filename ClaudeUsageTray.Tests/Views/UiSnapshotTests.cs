@@ -60,9 +60,10 @@ public class UiSnapshotTests : IDisposable
                 Render(popup, "popup-antigravity");
                 vm.FocusedProvider = UsageProviderKind.Claude;
                 // 작업 표시줄 위에 띄우는 접힌 화면(#359) — 공급자마다 한 줄씩, 막대에 시간선.
+                // 창 전체를 그린다 — 예전에는 줄이 눌려 보여 MiniUsageContent 만 그렸는데, 렌더 방식(VisualBrush 늘림) 문제였다(#361).
                 vm.UsagePanelOpacity = 1.0;
                 vm.KeepPopupAboveTaskbar = true;
-                Render(popup, "popup-compact", "MiniUsageContent");
+                Render(popup, "popup-compact");
                 vm.KeepPopupAboveTaskbar = false;
                 popup.Close();
 
@@ -80,7 +81,15 @@ public class UiSnapshotTests : IDisposable
                     for (var i = 0; i < tabs.Items.Count; i++)
                     {
                         tabs.SelectedIndex = i;
-                        Render(settings, $"settings-{i}");
+                        var index = i;
+                        // 창 그림은 탭 스크롤 영역(창 상한)에서 잘린다 — 트레이 탭 아래쪽 크레딧 체크박스처럼 스크롤해야 보이는
+                        // 항목까지 보려고 스크롤 안 내용을 끝까지 한 장 더 그린다(#356). 창이 떠 있는 동안 그린다.
+                        Render(settings, $"settings-{i}", afterRender: () =>
+                        {
+                            if (tabs.Items[index] is System.Windows.Controls.TabItem { Content: FrameworkElement tabContent }
+                                && FindChild<System.Windows.Controls.ScrollViewer>(tabContent) is { Content: FrameworkElement scrolled })
+                                RenderElement(scrolled, $"settings-{index}-full");
+                        });
                     }
                 }
                 settings.Close();
@@ -100,7 +109,7 @@ public class UiSnapshotTests : IDisposable
     /// 화면 밖에 띄워 레이아웃을 끝낸 뒤 내용물(그림자 여백 포함 루트)을 JPEG 로 저장한다.
     /// 로그로 내보내므로(아티팩트를 받을 수 없는 환경) 크기를 줄이려고 JPEG 를 쓴다.
     /// </summary>
-    private static void Render(Window window, string name, string? elementName = null)
+    private static void Render(Window window, string name, string? elementName = null, Action? afterRender = null)
     {
         window.ShowActivated = false;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -112,9 +121,16 @@ public class UiSnapshotTests : IDisposable
         var until = DateTime.UtcNow.AddMilliseconds(400);
         while (DateTime.UtcNow < until) DoEvents();
 
-        // 이름을 주면 그 요소만 — 접힌 화면은 창 전체를 그리면 줄이 눌려 겹쳐 보인다.
+        // 이름을 주면 그 요소만.
         var root = elementName != null ? window.FindName(elementName) as FrameworkElement : window.Content as FrameworkElement;
-        if (root is null) return;
+        if (root is not null) RenderElement(root, name);
+        afterRender?.Invoke();
+        window.Hide();
+    }
+
+    /// <summary>레이아웃이 끝난 요소 하나를 실제 크기(스크롤 안 내용이면 보이는 영역이 아니라 전체 높이)로 저장한다.</summary>
+    private static void RenderElement(FrameworkElement root, string name)
+    {
         // 1.5배(144 DPI)로 그려 작은 글씨도 읽히게 한다.
         const double scale = 1.5;
         var width = Math.Max(1, (int)Math.Ceiling(root.ActualWidth));
@@ -124,14 +140,22 @@ public class UiSnapshotTests : IDisposable
         using (var dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x30, 0x30, 0x38)), null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, width, height));
+            // 요소의 레이아웃 영역만 1:1 로 그린다. 기본 VisualBrush 는 자손 그림 전체의 경계(접힌 화면에서는 숨은 상세 내용·그림자까지)를
+            // 사각형에 늘려 맞춰서, 창 전체를 그리면 접힌 화면의 줄이 세로로 눌려 겹쳐 보였다(#361 — 창 높이 문제가 아니라 렌더 방식 문제).
+            dc.DrawRectangle(new VisualBrush(root)
+            {
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, width, height),
+            }, null, new Rect(0, 0, width, height));
         }
         bitmap.Render(visual);
         var encoder = new JpegBitmapEncoder { QualityLevel = 82 };
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(Path.Combine(OutputDir!, name + ".jpg"));
         encoder.Save(file);
-        window.Hide();
     }
 
     private static void DoEvents()

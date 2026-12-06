@@ -32,6 +32,14 @@ public sealed class UsageSyncSnapshot
     /// 필드 추가라 <see cref="UsageSyncSchema.CurrentVersion"/> 은 올리지 않는다(예전 PC 는 무시한다).
     /// </summary>
     public UsageSyncAccountAlias? AccountAlias { get; set; }
+
+    /// <summary>
+    /// 보낸 PC 가 로그인한 계정 식별자의 해시(#113·#363, Codex·Antigravity) — <c>UsageSyncService.BuildAccountIdHash</c>.
+    /// 이 provider 들은 로그인하지 않은 PC 도 읽을 수 있게 폴더(<see cref="AccountHash"/>)를 계정 없이 묶으므로, 받는 PC 가
+    /// 자기 계정과 다른 값을 이 필드로 거른다. 모르면(로그인 안 함·예전 PC) null — 받는 쪽은 같은 계정으로 본다.
+    /// 필드 추가라 스키마 버전은 그대로다.
+    /// </summary>
+    public string? AccountIdHash { get; set; }
 }
 
 /// <summary>
@@ -68,6 +76,13 @@ public sealed class UsageSyncQuotaSnapshot
     public bool ExtraUsageEnabled { get; set; }
     public bool ExtraHasLimit { get; set; }
     public string ExtraCreditsLabel { get; set; } = "";
+
+    /// <summary>
+    /// Claude <c>extra_usage</c> 원재료(#353). 받는 PC 가 <see cref="ExtraCreditsLabel"/>(보낸 PC 의 언어로 만든 완성 문구) 대신
+    /// 자기 언어로 문구를 만들고, 언어를 바꾸면 다음 조회를 기다리지 않고 다시 만든다. 줄을 보이지 않을 계정이거나
+    /// 이 필드가 없던 버전이 올린 스냅샷이면 null — 그때는 <see cref="ExtraCreditsLabel"/> 을 그대로 쓴다.
+    /// </summary>
+    public UsageSyncExtraUsage? ExtraUsage { get; set; }
     public string PlanType { get; set; } = "";
 
     // 창 길이 — 시간선 마커 위치는 (리셋 시각 - 창 길이) 로 역산하므로 받는 쪽에서도 반드시 필요하다.
@@ -101,8 +116,73 @@ public sealed class UsageSyncQuotaSnapshot
     /// </summary>
     public UsageSyncConsoleCredits? ConsoleCredits { get; set; }
 
-    /// <summary>Codex 크레딧 잔액(#365). 휴대폰 피드에만 싣는다. Direct API 로 읽지 못했으면 null.</summary>
+    /// <summary>
+    /// Codex 크레딧 잔액(#365). 휴대폰 피드와 공유 폴더·PC 직접 동기화(#353)에 싣는다 — 계정 단위라 Direct API 로 읽지 못한 PC 가
+    /// 같은 계정 PC 의 값을 보인다. 이 PC 가 Direct API 로 읽지 못했으면 null.
+    /// </summary>
     public UsageSyncCodexCredits? CodexCredits { get; set; }
+
+    /// <summary>얕은 복사 — 배열·하위 객체는 함께 쓴다(이 타입을 다루는 코드는 그것들을 고치지 않고 새로 만든다).</summary>
+    public UsageSyncQuotaSnapshot ShallowCopy() => (UsageSyncQuotaSnapshot)MemberwiseClone();
+
+    /// <summary>
+    /// 직전 할당량을 이을 때 이번에 새로 읽은 크레딧을 얹는다(#367, PR #368 리뷰). 할당량 조회는 실패했어도 Console·Codex 크레딧은
+    /// 따로 읽혀 크레딧만 담긴 쿼터(HasData=false)로 온다 — 직전 쿼터를 그대로 이으면 그 안의 옛 크레딧(또는 없음)이 나간다.
+    /// 휴대폰 피드·공유 폴더·PC 동기화가 모두 이 규칙으로 잇는다. 직전 쿼터는 이미 나간 값일 수 있으므로 고치지 않고 복사본에 얹는다.
+    /// 새 크레딧이 없으면 직전 쿼터 그대로.
+    /// </summary>
+    public UsageSyncQuotaSnapshot WithCreditsFrom(UsageSyncQuotaSnapshot? incoming)
+    {
+        if (incoming is null || (incoming.ConsoleCredits is null && incoming.CodexCredits is null))
+            return this;
+        var copy = ShallowCopy();
+        copy.ConsoleCredits = incoming.ConsoleCredits ?? ConsoleCredits;
+        copy.CodexCredits = incoming.CodexCredits ?? CodexCredits;
+        return copy;
+    }
+}
+
+/// <summary>Claude 추가 사용 원재료 — <see cref="Models.ExtraUsage"/> 의 표시에 쓰는 값만(금액은 통화 최소 단위).</summary>
+public sealed class UsageSyncExtraUsage
+{
+    public bool IsEnabled { get; set; }
+    public double? Utilization { get; set; }
+    public double? UsedCredits { get; set; }
+    public double? MonthlyLimit { get; set; }
+    public string? Currency { get; set; }
+    public int? DecimalPlaces { get; set; }
+    public string? DisabledReason { get; set; }
+    public bool UserDisabled { get; set; }
+    public bool SpendLimitReached { get; set; }
+    public bool CreditsEverEnabled { get; set; }
+
+    public static UsageSyncExtraUsage? From(ExtraUsage? extra) => extra is null ? null : new()
+    {
+        IsEnabled = extra.IsEnabled,
+        Utilization = extra.Utilization,
+        UsedCredits = extra.UsedCredits,
+        MonthlyLimit = extra.MonthlyLimit,
+        Currency = extra.Currency,
+        DecimalPlaces = extra.DecimalPlaces,
+        DisabledReason = extra.DisabledReason,
+        UserDisabled = extra.UserDisabled,
+        SpendLimitReached = extra.SpendLimitReached,
+        CreditsEverEnabled = extra.CreditsEverEnabled,
+    };
+
+    public ExtraUsage ToExtraUsage() => new()
+    {
+        IsEnabled = IsEnabled,
+        Utilization = Utilization,
+        UsedCredits = UsedCredits,
+        MonthlyLimit = MonthlyLimit,
+        Currency = Currency,
+        DecimalPlaces = DecimalPlaces,
+        DisabledReason = DisabledReason,
+        UserDisabled = UserDisabled,
+        SpendLimitReached = SpendLimitReached,
+        CreditsEverEnabled = CreditsEverEnabled,
+    };
 }
 
 /// <summary>Console 프로모션 크레딧 합계 — <see cref="ClaudeConsoleCredits"/> 와 같은 값(금액은 통화 최소 단위).</summary>
@@ -170,6 +250,12 @@ public sealed class UsageSyncModelQuota
 
     /// <summary>서버가 준 그룹 포함 모델 설명. 없거나 구버전 스냅샷이면 빈 문자열.</summary>
     public string GroupDescription { get; set; } = "";
+
+    /// <summary>
+    /// 창 길이(분, #272) — 시간선 마커 계산에 쓰는 PC 규칙(<c>AntigravityUsageMonitor.ResolveWindowLength</c>)의 결과를 그대로
+    /// 실어 휴대폰이 규칙을 다시 구현하지 않게 한다. 모르면 null(마커 없음). 이 필드가 없던 버전의 스냅샷에서도 null.
+    /// </summary>
+    public int? WindowMinutes { get; set; }
 }
 
 public sealed class UsageSyncOpenCodeQuota
@@ -197,6 +283,9 @@ public sealed class UsageSyncOpenCodeQuotaWindow
 {
     public double UsagePercent { get; set; }
     public DateTimeOffset ResetAt { get; set; }
+
+    /// <summary>창 길이(분, #272) — 롤링 300·주간 10080·월간은 리셋 한 달 전부터(<c>OpenCodeViewModel</c> 의 길이 규칙). 구버전 스냅샷은 null.</summary>
+    public int? WindowMinutes { get; set; }
 }
 
 public sealed class UsageSyncLocalTotals

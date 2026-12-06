@@ -63,6 +63,11 @@ data class PushMessage(
     val provider: String? = null,
     val accountHash: String? = null,
     val accountLabel: String? = null,
+    /** Alerts with the same key for the same account replace each other in the shade (#265): 50→75→90% is one row. */
+    val replaceKey: String? = null,
+    /** Times written in [body] with the PC's UTC offset (#265) — see [PushLocalTime]. */
+    val resetAt: OffsetDateTime? = null,
+    val depletionAt: OffsetDateTime? = null,
 ) {
     /**
      * Who the alert is about, shown next to it: the account's name when the PC knows it. Otherwise the PC that
@@ -70,6 +75,13 @@ data class PushMessage(
      * When several PCs watch one account the PC name is just whichever got there first, so the account wins.
      */
     val source: String get() = accountLabel ?: pcName
+
+    /**
+     * The Android notification tag that makes a newer alert replace an older one (#265): the account (its hash, or
+     * the sending PC when there is none) plus the PC's [replaceKey]. Null — every alert its own row — for alerts
+     * without a key (weather, tests, older PCs).
+     */
+    val replaceTag: String? get() = replaceKey?.let { "${accountHash ?: pcId}|$it".take(MAX_TAG) }
 
     companion object {
         /** Throws [ProtocolException] for another schema or a missing field — never a half-filled message. */
@@ -99,8 +111,16 @@ data class PushMessage(
                 provider = o.optString("provider").trim().lowercase().ifBlank { null },
                 accountHash = o.optString("accountHash").trim().ifBlank { null },
                 accountLabel = o.optString("accountLabel").trim().ifBlank { null },
+                replaceKey = o.optString("replaceKey").trim().ifBlank { null },
+                resetAt = optTime(o, "resetAt"),
+                depletionAt = optTime(o, "depletionAt"),
             )
         }
+
+        private const val MAX_TAG = 200
+
+        private fun optTime(o: JSONObject, key: String): OffsetDateTime? =
+            o.optString(key).ifBlank { null }?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }
     }
 }
 

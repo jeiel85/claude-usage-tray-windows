@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -209,6 +210,9 @@ internal object UpdateSurface {
                         },
                     )
                 }
+                // 배경에서 무슨 일이 있었는지 여기서 알 수 있게(#283) — 알림을 놓쳤거나 지웠어도 남는다.
+                val last = remember(epoch) { UpdateDecision.lastAutoInstallToShow(preferences.lastAutoInstall(), BuildConfig.VERSION_CODE) }
+                if (last != null) Text(lastAutoInstallText(context, last), color = Palette.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
             val manifest = offered
             if (enabled && manifest != null) {
@@ -265,6 +269,21 @@ internal object UpdateSurface {
     /** "지금 확인" 의 결과: 카드에 남길 한 줄(새 버전이면 카드의 설치 줄이 대신 말하므로 null)과 창을 열지 여부. */
     private class CheckOutcome(val message: String?, val offer: Boolean)
 
+    /** 마지막 자동 설치 한 줄(#283): 결과별 문구에 버전과 시각. */
+    private fun lastAutoInstallText(context: Context, record: UpdateDecision.AutoInstallRecord): String {
+        val at = DateUtils.formatDateTime(
+            context,
+            record.atMs,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+        )
+        val text = when (record.result) {
+            UpdateDecision.AutoInstallResult.INSTALLED -> R.string.update_auto_last_installed
+            UpdateDecision.AutoInstallResult.NEEDS_CONFIRM -> R.string.update_auto_last_needs_confirm
+            UpdateDecision.AutoInstallResult.FAILED -> R.string.update_auto_last_failed
+        }
+        return context.getString(text, record.versionName, at)
+    }
+
     /**
      * Input : 컨텍스트
      * Output: [CheckOutcome]
@@ -274,20 +293,18 @@ internal object UpdateSurface {
     private suspend fun checkNow(context: Context): CheckOutcome {
         val preferences = UpdatePreferences(context)
         val result = withContext(Dispatchers.IO) { UpdateRefresh.runNow(preferences) }
-        // 확인하는 동안 업데이트를 껐으면 늦게 온 결과로 권할 버전을 되살리지 않는다(Codex 리뷰) — 끄기가 이미 비운 상태를 덮어
-        // 홈 배너와 창이 꺼진 설정을 거스르게 된다.
-        if (!preferences.isEnabled()) return CheckOutcome(null, offer = false)
-        return when (result) {
-            is UpdateRefresh.ManualResult.Offer -> {
-                offered = result.manifest
+        // 확인하는 동안 업데이트를 껐으면 결과를 버린다 — 판단은 UpdateDecision.afterManualCheck(테스트로 고정, #250).
+        return when (val action = UpdateDecision.afterManualCheck(result, enabledNow = preferences.isEnabled())) {
+            is UpdateDecision.ManualCheckAction.Offer -> {
+                offered = action.manifest
                 CheckOutcome(null, offer = true)
             }
-            UpdateRefresh.ManualResult.UpToDate -> {
+            UpdateDecision.ManualCheckAction.ShowLatest -> {
                 refreshEpoch++
                 CheckOutcome(context.getString(R.string.update_result_latest, BuildConfig.VERSION_NAME), offer = false)
             }
-            UpdateRefresh.ManualResult.Failed -> CheckOutcome(context.getString(R.string.update_result_failed), offer = false)
-            UpdateRefresh.ManualResult.Disabled -> CheckOutcome(null, offer = false)
+            UpdateDecision.ManualCheckAction.ShowFailed -> CheckOutcome(context.getString(R.string.update_result_failed), offer = false)
+            UpdateDecision.ManualCheckAction.Nothing -> CheckOutcome(null, offer = false)
         }
     }
 

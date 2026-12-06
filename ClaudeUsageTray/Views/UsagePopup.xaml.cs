@@ -44,7 +44,7 @@ public partial class UsagePopup : Window, IDisposable
         // 끄는 동안 작업 영역 가장자리에 자석처럼 붙인다 (#214). 기본 위치와 같은 간격을 두고 붙는다 (#216).
         _edgeSnapper = new WindowEdgeSnapper(this, EdgeGap);
 
-        Deactivated += (_, _) => { if (!_settingsOpen && !_vm.KeepPopupAboveTaskbar) Hide(); };
+        Deactivated += (_, _) => { if (!_settingsOpen && !_loginWindowOpen && !_vm.KeepPopupAboveTaskbar) Hide(); };
         MouseLeftButtonDown += (_, e) =>
         {
             if (e.Handled) return;
@@ -449,7 +449,7 @@ public partial class UsagePopup : Window, IDisposable
     private async void OpenCodeWebLogin_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.OpenCodeVm.IsWebLoginRunning) return;
-        if (await _vm.OpenCodeVm.ConnectWebUsageAsync())
+        if (await WithLoginWindowAsync(_vm.OpenCodeVm.ConnectWebUsageAsync))
             await _vm.RefreshAsync();
     }
     private bool _consoleReconnectRunning;
@@ -459,11 +459,36 @@ public partial class UsagePopup : Window, IDisposable
         _consoleReconnectRunning = true;
         try
         {
-            await _vm.ConnectConsoleCreditsAsync();
+            // 실패·취소 이유를 줄에 보인다(#356) — 성공하면 null 이라 지운다.
+            _vm.ClaudeVm.ConsoleReconnectError = await WithLoginWindowAsync(_vm.ConnectConsoleCreditsAsync) ?? "";
         }
         finally
         {
             _consoleReconnectRunning = false;
+        }
+    }
+
+    // 로그인 창(Console·OpenCode 웹 세션)이 떠 있는 동안 — 그 창이 앞으로 오며 팝업이 비활성돼도 숨지 않는다(#356).
+    private bool _loginWindowOpen;
+
+    /// <summary>
+    /// 팝업에서 로그인 창을 여는 동안 팝업을 숨기지 않고(예전에는 로그인 창이 앞으로 오는 순간 비활성으로 닫혀 결과를 바로 못 봤다),
+    /// 맨 위 고정을 잠시 풀어 로그인 창을 가리지 않게 한다. 끝나면 되돌리고 팝업을 다시 앞으로 — 설정 창의 Console 연결과 같은 방식.
+    /// </summary>
+    private async Task<T> WithLoginWindowAsync<T>(Func<Task<T>> login)
+    {
+        var wasTopmost = Topmost;
+        _loginWindowOpen = true;
+        Topmost = false;
+        try
+        {
+            return await login();
+        }
+        finally
+        {
+            _loginWindowOpen = false;
+            Topmost = wasTopmost;
+            if (IsVisible) Activate();
         }
     }
     private void AntigravityFocus_Click(object sender, RoutedEventArgs e) => SetFocusedProvider(Models.UsageProviderKind.Antigravity);

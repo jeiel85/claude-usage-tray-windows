@@ -30,6 +30,28 @@ class PairException(val code: String?, val httpStatus: Int) : Exception(code ?: 
 /** The PC no longer knows this phone (revoked in the tray) — re-pair. */
 class UnauthorizedException : Exception("unauthorized")
 
+/**
+ * The PC refused this phone's push endpoint because its host is on a local or private network (#344) — a self-hosted
+ * UnifiedPush server on the LAN or Tailscale. The PC only POSTs to public hosts (#340, it would otherwise be an SSRF
+ * path into the PC's network), so retrying cannot help; the user has to use a public push server.
+ */
+class PushHostNotAllowedException : Exception("push endpoint host not allowed")
+
+/**
+ * Whether a 400 answer to `POST /api/v1/push` means [PushHostNotAllowedException]. Current PCs send the error code
+ * `push_host_not_allowed`; v1.72.13–v1.77.0 PCs sent `invalid_subscription` with this exact English message.
+ */
+internal fun isPushHostRejection(body: String?): Boolean {
+    val o = try {
+        JSONObject(body ?: return false)
+    } catch (_: Exception) {
+        return false
+    }
+    val error = o.optString("error")
+    return error == "push_host_not_allowed" ||
+        (error == "invalid_subscription" && o.optString("message") == "Endpoint host is not allowed.")
+}
+
 /** How a PC answered `DELETE /api/v1/pair` (#285). */
 enum class UnpairOutcome {
     /** The PC dropped this phone from its "Connected phones" list. */
@@ -173,6 +195,7 @@ class UsageApi(
                 when {
                     it.isSuccessful -> return@withContext PushSubscriptionResponse.parse(text!!)
                     it.code == 401 -> throw UnauthorizedException()
+                    it.code == 400 && isPushHostRejection(text) -> throw PushHostNotAllowedException()
                     else -> throw IOException("push registration failed (HTTP ${it.code})")
                 }
             }

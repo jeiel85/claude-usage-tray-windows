@@ -1,11 +1,13 @@
 package io.github.jeiel85.claudeusage.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -26,10 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -60,18 +65,31 @@ internal fun Chip(text: String, color: Color, background: Color = color.copy(alp
             Box(Modifier.size(6.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(5.dp))
         }
-        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        // Wraps rather than clipping: "Live via LAN 192.168.0.10" did not fit one line at the largest font size (ScreenLayoutTest).
+        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-/** A service's initial in its colour — the card's anchor, recognisable before the name is read. */
+/**
+ * A service's initial in its colour — the card's anchor, recognisable before the name is read. Decoration only:
+ * the service name follows right after it, so TalkBack skips the letter instead of reading "C" and then "Claude" (#246).
+ */
 @Composable
 internal fun Monogram(letter: String, color: Color) {
     Box(
-        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.16f)),
+        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.16f)).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        Text(letter, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        // Sized in dp, not sp: the box is fixed, and at the largest font size a scaled letter was cut off at the bottom
+        // (ScreenLayoutTest). Nothing is lost — the letter isn't read out and the name next to it does scale.
+        val density = LocalDensity.current
+        Text(
+            letter,
+            color = color,
+            fontSize = with(density) { 16.dp.toSp() },
+            lineHeight = with(density) { 20.dp.toSp() },
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -108,6 +126,23 @@ internal fun SegmentedTabs(titles: List<String>, selected: Int, onSelect: (Int) 
             }
         }
     }
+}
+
+/**
+ * The app's overflow (⋮) menu: a raised surface with a border and shadow. In Material's default — our card colour —
+ * the menu read as a hole cut into the card and clipped the line under it (#248), so every menu goes through here (#250).
+ */
+@Composable
+internal fun AppDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = Palette.Raised,
+        border = BorderStroke(1.dp, Palette.Line),
+        shadowElevation = 8.dp,
+        content = content,
+    )
 }
 
 /** Section title above a group of cards (settings, home). */

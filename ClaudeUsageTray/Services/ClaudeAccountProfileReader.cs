@@ -28,6 +28,7 @@ public sealed class ClaudeAccountProfileReader
     private string _cachedLabel = "";
     private string? _cachedAccountUuid;
     private string? _cachedOrganizationUuid;
+    private (string? Type, string? Tier) _cachedPlan;
 
     /// <param name="path">프로필 파일 경로. null 이면 ~/.claude.json (테스트용 주입점).</param>
     public ClaudeAccountProfileReader(string? path = null) => _path = path ?? DefaultPath;
@@ -73,6 +74,21 @@ public sealed class ClaudeAccountProfileReader
         }
     }
 
+    /// <summary>
+    /// 프로필에 적힌 요금제(#149): <c>organizationType</c>("claude_max" → "max")과 <c>organizationRateLimitTier</c>
+    /// ("default_claude_max_5x"). <c>~/.claude/.credentials.json</c> 의 <c>subscriptionType</c>·<c>rateLimitTier</c> 는 로그인 때
+    /// 받은 값인데, 이 프로필은 Claude Code 가 주기적으로 다시 받아 쓴다(<c>profileFetchedAt</c>, 2026-12 실측) — 요금제를 바꾼 뒤
+    /// 다시 로그인하지 않아도 이쪽이 먼저 바뀐다. 모르는 꼴(claude_ 로 시작하지 않음)이면 (null, null).
+    /// </summary>
+    public (string? Type, string? Tier) GetPlan()
+    {
+        lock (_gate)
+        {
+            RefreshLocked();
+            return _cachedPlan;
+        }
+    }
+
     private void RefreshLocked()
     {
         var file = new FileInfo(_path);
@@ -82,13 +98,14 @@ public sealed class ClaudeAccountProfileReader
             _cachedLabel = "";
             _cachedAccountUuid = null;
             _cachedOrganizationUuid = null;
+            _cachedPlan = (null, null);
             return;
         }
 
         if (file.LastWriteTimeUtc == _cachedWriteTimeUtc && file.Length == _cachedLength)
             return;
 
-        if (!TryRead(out var label, out var accountUuid, out var organizationUuid))
+        if (!TryRead(out var label, out var accountUuid, out var organizationUuid, out var plan))
             return;
 
         _cachedWriteTimeUtc = file.LastWriteTimeUtc;
@@ -96,13 +113,26 @@ public sealed class ClaudeAccountProfileReader
         _cachedLabel = label;
         _cachedAccountUuid = accountUuid;
         _cachedOrganizationUuid = organizationUuid;
+        _cachedPlan = plan;
     }
 
-    private bool TryRead(out string label, out string? accountUuid, out string? organizationUuid)
+    /// <summary>"claude_max" → "max", "claude_pro" → "pro". 그 밖의 꼴은 null — 요금제를 지어내지 않는다.</summary>
+    internal static string? PlanTypeFromOrganizationType(string? organizationType)
+    {
+        const string prefix = "claude_";
+        var trimmed = organizationType?.Trim();
+        if (trimmed is null || !trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        var plan = trimmed[prefix.Length..];
+        return plan.Length == 0 ? null : plan.ToLowerInvariant();
+    }
+
+    private bool TryRead(out string label, out string? accountUuid, out string? organizationUuid,
+        out (string? Type, string? Tier) plan)
     {
         label = "";
         accountUuid = null;
         organizationUuid = null;
+        plan = (null, null);
         try
         {
             using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -117,6 +147,8 @@ public sealed class ClaudeAccountProfileReader
                     ReadString(account, "displayName") ?? ReadString(account, "fullName"),
                     ReadString(account, "organizationName"),
                     ReadString(account, "organizationType"));
+                if (PlanTypeFromOrganizationType(ReadString(account, "organizationType")) is { } planType)
+                    plan = (planType, ReadString(account, "organizationRateLimitTier")?.Trim() is { Length: > 0 } tier ? tier : null);
             }
             return true;
         }

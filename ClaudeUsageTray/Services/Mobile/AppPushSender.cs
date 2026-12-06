@@ -28,7 +28,7 @@ public interface IAppPushSender
 
     Task<AppPushResult> SendAsync(
         string category, string title, string? body, int ntfyPriority, string? eventKey, TimeSpan eventTolerance,
-        string? clickUrl, PushAccount? account = null, CancellationToken ct = default);
+        string? clickUrl, PushAccount? account = null, PushDetail? detail = null, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -132,7 +132,7 @@ public sealed class AppPushSender
     /// 이 PC 가 보내는 제목만 바꾸므로 휴대폰 앱을 업데이트하지 않아도 보인다.
     /// </summary>
     public PushMessage Build(string category, string title, string? body, int ntfyPriority, string? eventKey,
-        TimeSpan eventTolerance, string? clickUrl, PushAccount? account = null)
+        TimeSpan eventTolerance, string? clickUrl, PushAccount? account = null, PushDetail? detail = null)
     {
         var provider = account?.Provider.Trim().ToLowerInvariant();
         var hash = string.IsNullOrEmpty(provider) ? null : MobileAccountHash.For(provider, account!.AccountKey, _devices.PcId).Hash;
@@ -155,7 +155,10 @@ public sealed class AppPushSender
             _time.GetUtcNow(),
             string.IsNullOrEmpty(provider) ? null : provider,
             hash,
-            string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(label) ? null : label);
+            string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(label) ? null : label,
+            string.IsNullOrEmpty(detail?.ReplaceKey) ? null : detail.ReplaceKey,
+            detail?.ResetAt,
+            detail?.DepletionAt);
     }
 
     private async Task<bool> SendOneAsync(PushTarget target, byte[] plaintext, string urgency, CancellationToken ct)

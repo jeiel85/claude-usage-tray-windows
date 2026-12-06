@@ -57,6 +57,13 @@ object AccountAggregator {
     private val PROVIDER_ORDER = listOf("claude", "codex", "opencode", "100milionseek", "antigravity")
 
     /**
+     * Credits older than this are left off the card (#367). A running PC re-reads Console credits every 10 minutes and
+     * Codex credits with each usage refresh, so a day covers a PC switched off overnight; an older value is a PC that has
+     * been off longer, or one that stopped reading credits before the phone heard about it.
+     */
+    const val CREDITS_MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+    /**
      * Input : every paired PC with its latest snapshot, and the current time
      * Output: account cards, Claude → Codex → OpenCode → Antigravity, then by label
      * Key logic:
@@ -95,8 +102,11 @@ object AccountAggregator {
                 }
             // Credits are read by some PCs only (Console needs that PC's web session, Codex credits the Direct
             // API), so the freshest quota above may lack them while another PC has them: pick them on their own.
+            // Only from the last [CREDITS_MAX_AGE_MS] (#367): a PC that stopped reading them (Console disconnected) and
+            // then went off leaves its cached snapshot behind, and nothing newer would ever replace that amount.
             fun <T> freshest(pick: (Quota) -> T?): T? = seen
                 .mapNotNull { s -> s.usage.quota?.let { q -> pick(q)?.let { it to (q.observedAtMs ?: s.usage.observedAtMs) } } }
+                .filter { nowMs - it.second <= CREDITS_MAX_AGE_MS }
                 .maxByOrNull { it.second }?.first
             // Only today's totals: an offline PC's cached snapshot can still carry yesterday's (PC-local date).
             val today = devices.mapNotNull { it.today }.filter { it.date == todayDate }.reduceOrNull { a, b -> a + b }

@@ -532,7 +532,8 @@ public sealed class MobileApiServer : IDisposable
                 PushSubscriptionRequest? req;
                 try { req = JsonSerializer.Deserialize<PushSubscriptionRequest>(body!, MobileProtocol.Json); }
                 catch (JsonException) { req = null; }
-                if (PushPayload.Validate(req) is { } invalid) return (400, Error("invalid_subscription", invalid));
+                if (PushPayload.Validate(req) is { } invalid)
+                    return (400, Error(invalid == PushPayload.HostNotAllowedMessage ? PushPayload.HostNotAllowedError : "invalid_subscription", invalid));
                 _devices.SetPushSubscription(device.DeviceId, new PushSubscription(
                     req!.Endpoint, req.P256dh, req.Auth, DateTimeOffset.UtcNow, PushCategories.Normalize(req.MutedCategories)));
                 return (200, Json(new PushSubscriptionResponse(MobileProtocol.Schema, device.DeviceId, true)));

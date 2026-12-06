@@ -68,7 +68,7 @@ public sealed class MobileUsageFeed
                 && string.Equals(previous.AccountKey, entry.AccountKey, StringComparison.Ordinal)
                 && _time.GetUtcNow() - previousObservedAt <= MaxAge)
             {
-                entry = entry with { Quota = previousQuota };
+                entry = entry with { Quota = previousQuota.WithCreditsFrom(entry.Quota) };
             }
             _entries[entry.Provider] = entry;
             Notify();

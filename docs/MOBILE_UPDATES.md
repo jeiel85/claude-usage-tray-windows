@@ -121,6 +121,22 @@ Play 자동 업데이트를 꺼 둔 사용자도 새 버전을 알 수 있게, P
   adb shell cmd jobscheduler run -f com.jeiel85.aiusage 787076
   ```
   설치된 versionCode보다 높아야 하므로 `-Pcut.version=1.66.0`처럼 버전을 주고 빌드합니다. 실제 Play 응답은 Play에서 설치한 앱(테스트 트랙 포함)에서만 볼 수 있습니다.
+- Play 스토어 앱이 없거나 꺼진 기기(Play 없는 에뮬레이터, 일부 중국 내수폰 등)는 API 를 부르기 전에 `PackageManager` 로 `com.android.vending` 을 보고 `NotFromPlay` 로 분류합니다(#288). API 쪽 실패("Failed to bind to the service")는 난독화된 내부 예외라 타입으로 가를 수 없기 때문입니다. 이를 위해 play 매니페스트에 `<queries><package android:name="com.android.vending"/></queries>` 가 있습니다(`StoreUpdatesTest` 가 확인). 같은 원인의 실패는 처음 한 번만 스택트레이스를 남기고 이후엔 한 줄입니다.
+
+#### 실제 Play 경로 확인 절차 (#288)
+
+디버그 가짜 응답과 Play 없는 에뮬레이터로는 확인할 수 없는 부분입니다. Play 테스트 트랙에 참여한 실기기 한 대로, 버전 두 개를 연달아 올릴 때 합니다.
+
+1. 버전 N 을 테스트 트랙(지금은 비공개 테스트 alpha)에 올리고(`tools/publish-play.ps1`), 테스트 기기에서 **Play 스토어로** 설치합니다. 사이드로드·`adb install` 본은 API 가 답하지 않으므로 안 됩니다(설정 → 앱 업데이트 → '지금 확인' 이 "Google Play에서 설치한 앱에서만…" 이면 Play 설치본이 아닙니다).
+2. Play 스토어 앱 → 프로필 → 설정 → 네트워크 환경설정 → **앱 자동 업데이트: 자동 업데이트 안함** 으로 둡니다(N+1 이 몰래 설치되면 알림을 볼 수 없음).
+3. 버전 N+1 을 같은 트랙에 올리고 검토·출시가 끝날 때까지 기다립니다(`play-publish -ShowTracks` 로 트랙에 N+1 이 보이는지).
+4. 테스트 기기의 Play 스토어에서 이 앱 페이지를 한 번 열어 '업데이트' 버튼이 보이는지 봅니다 — Play 쪽 캐시가 아직이면 앱도 새 버전을 모릅니다.
+5. 앱을 열어 확인합니다.
+   - 홈 배너가 N+1 을 보이고, 누르면 Play 스토어 앱의 이 앱 페이지가 열린다.
+   - 설정 → 앱 업데이트 → '지금 확인' 이 새 버전을 말하고 'Google Play' 버튼이 같은 페이지를 연다.
+6. 배경 알림: 앱을 홈으로 내리고 `adb shell cmd jobscheduler run -f com.jeiel85.aiusage 787076` → "새 버전" 알림 1건, 다시 돌려도 같은 버전으로는 다시 안 뜸, 누르면 스토어로 이동.
+7. 스토어에서 업데이트한 뒤 앱을 열면 배너·설정 줄이 사라져야 합니다(설치 버전 = 제공 버전).
+8. 결과(기기·Android 버전·날짜·통과 여부)를 이 문서나 해당 이슈에 남깁니다.
 
 ### Play 업로드 키 (2026-11-16, v1.61.1)
 

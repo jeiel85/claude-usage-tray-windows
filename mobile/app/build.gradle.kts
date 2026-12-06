@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
 }
 
 // --- Version: one source of truth with the Windows release ---------------------------------
@@ -54,9 +55,13 @@ if (providers.gradleProperty("cut.requirePlaySigning").orNull == "true" && !hasP
 
 android {
     namespace = "io.github.jeiel85.claudeusage"
-    // Google Play requires targetSdk 36 (Android 16) for new uploads (#278). AGP 8.7.3 predates API 36,
-    // so gradle.properties suppresses its compileSdk warning.
+    // Google Play requires targetSdk 36 (Android 16) for new uploads (#278). AGP 8.9.1 is the first to support
+    // API 36 (#280); 8.13 is the last 8.x line, before the AGP 9 migration.
     compileSdk = 36
+    // Only to strip and extract the symbol tables of libraries' .so files (no native code of our own). Pinned to the
+    // GitHub ubuntu runner's default NDK so release bundles always carry symbols (#280); a machine without this NDK
+    // still builds, just warns "Unable to strip" and packs no symbols.
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         // com.jeiel85.<public app name> (#254). The Kotlin package and namespace stay io.github.jeiel85.claudeusage;
@@ -114,6 +119,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Libraries ship native .so files; without their symbol tables Play shows native crashes and ANRs
+            // as bare addresses (#280). Symbols go into the bundle only (Play keeps them), never into an APK.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
 
@@ -133,13 +141,19 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+    // Robolectric screen tests (src/testDebug, #246) read the merged resources and manifest.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 // The GitHub debug build can point its updater at a local server (see the update manifest note above).
 androidComponents {
     onVariants(selector().withFlavor("channel" to "github").withBuildType("debug")) { variant ->
-        variant.buildConfigFields.put("UPDATE_MANIFEST_URL", BuildConfigField("String", "\"$debugManifestUrl\"", null))
-        variant.buildConfigFields.put("UPDATE_ALLOW_HTTP", BuildConfigField("boolean", debugAllowHttp, null))
+        // Null only when buildFeatures.buildConfig is off — the updater reads these fields, so that is a build error.
+        val fields = checkNotNull(variant.buildConfigFields) { "buildFeatures.buildConfig must stay enabled" }
+        fields.put("UPDATE_MANIFEST_URL", BuildConfigField("String", "\"$debugManifestUrl\"", null))
+        fields.put("UPDATE_ALLOW_HTTP", BuildConfigField("boolean", debugAllowHttp, null))
     }
 }
 
@@ -162,4 +176,13 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // A local HTTP server for UsageApi calls (same version as okhttp above).
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
+    // Screens and Android-bound logic on the JVM, no emulator (#246, docs/DECISIONS.md D-2). Robolectric 4.14 runs
+    // SDK 35 on JDK 17; Roborazzi 1.29 is built with Kotlin 1.9, readable by this Kotlin 2.0 compiler.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.29.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.29.0")
+    // createComposeRule's host activity — debug builds only, never in a release APK.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -24,10 +24,19 @@ public partial class SettingsWindow : Window, IDisposable
     /// </summary>
     private bool _nativeDialogOpen;
 
+    /// <summary>
+    /// 슬라이더는 끌 때 눈금마다 값이 바뀐다. 그때마다 설정 파일 전체를 다시 쓰고 휴대폰 연동을 다시 적용하지 않도록,
+    /// 마지막 변경 뒤 잠깐 조용해지면 한 번만 저장한다(#97). 화면 반영(라벨·투명도·폴링 간격)은 바로 한다.
+    /// </summary>
+    private readonly System.Windows.Threading.DispatcherTimer _sliderSaveDebounce;
+    internal static readonly TimeSpan SliderSaveDelay = TimeSpan.FromMilliseconds(400);
+
     public SettingsWindow(MainViewModel vm)
     {
         _vm = vm;
         _isLoadingValues = true;
+        _sliderSaveDebounce = new System.Windows.Threading.DispatcherTimer { Interval = SliderSaveDelay };
+        _sliderSaveDebounce.Tick += (_, _) => FlushPendingSliderSave();
         InitializeComponent();
 
         MouseLeftButtonDown += (_, e) => DragMove();
@@ -36,7 +45,12 @@ public partial class SettingsWindow : Window, IDisposable
         Deactivated += (_, _) => { if (OwnedWindows.Count == 0 && !_nativeDialogOpen) Hide(); };
         PreviewKeyDown += OnPreviewKeyDown;
         // 바깥을 눌러 창이 숨으면 칸의 LostFocus 가 오지 않는다(키보드 포커스만 떠난다) — 입력해 둔 별명을 여기서 저장한다(#307).
-        IsVisibleChanged += (_, e) => { if (e.NewValue is false) CommitClaudeAccountAlias(this, new RoutedEventArgs()); };
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is not false) return;
+            CommitClaudeAccountAlias(this, new RoutedEventArgs());
+            FlushPendingSliderSave(); // 끌다가 바로 바깥을 눌러 숨겨도 마지막 값이 남게
+        };
 
         Loc.LanguageChanged += OnLanguageChanged;
         _vm.PropertyChanged += OnVmPropertyChanged;
@@ -65,9 +79,22 @@ public partial class SettingsWindow : Window, IDisposable
     private void AnchorToTrayCorner()
     {
         var workArea = SystemParameters.WorkArea;
+        // 작업 영역이 창 상한보다 낮으면(1366×768·150% 등) 창을 작업 영역에 맞춰 줄인다 — 모든 탭이 스크롤되므로
+        // 내용은 잘리지 않고, 창 아래가 작업 표시줄 뒤로 밀려나지 않는다(#97·#253).
+        MaxHeight = FitHeight(DesignMaxHeight, workArea.Height, 16);
         Left = workArea.Right - Width - 8;
         Top  = Math.Max(workArea.Top, workArea.Bottom - ActualHeight - 8);
     }
+
+    /// <summary>XAML 의 창 상한(MaxHeight="720"). 작업 영역이 이보다 낮으면 <see cref="FitHeight"/> 로 줄인다.</summary>
+    internal const double DesignMaxHeight = 720;
+
+    /// <summary>
+    /// Input : 디자인 상한, 작업 영역 높이(DIP), 위아래 여백 합
+    /// Output: 창에 줄 상한 — 작업 영역에 들어가는 쪽. 너무 작은 값(작업 영역을 못 읽은 경우 등)은 200 으로 받친다.
+    /// </summary>
+    internal static double FitHeight(double designMax, double workAreaHeight, double margin) =>
+        Math.Max(200, Math.Min(designMax, workAreaHeight - margin));
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -81,6 +108,11 @@ public partial class SettingsWindow : Window, IDisposable
                  or nameof(MainViewModel.CanEditClaudeAccountAlias))
         {
             Dispatcher.Invoke(() => UpdateClaudeAccountAliasField(force: false));
+        }
+        // 동기화 결과(실패 이유 포함, #113)는 갱신 중 백그라운드에서 바뀐다 — 창이 열려 있으면 바로 보인다.
+        else if (e.PropertyName == nameof(MainViewModel.UsageSyncStatusLabel))
+        {
+            Dispatcher.BeginInvoke(() => LblUsageSyncStatus.Text = _vm.UsageSyncStatusLabel);
         }
     }
 
@@ -223,6 +255,10 @@ public partial class SettingsWindow : Window, IDisposable
         ChkShowAntigravityCredits.Content   = Loc.ShowAntigravityCredits;
         LblShowCreditsHint.Text             = Loc.ShowCreditsHint;
         UpdateConsoleStatus();
+        LblOpenCodeWeb.Text                 = Loc.OpenCodeWebLoginTitle;
+        LblOpenCodeWebHint.Text             = Loc.OpenCodeWebSettingsHint;
+        BtnOpenCodeWebDisconnect.Content    = Loc.ConsoleDisconnect;
+        UpdateOpenCodeWebStatus();
         BtnHmsKeySave.Content               = Loc.HmsKeySave;
         UpdateHmsKeyStatus();
 
@@ -231,6 +267,7 @@ public partial class SettingsWindow : Window, IDisposable
         ChkShowPlanBadge.Content            = Loc.ShowPlanBadge;
         ChkShowClaudeAccount.Content        = Loc.ShowClaudeAccount;
         LblShowClaudeAccountHint.Text       = Loc.ShowClaudeAccountHint;
+        ChkShowSessionTitles.Content        = Loc.ShowSessionTitles;
         ChkShowAbsoluteResetTime.Content    = Loc.ShowAbsoluteResetTime;
         LblShowAbsoluteResetTimeHint.Text   = Loc.ShowAbsoluteResetTimeHint;
         ChkShowAntigravityThirdPartyQuota.Content   = Loc.AntigravityShowThirdPartyQuota;
@@ -406,6 +443,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         ChkShowPlanBadge.IsChecked         = _vm.ShowPlanBadge;
         ChkShowClaudeAccount.IsChecked     = _vm.ShowClaudeAccount;
+        ChkShowSessionTitles.IsChecked     = _vm.ShowSessionTitles;
         ChkShowAbsoluteResetTime.IsChecked = _vm.ShowAbsoluteResetTime;
         ChkShowAntigravityThirdPartyQuota.IsChecked = _vm.ShowAntigravityThirdPartyQuota;
         ChkShowClaudeExtraCredits.IsChecked = _vm.ShowClaudeExtraCredits;
@@ -492,6 +530,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         _vm.ShowPlanBadge         = ChkShowPlanBadge.IsChecked == true;
         _vm.ShowClaudeAccount     = ChkShowClaudeAccount.IsChecked == true;
+        _vm.ShowSessionTitles     = ChkShowSessionTitles.IsChecked == true;
         _vm.ShowAbsoluteResetTime = ChkShowAbsoluteResetTime.IsChecked == true;
         _vm.ShowAntigravityThirdPartyQuota = ChkShowAntigravityThirdPartyQuota.IsChecked == true;
         _vm.ShowClaudeExtraCredits = ChkShowClaudeExtraCredits.IsChecked == true;
@@ -678,7 +717,7 @@ public partial class SettingsWindow : Window, IDisposable
     {
         var connected = _vm.IsConsoleCreditsConnected;
         LblConsoleStatus.Text = _consoleConnecting ? Loc.ConsoleConnecting
-            : _consoleError ?? (connected ? Loc.ConsoleConnected : Loc.ConsoleNotConnected);
+            : _consoleError ?? (connected ? _vm.ConsoleCreditsLastError ?? Loc.ConsoleConnected : Loc.ConsoleNotConnected);
         BtnConsoleConnect.IsEnabled = !_consoleConnecting;
         BtnConsoleConnect.Content = connected ? Loc.ConsoleCreditsReconnect : Loc.ConsoleConnect;
         BtnConsoleDisconnect.Visibility = connected && !_consoleConnecting ? Visibility.Visible : Visibility.Collapsed;
@@ -715,6 +754,56 @@ public partial class SettingsWindow : Window, IDisposable
         _consoleError = null;
         await _vm.DisconnectConsoleCreditsAsync();
         if (!_disposed) UpdateConsoleStatus();
+    }
+
+    private bool _openCodeWebConnecting;
+
+    /// <summary>OpenCode 웹 연결 상태 줄(#118) — 상태 문구는 Console 연결과 같은 말(연결됨·연결 안 됨)을 쓴다.</summary>
+    private void UpdateOpenCodeWebStatus()
+    {
+        var openCode = _vm.OpenCodeVm;
+        var connected = openCode.IsWebConnected;
+        var connecting = _openCodeWebConnecting || openCode.IsWebLoginRunning;
+        LblOpenCodeWebStatus.Text = connecting ? Loc.ConsoleConnecting
+            : !string.IsNullOrEmpty(openCode.WebLoginError) ? openCode.WebLoginError
+            : connected ? Loc.ConsoleConnected : Loc.ConsoleNotConnected;
+        BtnOpenCodeWebConnect.IsEnabled = !connecting;
+        BtnOpenCodeWebConnect.Content = connected ? Loc.ConsoleCreditsReconnect : Loc.OpenCodeConnectWeb;
+        BtnOpenCodeWebDisconnect.Visibility = connected && !connecting ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// OpenCode 로그인 창을 연다(#118). 팝업의 로그인 버튼과 같은 경로이고, Console 연결처럼 로그인 창이 앞으로 오는 동안
+    /// 설정 창이 비활성으로 숨지 않게 한다. 연결되면 바로 새로 읽어 팝업·동기화·휴대폰에도 반영한다.
+    /// </summary>
+    private async void BtnOpenCodeWebConnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (_openCodeWebConnecting || _vm.OpenCodeVm.IsWebLoginRunning) return;
+        _openCodeWebConnecting = true;
+        _nativeDialogOpen = true;
+        UpdateOpenCodeWebStatus();
+        var connected = false;
+        try
+        {
+            connected = await _vm.OpenCodeVm.ConnectWebUsageAsync();
+        }
+        finally
+        {
+            _nativeDialogOpen = false;
+            _openCodeWebConnecting = false;
+            if (!_disposed)
+            {
+                UpdateOpenCodeWebStatus();
+                Activate();
+            }
+        }
+        if (connected) await _vm.RefreshAsync();
+    }
+
+    private async void BtnOpenCodeWebDisconnect_Click(object sender, RoutedEventArgs e)
+    {
+        await _vm.OpenCodeVm.DisconnectWebUsageAsync();
+        if (!_disposed) UpdateOpenCodeWebStatus();
     }
 
     private void BtnCloudflareTokenClear_Click(object sender, RoutedEventArgs e)
@@ -1064,8 +1153,8 @@ public partial class SettingsWindow : Window, IDisposable
         int minutes = (int)SliderPolling.Value;
         UpdatePollingLabel(minutes);
         _vm.PollingIntervalMinutes = minutes;
-        _vm.SaveSettingsCommand.Execute(null);
         _vm.ApplyPollingInterval();
+        ScheduleSliderSave();
     }
 
     private void SliderAutoUpdateCountdown_ValueChanged(object sender, System.Windows.RoutedPropertyChangedEventArgs<double> e)
@@ -1076,6 +1165,20 @@ public partial class SettingsWindow : Window, IDisposable
         int seconds = (int)SliderAutoUpdateCountdown.Value;
         UpdateAutoUpdateCountdownLabel(seconds);
         _vm.AutoUpdateCountdownSeconds = seconds;
+        ScheduleSliderSave();
+    }
+
+    private void ScheduleSliderSave()
+    {
+        _sliderSaveDebounce.Stop();
+        _sliderSaveDebounce.Start();
+    }
+
+    /// <summary>미뤄 둔 슬라이더 저장이 있으면 지금 한다(조용해졌을 때·창이 숨을 때·닫을 때).</summary>
+    internal void FlushPendingSliderSave()
+    {
+        if (!_sliderSaveDebounce.IsEnabled) return;
+        _sliderSaveDebounce.Stop();
         _vm.SaveSettingsCommand.Execute(null);
     }
 
@@ -1267,7 +1370,7 @@ public partial class SettingsWindow : Window, IDisposable
         if (_isLoadingValues) return;
 
         _vm.UsagePanelOpacity = Math.Clamp(e.NewValue, 0.5, 1.0);
-        _vm.SaveSettingsCommand.Execute(null);
+        ScheduleSliderSave();
     }
 
     public void Dispose()
@@ -1546,6 +1649,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         if (disposing)
         {
+            FlushPendingSliderSave();
             Loc.LanguageChanged -= OnLanguageChanged;
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Mobile.Changed -= OnMobileChanged;

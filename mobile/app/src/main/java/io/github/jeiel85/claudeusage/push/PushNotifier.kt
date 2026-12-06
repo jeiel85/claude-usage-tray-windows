@@ -36,8 +36,9 @@ object PushNotifier {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    fun show(context: Context, message: PushMessage) {
+    fun show(context: Context, received: PushMessage) {
         if (!canNotify(context)) return
+        val message = PushLocalTime.localized(context, received)
         ensureChannels(context)
         val urgent = NotificationGroups.isUrgent(message.priority)
         // Weather alerts carry a link to the forecast page; everything else opens the app.
@@ -64,11 +65,17 @@ object PushNotifier {
             .setAutoCancel(true)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(message.id.hashCode(), notification)
+            // A newer threshold alert for the same account and window replaces the older row (#265).
+            val tag = message.replaceTag
+            if (tag != null) NotificationManagerCompat.from(context).notify(tag, REPLACEABLE_ID, notification)
+            else NotificationManagerCompat.from(context).notify(message.id.hashCode(), notification)
         } catch (_: SecurityException) {
             // Permission revoked between the check and the post.
         }
     }
+
+    /** The id under a [PushMessage.replaceTag]; Android keys a notification by (tag, id), so the tag alone decides. */
+    private const val REPLACEABLE_ID = 1
 
     const val URGENT_CHANNEL = "cut.alert.urgent"
     const val QUIET_CHANNEL = "cut.alert.quiet"

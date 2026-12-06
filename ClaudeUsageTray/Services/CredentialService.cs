@@ -9,7 +9,18 @@ namespace ClaudeUsageTray.Services;
 
 public class CredentialService : IDisposable
 {
-    private static readonly SemaphoreSlim _lock = new(1, 1);
+    /// <summary>
+    /// 토큰 갱신 잠금은 자격 파일마다 하나다(#99). 같은 파일을 보는 인스턴스끼리는 계속 직렬화한다 — refresh 토큰은 한 번 쓰면
+    /// 바뀌므로 둘이 동시에 갱신하면 한쪽이 무효가 된 토큰을 쓴다. 서로 다른 파일(테스트의 임시 경로들)은 서로 기다리지 않는다.
+    /// 예전에는 정적 잠금 하나라 무관한 파일 접근까지 줄을 섰다.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> RefreshLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    internal static SemaphoreSlim RefreshLockFor(string credentialsPath) =>
+        RefreshLocks.GetOrAdd(Path.GetFullPath(credentialsPath), _ => new SemaphoreSlim(1, 1));
+
+    private readonly SemaphoreSlim _lock;
 
     private static readonly string DefaultCredentialsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -45,6 +56,7 @@ public class CredentialService : IDisposable
     public CredentialService(string? credentialsPath = null, HttpMessageHandler? tokenHandler = null)
     {
         _credentialsPath = credentialsPath ?? DefaultCredentialsPath;
+        _lock = RefreshLockFor(_credentialsPath);
         _http = tokenHandler is null
             ? SharedHttp
             : new HttpClient(tokenHandler) { Timeout = TimeSpan.FromSeconds(AppConstants.AuthTimeoutSeconds) };

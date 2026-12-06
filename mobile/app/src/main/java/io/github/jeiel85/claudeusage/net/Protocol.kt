@@ -15,7 +15,10 @@ const val SCHEMA = 1
 
 class ProtocolException(message: String) : Exception(message)
 
-/** Pairing QR content. `cu: 1` marks it as this app's code (a Homebase QR carries `hb` instead). */
+/**
+ * Pairing QR content. `cu` marks it as this app's code (a Homebase QR carries `hb` instead): `1` is the
+ * full form, `2` the compact form (#253, docs/DECISIONS.md D-3) that a later PC will show for a smaller QR.
+ */
 data class PairingOffer(
     val pcId: String,
     val pcName: String,
@@ -26,19 +29,65 @@ data class PairingOffer(
         /** QR text (pairing link or raw JSON) → offer, or null when it isn't this app's code. */
         fun parse(text: String): PairingOffer? = try {
             val o = JSONObject(PairingLink.decode(text) ?: text.trim())
-            if (o.optInt("cu") != 1) {
-                null
-            } else {
-                PairingOffer(
+            when (o.optInt("cu")) {
+                1 -> PairingOffer(
                     pcId = o.getString("pcId"),
                     pcName = o.getString("pcName"),
                     endpoints = Endpoint.parseList(o.optJSONArray("endpoints")),
                     code = o.getString("code"),
-                ).takeIf { it.endpoints.isNotEmpty() && it.code.isNotBlank() && it.pcId.isNotBlank() }
-            }
+                )
+                2 -> PairingOffer(
+                    pcId = o.getString("i"),
+                    pcName = o.getString("n"),
+                    endpoints = compactEndpoints(o),
+                    code = o.getString("c"),
+                )
+                else -> null
+            }?.takeIf { it.endpoints.isNotEmpty() && it.code.isNotBlank() && it.pcId.isNotBlank() }
         } catch (_: Exception) {
             null
         }
+
+        /**
+         * Compact rows `[transport letter, host, port?]` → the same endpoints as the full form. The transport fixes
+         * TLS and the default port; every LAN row shares the one certificate pin `h` (base64url of the SHA-256).
+         * Each row still goes through [Endpoint.parse], so the security invariants are the same as for `cu: 1`.
+         * Rows with an unknown letter are skipped (a later PC may add transports).
+         */
+        private fun compactEndpoints(o: JSONObject): List<Endpoint> {
+            val pin = o.optString("h").ifBlank { null }?.let(::pinHex)
+            return o.optJSONArray("e").arrays().mapNotNull { row ->
+                val (transport, defaultPort, tls) = COMPACT_TRANSPORTS[row.optString(0)] ?: return@mapNotNull null
+                val port = if (row.length() > 2) (row.opt(2) as? Number)?.toInt() ?: return@mapNotNull null else defaultPort
+                Endpoint.parse(
+                    JSONObject()
+                        .put("transport", transport)
+                        .put("host", row.optString(1))
+                        .put("port", port)
+                        .put("tls", tls)
+                        .apply { if (transport == Endpoint.LAN && pin != null) put("certSha256", pin) },
+                )
+            }
+        }
+
+        private fun pinHex(b64url: String): String? = try {
+            java.util.Base64.getUrlDecoder().decode(b64url.trimEnd('='))
+                .takeIf { it.size == 32 }
+                ?.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+        private fun JSONArray?.arrays(): List<JSONArray> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONArray(it) }
+
+        private val COMPACT_TRANSPORTS = mapOf(
+            "l" to Triple(Endpoint.LAN, DEFAULT_PORT, true),
+            "t" to Triple(Endpoint.TAILSCALE, DEFAULT_PORT, false),
+            "c" to Triple(Endpoint.CLOUDFLARE, 443, true),
+            "o" to Triple(Endpoint.LOOPBACK, DEFAULT_PORT, false),
+        )
+        private const val DEFAULT_PORT = 47830
     }
 }
 
@@ -172,7 +221,8 @@ data class Quota(
         private const val GROUP_MODELS_PREFIX = "Models within this group:"
 
         /**
-         * Antigravity names its window ("weekly", "5h") instead of giving its length. Snapshots from PCs that
+         * Antigravity names its window ("weekly", "5h") instead of giving its length. Current PCs send the length they
+         * use (`windowMinutes`, #272); this is the fallback for older PCs. Snapshots from PCs that
          * didn't send the name still carry it as the bucket id's tail ("gemini-weekly") — the PC's
          * `AntigravityViewModel.ResolveWindowLength` reads it the same way. Anything else: unknown, no marker.
          */
@@ -242,7 +292,8 @@ data class Quota(
                 openCode != null -> {
                     for (key in listOf("rolling", "weekly", "monthly")) {
                         val w = openCode.optJSONObject(key) ?: continue
-                        val minutes = when (key) {
+                        // The PC sends each window's length (#272); PCs before that didn't, so infer it the PC's way.
+                        val minutes = optInt(w, "windowMinutes") ?: when (key) {
                             "rolling" -> SHORT_MINUTES
                             "weekly" -> WEEK_MINUTES
                             else -> monthMinutesBefore(w, "resetAt")
@@ -258,7 +309,7 @@ data class Quota(
                         val rawName = listOf(rawDisplayName, rawGroupName, modelId)
                             .firstOrNull { it.isNotBlank() } ?: continue
                         val window = m.optString("window").takeIf { it.isNotBlank() }
-                        val windowMinutes = antigravityWindowMinutes(window, modelId)
+                        val windowMinutes = optInt(m, "windowMinutes") ?: antigravityWindowMinutes(window, modelId)
                         val group = rawGroupName
                             .ifBlank { rawDisplayName.substringBefore(" · ", "").takeIf { " · " in rawDisplayName }.orEmpty() }
                             .ifBlank { fallbackGroupName(modelId) }

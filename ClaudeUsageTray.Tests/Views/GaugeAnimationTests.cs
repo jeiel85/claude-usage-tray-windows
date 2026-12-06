@@ -73,19 +73,33 @@ public class GaugeAnimationTests
                 Assert.Equal(0.2, bar.Value, 6);   // 첫 틱 전에는 출발점 — 새 길이가 먼저 비치지 않는다
 
                 // 중간 지점을 지나간다. 한 번(200ms 뒤) 재면 느린 CI 러너에서 그 사이 채우기가 끝나 버려 0.8 이 나왔다(PR #335) —
-                // 짧게 여러 번 재서 출발점과 도착점 사이 값을 한 번이라도 봤는지 본다.
-                var deadline = DateTime.UtcNow + GaugeAnimation.FillDuration.TimeSpan + TimeSpan.FromMilliseconds(400);
+                // 짧게 여러 번 재서 출발점과 도착점 사이 값을 한 번이라도 봤는지 본다. 러너가 바빠 UI 스레드가 채우기 시간(0.6초)
+                // 내내 멈추면 그 사이 프레임이 하나도 없어 중간을 못 볼 수 있다(PR #368 에서 한 번) — 그때는 반대 방향으로 다시
+                // 채워 보게 하고, 세 번 모두 중간 없이 도착하면 실패로 본다(정말로 건너뛰는 막대는 매번 중간이 없다).
+                var target = 0.8;
                 var sawMidway = false;
-                while (DateTime.UtcNow < deadline && !sawMidway)
+                for (var attempt = 0; attempt < 3 && !sawMidway; attempt++)
                 {
-                    await Task.Delay(15);
-                    sawMidway = bar.Value > 0.2 + 1e-3 && bar.Value < 0.8 - 1e-3;
+                    var from = attempt == 0 ? 0.2 : 1.0 - target;
+                    if (attempt > 0)
+                    {
+                        await Task.Delay(GaugeAnimation.FillDuration.TimeSpan + TimeSpan.FromMilliseconds(400));
+                        GaugeAnimation.SetValue(bar, target);
+                    }
+                    var (low, high) = from < target ? (from, target) : (target, from);
+                    var deadline = DateTime.UtcNow + GaugeAnimation.FillDuration.TimeSpan + TimeSpan.FromMilliseconds(400);
+                    while (DateTime.UtcNow < deadline && !sawMidway)
+                    {
+                        await Task.Delay(15);
+                        sawMidway = bar.Value > low + 1e-3 && bar.Value < high - 1e-3;
+                    }
+                    if (!sawMidway) target = 1.0 - target;   // 다음 시도는 지금 막대가 있는 곳에서 반대쪽으로
                 }
                 Assert.True(sawMidway, "the bar jumped to the new length instead of filling");
 
                 await Task.Delay(GaugeAnimation.FillDuration.TimeSpan + TimeSpan.FromMilliseconds(400));
 
-                Assert.Equal(0.8, bar.Value, 6);
+                Assert.Equal(target, bar.Value, 6);
                 Assert.False(IsAnimated(bar));   // 도착하면 애니메이션을 걷어 내 다음 값이 가려지지 않는다
             }
             finally { window.Close(); }

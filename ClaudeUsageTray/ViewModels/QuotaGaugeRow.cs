@@ -57,6 +57,12 @@ public sealed partial class QuotaGaugeRow : ObservableObject
     [ObservableProperty] private double _timePercent = 0.0;
 
     /// <summary>
+    /// 시간선이 없는 빈 행 — 간단히 보기 마커가 "값을 낸 행이 없음" 일 때 묶는 자리(#361). null 경로에 묶으면 바인딩 진단이
+    /// 디버그 출력에 남는다. 누구도 갱신하지 않으므로 늘 마커를 숨긴다.
+    /// </summary>
+    internal static QuotaGaugeRow NoTimeline { get; } = new();
+
+    /// <summary>
     /// 추가 한도 창 목록을 게이지 행으로 만든다 — Codex 추가 한도(#182)와 Claude 모델 한정 한도(#187)가 같은 규칙을 탄다.
     /// 행 이름은 "한도 이름 · 창"("이미지 생성 · 주간", "Fable · 주간")이고, 한도 이름을 부르는 법만 공급자가 정한다.
     /// 리셋 시각이 이미 지난 창은 지금 창을 설명하지 않으므로 뺀다.

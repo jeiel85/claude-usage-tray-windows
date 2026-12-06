@@ -6,6 +6,11 @@
     <!-- Keeps the background check scheduled across reboots (JobInfo.setPersisted). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Is the Play Store app here and enabled (StoreUpdates.isPlayStoreAvailable, #288)? Package visibility on API 30+. -->
+    <queries>
+        <package android:name="com.android.vending" />
+    </queries>
+
     <application>
         <!-- Twice-daily check with the Google Play app → one "new version" notification per version. -->
         <service

@@ -419,6 +419,144 @@ public class WindowRowLayoutTests : IDisposable
         });
     }
 
+    // #213: Codex 추가 한도(CodexAdditionalLimitList)는 "목록 행" 규칙(docs/UI_GUIDELINES.md 6절) — 이름은 * 열이라 길면
+    // 말줄임 + 툴팁이 정상이지만, 퍼센트·초기화(절대 시각)는 잘리거나 줄 밖으로 넘치면 안 되고, 이름이 "…" 만 남을 만큼
+    // 눌려서도 안 된다(#210·#234 와 같은 유형). 가장 긴 문구가 되게 자정 직전 + 절대 시각 + 긴 서버 한도 이름으로 본다.
+    [Theory]
+    [InlineData("ko")]
+    [InlineData("zh")]
+    [InlineData("ja")]
+    [InlineData("en")]
+    public async Task CodexAdditionalLimitRows_PercentAndResetStayWhole(string lang)
+    {
+        var originalLang = Loc.CurrentLang;
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                Loc.SetLanguage(lang);
+                vm.HideInactiveProviders = false;
+                vm.IsCodexActive = true;
+                vm.FocusedProvider = UsageProviderKind.Codex;
+                var now = LateNight;
+                vm.CodexAdditionalLimits = CodexViewModel.BuildAdditionalLimitRows(
+                [
+                    new AdditionalQuotaWindow { LimitId = "codex_bengalfox", LimitName = "GPT-5.3-Codex-Spark-Research-Preview", UsagePercent = 1.0, ResetAt = now.AddHours(4).AddMinutes(59), WindowMinutes = 300 },
+                    new AdditionalQuotaWindow { LimitId = "codex_bengalfox", LimitName = "GPT-5.3-Codex-Spark-Research-Preview", UsagePercent = 1.0, ResetAt = now.AddDays(6).AddHours(23), WindowMinutes = 10080 },
+                    new AdditionalQuotaWindow { LimitId = "codex_image_gen", LimitName = "image_gen", UsagePercent = 0.05, ResetAt = now.AddDays(6).AddHours(23), WindowMinutes = 10080 },
+                ], now, showAbsoluteResetTime: true);
+
+                using var popup = new UsagePopup(vm);
+                popup.Left = -10000;
+                popup.Show();
+                popup.UpdateLayout();
+
+                var list = Assert.IsType<ItemsControl>(popup.FindName("CodexAdditionalLimitList"));
+                Assert.Equal(3, list.Items.Count);
+                for (var i = 0; i < list.Items.Count; i++)
+                {
+                    var item = (DependencyObject)list.ItemContainerGenerator.ContainerFromIndex(i);
+                    // 템플릿 순서: 이름 · 퍼센트 · 초기화 · (막대 아래) 요약
+                    var texts = FindDescendants<TextBlock>(item).ToList();
+                    AssertListRowFits($"CodexAdditional[{i}]", texts[0], texts[1], texts[2]);
+                }
+                popup.Hide();
+            }
+            finally
+            {
+                Loc.SetLanguage(originalLang);
+                vm.Dispose();
+            }
+        });
+    }
+
+    // #253: 1366×768·150% 의 작업 영역(약 485 DIP)에서는 연결 창이 작업 영역 높이에 걸려 스크롤이 생긴다. QR 과 그 아래 남은 시간
+    // 줄은 첫 화면 안에 있어야 휴대폰이 한 번에 읽는다 — QR 을 넘친 만큼 줄이고(최소 PairingQr.MinSideDip), 넉넉한 화면에서는 그대로 둔다.
+    [Theory]
+    [InlineData("ko", 485, true)]
+    [InlineData("en", 485, true)]
+    [InlineData("ja", 485, true)]
+    [InlineData("ko", 2000, false)]
+    public async Task MobileConnectWindow_KeepsTheQrOnTheFirstScreen(string lang, double maxHeight, bool shrinks)
+    {
+        var originalLang = Loc.CurrentLang;
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            MobileConnectWindow? window = null;
+            try
+            {
+                Loc.SetLanguage(lang);
+                window = new MobileConnectWindow(vm.Mobile)
+                {
+                    MaxHeight = maxHeight,
+                    ShowActivated = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -20000,
+                    Top = 0,
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                var scroll = Assert.IsType<ScrollViewer>(window.FindName("QrScroll"));
+                var countdown = Assert.IsType<TextBlock>(window.FindName("CountdownText"));
+                var row = (FrameworkElement)countdown.Parent;
+                var bottom = row.TranslatePoint(new Point(0, row.ActualHeight), scroll).Y;
+
+                if (shrinks)
+                {
+                    Assert.InRange(window.QrSideDip, PairingQr.MinSideDip, PairingQr.MaxSideDip - 1);
+                    Assert.True(bottom <= scroll.ViewportHeight + 0.5,
+                        $"QR runs below the first screen: {bottom:F1} > {scroll.ViewportHeight:F1}");
+                }
+                else
+                {
+                    Assert.Equal(PairingQr.MaxSideDip, window.QrSideDip);
+                }
+                var frame = Assert.IsType<Border>(window.FindName("QrFrame"));
+                Assert.Equal(window.QrSideDip + frame.Padding.Left + frame.Padding.Right, frame.ActualWidth, 1);
+            }
+            finally
+            {
+                window?.Close();
+                Loc.SetLanguage(originalLang);
+                vm.Dispose();
+            }
+        });
+    }
+
+    /// <summary>목록 행이 이름에 남겨야 하는 최소 폭 — 이보다 좁으면 "GPT-5…" 정도도 못 보여 무슨 한도인지 알 수 없다.</summary>
+    private const double MinListRowNameWidth = 48;
+
+    /// <summary>
+    /// 목록 행(이름 * 열 + 퍼센트·초기화 Auto): 퍼센트·초기화는 잘리지 않고 줄 안에 있고, 이름과 겹치지 않으며, 이름은 말줄임하더라도
+    /// <see cref="MinListRowNameWidth"/> 이상 보이고 전체 이름을 툴팁으로 준다.
+    /// </summary>
+    private static void AssertListRowFits(string prefix, TextBlock name, TextBlock percent, TextBlock reset)
+    {
+        Assert.False(string.IsNullOrEmpty(reset.Text), $"{prefix} reset text empty");
+        Assert.Equal(TextTrimming.None, reset.TextTrimming);
+        Assert.Equal(TextTrimming.CharacterEllipsis, name.TextTrimming);
+        Assert.Equal(name.Text, name.ToolTip as string);
+
+        var row = (FrameworkElement)name.Parent;
+        double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), row).X;
+        double Right(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth, 0), row).X;
+
+        foreach (var tb in new[] { percent, reset })
+        {
+            var need = UnconstrainedWidth(tb);
+            Assert.True(tb.ActualWidth + 0.5 >= need, $"{prefix} '{tb.Text}' squeezed: {tb.ActualWidth:F1} < {need:F1}");
+        }
+        Assert.True(name.ActualWidth + 0.5 >= Math.Min(MinListRowNameWidth, UnconstrainedWidth(name)),
+            $"{prefix} name '{name.Text}' squeezed to {name.ActualWidth:F1}");
+        Assert.True(Right(name) <= Left(percent) + 0.5, $"{prefix} name overlaps percent: {Right(name):F1} > {Left(percent):F1}");
+        Assert.True(Right(percent) <= Left(reset) + 0.5, $"{prefix} percent overlaps reset: {Right(percent):F1} > {Left(reset):F1}");
+        Assert.True(Right(reset) <= row.ActualWidth + 0.5,
+            $"{prefix} reset '{reset.Text}' runs past the row: {Right(reset):F1} > {row.ActualWidth:F1}");
+    }
+
     private static T FindNamed<T>(DependencyObject root, string name) where T : FrameworkElement =>
         FindDescendants<T>(root).Single(e => e.Name == name);
 

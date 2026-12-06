@@ -259,15 +259,25 @@ public class SecurityHardeningTests : IDisposable
     }
 
     // 10. 방어 심층화: SanitizePathPart 및 UpdateService
+    // ".." 가 든 값은 예전에 모두 "_" 로 접혀 서로 덮어썼다(#344) — 이제는 점을 바꾸고 원래 값의 해시를 붙인다.
+    // 경로 탐색 차단(점 둘·"." 자체가 남지 않음)은 그대로 본다. 충돌 방지는 UsageSyncHardeningTests 가 본다.
     [Theory]
-    [InlineData("..", "_")]
-    [InlineData(".", "_")]
-    [InlineData("a..b", "_")]
-    [InlineData("claude", "claude")]
-    [InlineData("2026-11-23", "2026-11-23")]
-    public void UsageSyncService_SanitizePathPart_BlocksDotTraversal(string input, string expected)
+    [InlineData("..", "__-")]
+    [InlineData(".", "_-")]
+    [InlineData("a..b", "a__b-")]
+    public void UsageSyncService_SanitizePathPart_BlocksDotTraversal(string input, string expectedPrefix)
     {
-        Assert.Equal(expected, UsageSyncService.SanitizePathPart(input));
+        var part = UsageSyncService.SanitizePathPart(input);
+        Assert.StartsWith(expectedPrefix, part, StringComparison.Ordinal);
+        Assert.DoesNotContain(".", part, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("2026-11-23")]
+    public void UsageSyncService_SanitizePathPart_KeepsNormalParts(string input)
+    {
+        Assert.Equal(input, UsageSyncService.SanitizePathPart(input));
     }
 
     [Fact]

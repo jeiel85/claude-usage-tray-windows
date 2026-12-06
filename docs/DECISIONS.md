@@ -28,3 +28,45 @@
 - 서명을 빠뜨리면 v1.67.3 이상 사용자는 그 버전을 받지 못한다(조용히 "최신"). 릴리스 확인에 `.sig` 자산 확인이 들어간다(`AGENTS.md`).
 - 개인키를 잃으면 이후 버전을 자동 업데이트로 낼 수 없다 — 사용자가 새 키를 내장한 버전을 손으로 받아야 한다. 키 교체(아직 계획 없음)는 그때 앱·스크립트를 함께 바꿔야 한다. 앱은 가장 새 서명 릴리스만 고르므로(`SelectUpdate`), 교체 릴리스를 건너뛴 옛 앱이 새 키로만 서명된 최신 릴리스를 고르면 검증에 실패하고 계속 막힌다(Codex 리뷰 P2). 그래서 교체 뒤에도 **옛 키 서명을 `ClaudeUsageTray.exe.sig` 로 계속 붙이고**, 새 키 서명은 새 앱만 찾는 다른 자산 이름(예: 키 ID 를 넣은 `ClaudeUsageTray.exe.<키 ID>.sig`)으로 붙인다 — 옛 앱은 어느 최신 릴리스든 바로 검증한다. 옛 키 서명은 그 키를 내장한 버전의 사용자가 남아 있는 동안 유지한다. `sign-release.ps1` 은 지금 직전 태그의 키와 맞추므로, 교체 때 두 자산을 만드는 모드를 넣는다.
 - 배포 PC 가 장악되면 키도 잃는다. 이 결정은 GitHub 쪽 탈취를 막는 것이고, 배포 PC 보안을 대신하지 않는다.
+
+## D-2. 휴대폰 앱 화면 검사는 JVM(Robolectric + Roborazzi)에서, 골든 이미지 비교 없이 (2026-12-06, #246)
+
+**문제.** 휴대폰 앱 화면은 디버그 `DesignPreviewActivity` 를 에뮬레이터에 띄워 눈으로만 봤다. 4개 언어·큰 글꼴에서 글자가 잘리거나 단어 중간에서 줄이 바뀌는 회귀를 잡을 자동 검사가 없었다(#367 크레딧 줄의 긴 금액이 실제로 이름을 "Console cred|its" 로 쪼갰다). 이 PC 는 램이 부족해 에뮬레이터를 자주 못 띄우고, CI 에는 기기가 없다.
+
+**선택지.**
+
+| | 장점 | 단점 |
+|---|---|---|
+| A. Robolectric 4.14.1 + Roborazzi 1.29.0, 단위 테스트로 (채택) | 기기·에뮬레이터 없이 `testGithubDebugUnitTest` 안에서 돈다(CI 포함). 네이티브 그래픽(`@GraphicsMode NATIVE`)이라 실제 글꼴로 측정·렌더 | 테스트 의존성 5개·Gradle 플러그인 1개. 실기기와 픽셀 단위로 같지는 않다 |
+| B. 에뮬레이터 계측 테스트(`androidTest`) | 실제 기기와 같다 | 이 PC 램으로는 자주 못 돌리고 CI 에 에뮬레이터 비용 |
+| C. Paparazzi | JVM, 빠름 | layoutlib 이 AGP·compileSdk 36 조합에 민감하다(묶음 D 가 AGP 를 올리는 중). Compose 시맨틱스(접근성 검사)를 같이 쓰기 어렵다 |
+| D. A + 저장한 PNG 와 비교(verify) | 시각 회귀까지 자동 | Windows·Linux(CI) 글꼴 렌더 차이로 매번 흔들린다. 골든 갱신 부담 |
+
+**결정.** A, 그리고 PNG 비교(D)는 하지 않는다. 판정은 픽셀이 아니라 **의미 검사**로 한다: 각 텍스트의 레이아웃 결과로 잘림(maxLines 초과, 고정 크기 상자 넘침, 줄 폭 > 텍스트 폭)·말줄임·라틴 단어/숫자 중간 줄바꿈이 없는지, 모노그램이 접근성 트리에 없는지, 사용량 막대마다 진행률·상태 설명이 있는지(`ScreenLayoutTest`, 4개 언어 × 글꼴 1.0·2.0, 폭 360dp). PNG 는 `-Proborazzi.test.record=true` 일 때만 `mobile/app/build/outputs/roborazzi/` 에 남겨 사람이 본다.
+
+**방식·주의.**
+- Compose 테스트는 `src/testDebug/` 에 둔다 — `createComposeRule` 은 `debugImplementation ui-test-manifest` 의 빈 액티비티가 필요하고, release 단위 테스트(release.yml 의 `test*ReleaseUnitTest`)에는 그게 없다.
+- 시맨틱스의 `GetTextLayoutResult` 는 문단을 최대 폭으로 다시 배치한 결과라, 그 자체의 `hasVisualOverflow` 는 실제 그림과 다르다(폭은 늘 넘침으로 나오고, CJK 는 줄바꿈 위치가 다를 수 있음). 그래서 위의 세 조건으로 나눠 본다.
+- 화면 전체(`HomeScreen`)는 업데이트 배너의 네트워크 요청과 무한 갱신 루프 때문에 그리지 않고, 내부 컴포저블(`AccountCardView`·`PcRow`·`DisplaySettings`)을 직접 그린다.
+- 첫 적용에서 실제로 고친 것: 큰 글꼴에서 모노그램 글자 잘림(dp 고정), 연결 상태 칩 잘림(줄바꿈 허용), 요금제 칩·크레딧 금액이 이름을 단어 중간에서 쪼갬(`BesideOrBelow` — 자리가 모자라면 아래 줄로).
+
+## D-3. 페어링 QR 압축 형식(`cu: 2`)은 읽기부터 넣고, PC 표시는 나중에 바꾼다 (2026-12-06, #253, v1.78.0)
+
+**문제.** 페어링 오퍼(`cu: 1`)는 키 이름이 길고, LAN 경로마다 같은 인증서 지문(hex 64자)을 되풀이하고, `expiresAt` 에 7자리 소수초를 싣는다. 경로가 많은 PC(LAN 2·Tailscale 이름·IP·Cloudflare)는 QR 버전 23(129칸)이 돼 작은 화면·낮은 배율에서 칸이 작아지고 인식이 떨어진다.
+
+**측정**(오류 정정 L, 같은 오퍼; `PairingQrTests.Compact_offer_needs_a_much_smaller_qr` 가 가장 촘촘한 경우를 고정):
+
+| 오퍼 | `cu: 1` | `cu: 2` |
+|---|---|---|
+| LAN 1 | 버전 15 | 버전 11 |
+| LAN 1 + Tailscale 2 + Cloudflare | 버전 20 | 버전 14 |
+| LAN 2 + Tailscale 2 + Cloudflare | 버전 23 | 버전 15 |
+| LAN 2 + Tailscale 2 + 이름 있는 터널 | 버전 22 | 버전 14 |
+
+**호환 조건.** QR 은 PC 가 만들고 휴대폰(또는 다른 PC)이 읽는다. 이미 설치된 휴대폰 앱은 `cu: 1` 만 읽으므로, PC 가 바로 `cu: 2` 를 내면 옛 앱이 QR 을 "이 앱 코드가 아님"으로 버린다.
+
+**선택지.** A. 읽기 먼저(채택) — 이번 버전은 휴대폰·PC 동기화·설치 안내 페이지가 두 형식을 다 읽고, PC 는 `cu: 1` 을 계속 낸다. B. 바로 전환 — 옛 휴대폰 앱이 페어링하지 못한다. C. 하지 않음 — 측정상 실익(버전 6~8 감소)이 커서 버리기 아깝다.
+
+**결정.** A. 형식은 `docs/MOBILE_PROTOCOL.md` "압축 오퍼", 픽스처 `docs/mobile-protocol/pairing-*.v2.*`. 담을 수 없는 오퍼(LAN 인증서가 여럿 등)는 `PairingLink.BuildCompact` 가 `cu: 1` 로 낸다. `expiresAt` 초 단위 자르기는 두 형식 모두에 지금 적용했다(읽는 쪽은 초만 쓴다).
+
+**전환 조건.** PC 가 QR 을 `BuildCompact` 로 바꾸는 것은 v1.78.0 이상 휴대폰 앱이 Play·GitHub 양쪽에 나간 뒤, 페어링 화면의 "앱을 업데이트하세요" 안내(옛 앱이 QR 을 못 읽을 때)를 함께 넣는 별도 변경으로 한다. 그 전까지 `BuildCompact` 는 테스트와 이 기록에서만 쓴다.

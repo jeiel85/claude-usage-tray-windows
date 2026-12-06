@@ -201,6 +201,25 @@ public partial class OpenCodeViewModel : ObservableObject
         }
     }
 
+    /// <summary>이 PC 에서 OpenCode 웹 사용량을 연결해 두었는가(#118) — 설정 화면의 상태 문구용.</summary>
+    public bool IsWebConnected => _webUsage?.HasSavedSession == true;
+
+    /// <summary>
+    /// 웹 연결을 끊고(#118) 공식 할당량 표시를 로컬 집계로 되돌린다. 다른 계정으로 바꿀 때 쓴다 — 다시 연결하면 그 계정의
+    /// Go 작업공간을 다시 찾는다. 다른 PC 가 동기화한 공식 값은 다음 갱신 때 평소 규칙대로 들어온다.
+    /// </summary>
+    public async Task DisconnectWebUsageAsync()
+    {
+        if (_webUsage == null) return;
+        await _webUsage.DisconnectAsync();
+        ApplyWebUsage(null);
+        ApplyWebSessionState(OpenCodeWebSessionState.Unknown, hasSavedSession: false);
+        WebLoginError = "";
+        QuotaStatusLabel = FormatQuotaStatus(LastSnapshot.OpenCodeDetails);
+        Note = Loc.ProviderOpenCodeNote;
+        if (LastSnapshot.OpenCodeDetails != null) LastSnapshot.OpenCodeDetails.WebUsage = null;
+    }
+
     /// <summary>
     /// 현재 PC에서 공식 값을 읽지 못했을 때만 다른 PC가 관측한 공식 할당량을 적용한다.
     /// 로그인 상태나 로컬 웹 세션은 변경하지 않는다.
@@ -387,14 +406,17 @@ public partial class OpenCodeViewModel : ObservableObject
     }
 
     internal static (double? Rolling, double? Weekly, double? Monthly) CalculateTimeProgress(
-        OpenCodeWebUsage usage, DateTimeOffset now)
-    {
-        var monthlyStart = usage.Monthly.ResetAt.AddMonths(-1);
-        return (
-            UsageCalculator.TimeProgress(usage.Rolling.ResetAt, TimeSpan.FromHours(5), now),
-            UsageCalculator.TimeProgress(usage.Weekly.ResetAt, TimeSpan.FromDays(7), now),
-            UsageCalculator.TimeProgress(usage.Monthly.ResetAt, usage.Monthly.ResetAt - monthlyStart, now));
-    }
+        OpenCodeWebUsage usage, DateTimeOffset now) =>
+        (UsageCalculator.TimeProgress(usage.Rolling.ResetAt, RollingWindowLength, now),
+            UsageCalculator.TimeProgress(usage.Weekly.ResetAt, WeeklyWindowLength, now),
+            UsageCalculator.TimeProgress(usage.Monthly.ResetAt, MonthlyWindowLength(usage.Monthly.ResetAt), now));
+
+    // 세 창의 길이. 시간선(위)과 휴대폰 피드의 windowMinutes(#272)가 같은 값을 쓴다.
+    internal static readonly TimeSpan RollingWindowLength = TimeSpan.FromHours(5);
+    internal static readonly TimeSpan WeeklyWindowLength = TimeSpan.FromDays(7);
+
+    /// <summary>월간 창은 리셋 한 달 전부터 리셋까지 — 달에 따라 28~31일.</summary>
+    internal static TimeSpan MonthlyWindowLength(DateTimeOffset resetAt) => resetAt - resetAt.AddMonths(-1);
 
     partial void OnHasWebQuotaChanged(bool value)
     {

@@ -15,6 +15,8 @@
     <string name="no_quota">아직 서버 할당량 정보가 없습니다</string>
     <string name="gauge_extra">추가 사용량</string>
     <string name="gauge_unused">미사용</string>
+    <string name="gauge_a11y">%1$d%% 사용</string>
+    <string name="gauge_a11y_time">%1$d%% 사용, 기간의 %2$d%% 지남</string>
     <string name="antigravity_ai_credits">Google AI 크레딧</string>
     <string name="antigravity_ai_credits_min">%1$s 이상부터 초과 사용 가능</string>
     <string name="console_credits">Console 크레딧</string>
@@ -39,6 +41,7 @@
     <string name="pc_unauthorized">PC에서 이 휴대폰의 연결이 해제되었습니다. 지우고 다시 연결하세요.</string>
     <string name="pc_incompatible">버전 불일치 — PC 앱과 이 앱을 업데이트하세요</string>
     <string name="pc_outdated">PC 앱 v%1$s 는 오래된 버전입니다 — 그 PC 에서 %2$s 이상으로 업데이트하면 일상 알림이 울리지 않습니다</string>
+    <string name="pc_outdated_cards">PC 앱 v%1$s 는 오래된 버전입니다 — 그 PC 에서 %2$s 이상으로 업데이트하면 같은 Antigravity 계정이 PC마다 따로 보이지 않고 한 카드로 합쳐집니다</string>
     <string name="auth_failed_note">%1$s: 키가 거절됐습니다 — 그 PC 설정에서 키를 다시 넣어 주세요</string>
     <string name="pc_offline">연결 안 됨</string>
     <string name="pc_last_received">마지막 수신 %1$s</string>
@@ -82,6 +85,10 @@
     <string name="push_err_unregistered">푸시 앱이 등록을 해제했습니다. 다시 켜 주세요.</string>
     <string name="push_err_temp">푸시 서버가 일시적으로 응답하지 않습니다.</string>
     <string name="push_err_removed">푸시 앱이 제거되었습니다.</string>
+    <string name="push_err_private_host">%1$s 은(는) 사설망(LAN·Tailscale)에 있는 푸시 서버로는 알림을 보내지 않습니다. 푸시 앱에서 ntfy.sh 같은 공개 서버를 선택해 주세요.</string>
+    <string name="push_body_resets">%1$s 초기화 · %2$s 남음</string>
+    <string name="push_body_exhaustion">지금 속도면 %1$s쯤 다 씁니다 · 초기화는 %2$s</string>
+    <string name="push_body_rate_limit">Claude Code 요청이 사용 제한에 걸렸습니다 · %1$s</string>
     <string name="cat_usage">사용량 경고</string>
     <string name="cat_usage_desc">창의 50·75·90·100% 도달</string>
     <string name="cat_exhaustion">조기 소진 예측</string>
@@ -120,6 +127,8 @@
     <string name="settings_reset_absolute_desc">끄면 \"2h 13m 후 초기화\", 켜면 \"오후 3:20 초기화\"(오늘이 아니면 날짜도)로 보입니다.</string>
     <string name="settings_keep_screen_on">보는 동안 화면 켜 두기</string>
     <string name="settings_keep_screen_on_desc">남는 휴대폰을 사용량 화면으로 세워 둘 때. 배터리를 더 쓰며, 이 앱이 화면에 있을 때만 적용됩니다.</string>
+    <string name="settings_time_marker">막대 위의 흰 선</string>
+    <string name="settings_time_marker_desc">그 기간이 얼마나 지났는지입니다. 막대가 선보다 앞서 있으면 평소보다 빨리 쓰는 중이라 초기화 전에 한도에 닿을 수 있습니다.</string>
     <string name="settings_language">언어</string>
     <string name="settings_language_desc">Android 설정에서 이 앱의 언어를 고릅니다</string>
     <string name="reset_at">%1$s 초기화</string>

@@ -3,8 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Threading;
 using ClaudeUsageTray.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -42,7 +40,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _dataRoot;
     private readonly string _orgIdPath;
-    private readonly Dictionary<string, TaskCompletionSource<ConsoleResponse>> _pendingFetches = new();
+    private readonly WebDocumentFetcher _fetcher = new(IsConsoleOrigin, FetchTimeout, "Claude Console");
     private Window? _window;
     private WebView2? _webView;
     private bool _allowClose;
@@ -126,6 +124,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             _orgId = null;
             _cached = null;
+            LastError = null;
             _cacheExpiresAt = default;
             _retryAfter = default;
             _consecutiveUnavailable = 0;
@@ -196,7 +195,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         await EnsureWebViewAsync(interactive);
         if (_window == null || _webView?.CoreWebView2 == null) return ClaudeConsoleReadResult.Unavailable;
 
-        if (interactive) ShowLoginWindow(_window);
+        if (interactive) WebDocumentFetcher.ShowLoginWindow(_window);
 
         using var cts = new CancellationTokenSource(interactive ? SignInTimeout : BackgroundReadTimeout);
         _activeRead = cts;
@@ -214,35 +213,9 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         finally
         {
             _activeRead = null;
-            foreach (var pending in _pendingFetches.Values) pending.TrySetResult(ConsoleResponse.NoResponse);
-            _pendingFetches.Clear();
+            _fetcher.AbandonPending();
             if (_window is { IsVisible: true } window) window.Hide();
         }
-    }
-
-    private static void ShowLoginWindow(Window window)
-    {
-        var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-        var dpi = VisualTreeHelper.GetDpi(window);
-        var workingArea = new Rect(
-            screen.WorkingArea.Left / dpi.DpiScaleX,
-            screen.WorkingArea.Top / dpi.DpiScaleY,
-            screen.WorkingArea.Width / dpi.DpiScaleX,
-            screen.WorkingArea.Height / dpi.DpiScaleY);
-        var bounds = OpenCodeWebUsageService.CenterWithinWorkArea(
-            workingArea, new System.Windows.Size(window.Width, window.Height));
-
-        window.WindowState = WindowState.Normal;
-        window.Width = bounds.Width;
-        window.Height = bounds.Height;
-        window.Left = bounds.Left;
-        window.Top = bounds.Top;
-        window.Opacity = 1;
-        window.ShowInTaskbar = true;
-        window.Topmost = true;
-        window.Show();
-        window.Activate();
-        _ = window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => window.Topmost = false);
     }
 
     private async Task<ClaudeConsoleReadResult> ReadOnceAsync(CancellationToken cancellationToken)
@@ -291,6 +264,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         // 프로모션 크레딧이 없는 조직(팀 API 조직 등)은 다른 조직을 다 본 뒤에만 쓴다(PR #355 리뷰) — 먼저 만났다고
         // 멈추면 그 조직이 저장돼, Max 크레딧이 있는 개인 조직을 영영 묻지 않는다.
         CreditReadOutcome? empty = null;
+        string? failure = null;
         if (savedOrgId != null)
         {
             var saved = await fetch(CreditsPath(savedOrgId));
@@ -299,6 +273,10 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 if (credits != null) return CreditReadOutcome.Ok(credits, savedOrgId);
                 empty = CreditReadOutcome.Ok(null, savedOrgId);
             }
+            else if (saved.Status == 200)
+            {
+                failure = DescribeUnreadable(saved.Body);
+            }
             if (saved.Status != 0 && saved.Status < 500) tried.Add(savedOrgId);
         }
 
@@ -306,7 +284,6 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         if (IsSessionInvalid(orgs)) return CreditReadOutcome.SignedOut;
         if (orgs.Status != 200) return empty ?? CreditReadOutcome.Failed(Describe(orgs.Status));
 
-        string? failure = null;
         foreach (var orgId in ParseApiOrganizationIds(orgs.Body))
         {
             if (!tried.Add(orgId)) continue;
@@ -318,7 +295,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 empty ??= CreditReadOutcome.Ok(null, orgId);
                 continue;
             }
-            failure ??= Describe(response.Status);
+            failure ??= response.Status == 200 ? DescribeUnreadable(response.Body) : Describe(response.Status);
         }
         return empty ?? CreditReadOutcome.Failed(failure ?? Loc.ConsoleCreditsNoApiOrganization);
     }
@@ -330,6 +307,33 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
     private static string Describe(int status) =>
         Loc.ConsoleCreditsReadFailed(status == 0 ? "no response" : $"HTTP {status}");
+
+    /// <summary>
+    /// 200 인데 <see cref="TryParseCredits"/> 가 읽지 못한 응답 — Console 응답 형식이 바뀐 것이다(#356). 예전에는 "HTTP 200" 으로
+    /// 보였고, 저장한 조직에서만 나면 "API 조직 없음" 으로 잘못 안내됐다. 진단 로그에는 최상위 키 이름만 남긴다(금액·ID 는 남기지 않는다).
+    /// </summary>
+    internal static string DescribeUnreadable(string? body)
+    {
+        DiagnosticLog.Once("console-credits-format",
+            $"Console prepaid/credits: promo_tranches 를 읽지 못함 — 최상위 키: {TopLevelKeys(body)} (#356).");
+        return Loc.ConsoleCreditsReadFailed("unexpected format");
+    }
+
+    private static string TopLevelKeys(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "(empty)";
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                ? string.Join(",", document.RootElement.EnumerateObject().Select(p => p.Name).Take(20))
+                : $"({document.RootElement.ValueKind})";
+        }
+        catch (JsonException)
+        {
+            return "(not json)";
+        }
+    }
 
     /// <summary>조직 목록에서 API 를 쓰는 조직(<c>capabilities</c> 에 <c>api</c>)의 UUID — Console 크레딧은 거기에만 있다.</summary>
     internal static IReadOnlyList<string> ParseApiOrganizationIds(string? json)
@@ -361,6 +365,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     /// <summary>
     /// <c>prepaid/credits</c> 의 <c>promo_tranches</c> 를 합친다 — 잔액·지급액은 만료되지 않은 같은 통화 항목의 합,
     /// 만료일은 잔액이 남은 항목 중 가장 이른 날, 지급 시각은 그 항목의 <c>granted_at</c>(시간선, #359). 프로모션 크레딧이 없으면 <paramref name="credits"/> 는 null(읽기는 성공).
+    /// 합친 항목들의 지급→만료 기간이 서로 다르면 지급 시각은 null — 막대는 모든 항목 합계의 쓴 비율인데 시간선은 한 항목의 기간이라
+    /// 둘을 비교한 페이스가 틀린다(#361). 시간선만 숨고 만료일 문구는 그대로 보인다.
     /// 구매한 크레딧(<c>tranches</c>)은 넣지 않는다 — Max 구독에 딸린 크레딧을 보려는 기능이다.
     /// </summary>
     internal static bool TryParseCredits(string? json, DateTimeOffset now, out ClaudeConsoleCredits? credits)
@@ -380,6 +386,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             int? exponent = null;
             long remaining = 0, granted = 0;
             DateTimeOffset? expiresAt = null, grantedAt = null;
+            (DateTimeOffset? Granted, DateTimeOffset? Expires)? firstWindow = null;
+            var mixedWindows = false;
             foreach (var tranche in tranches.EnumerateArray())
             {
                 if (tranche.ValueKind != JsonValueKind.Object) continue;
@@ -394,6 +402,9 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
                 currency = trancheCurrency;
                 exponent ??= ReadExponent(tranche);
+                var window = (ReadDate(tranche, "granted_at"), expiry);
+                if (firstWindow == null) firstWindow = window;
+                else if (firstWindow.Value != window) mixedWindows = true;
                 remaining += left;
                 granted += given;
                 if (left > 0 && expiry is { } until && (expiresAt == null || until < expiresAt))
@@ -404,7 +415,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             }
 
             if (currency != null)
-                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, grantedAt);
+                credits = new ClaudeConsoleCredits(remaining, granted, exponent ?? 2, currency, expiresAt, mixedWindows ? null : grantedAt);
             return true;
         }
         catch (JsonException)
@@ -445,97 +456,23 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private async Task<bool> OpenDocumentAsync(Uri uri, CancellationToken cancellationToken)
     {
         var core = _webView!.CoreWebView2;
-        var completion = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        ulong? navigationId = null;
-
-        void OnStarting(object? sender, CoreWebView2NavigationStartingEventArgs args)
+        var args = await WebDocumentFetcher.NavigateAsync(core, uri, cancellationToken);
+        if (args.HttpStatusCode == 0)
         {
-            if (navigationId == null && args.Uri == uri.AbsoluteUri) navigationId = args.NavigationId;
+            LastError = Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
+            return false;
         }
-
-        void OnCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs args)
+        if (!IsConsoleOrigin(core.Source))
         {
-            if (args.NavigationId == navigationId) completion.TrySetResult(args);
+            LastError = Loc.ConsoleCreditsReadFailed("unexpected page");
+            return false;
         }
-
-        core.NavigationStarting += OnStarting;
-        core.NavigationCompleted += OnCompleted;
-        try
-        {
-            core.Navigate(uri.AbsoluteUri);
-            using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
-            var args = await completion.Task;
-            if (args.HttpStatusCode == 0)
-            {
-                LastError = Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
-                return false;
-            }
-            if (!IsConsoleOrigin(core.Source))
-            {
-                LastError = Loc.ConsoleCreditsReadFailed("unexpected page");
-                return false;
-            }
-            return true;
-        }
-        finally
-        {
-            core.NavigationStarting -= OnStarting;
-            core.NavigationCompleted -= OnCompleted;
-        }
+        return true;
     }
 
     /// <summary>지금 열린 platform.claude.com 문서 안에서 API 하나를 부른다. 응답을 못 받으면 상태 0.</summary>
-    private async Task<ConsoleResponse> FetchAsync(string path, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var core = _webView?.CoreWebView2;
-        if (core == null || !IsConsoleOrigin(core.Source)) return ConsoleResponse.NoResponse;
-
-        var id = Guid.NewGuid().ToString("N");
-        var completion = new TaskCompletionSource<ConsoleResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pendingFetches[id] = completion;
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(FetchTimeout);
-            using var registration = timeout.Token.Register(() => completion.TrySetResult(ConsoleResponse.NoResponse));
-            try
-            {
-                await core.ExecuteScriptAsync(BuildFetchScript(id, "https://platform.claude.com" + path));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // 문서 교체 중이면 실행이 거절될 수 있다 — 다음 확인에서 다시 본다.
-                Trace.TraceWarning($"Claude Console script could not run: {ex.Message}");
-                return ConsoleResponse.NoResponse;
-            }
-            var response = await completion.Task;
-            cancellationToken.ThrowIfCancellationRequested();
-            return response;
-        }
-        finally
-        {
-            _pendingFetches.Remove(id);
-        }
-    }
-
-    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
-    {
-        if (!IsConsoleOrigin(args.Source)) return;
-        string message;
-        try
-        {
-            message = args.TryGetWebMessageAsString();
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-        if (OpenCodeWebUsageService.ParseFetchMessage(message) is { } fetched
-            && _pendingFetches.Remove(fetched.Id, out var completion))
-            completion.TrySetResult(fetched.Response);
-    }
+    private Task<ConsoleResponse> FetchAsync(string path, CancellationToken cancellationToken) =>
+        _fetcher.FetchAsync(_webView?.CoreWebView2, id => BuildFetchScript(id, "https://platform.claude.com" + path), cancellationToken);
 
     /// <summary>
     /// 문서 안에서 실행할 fetch. 오류 응답도 본문 앞부분을 돌려준다 — 로그아웃(<see cref="SessionInvalidCode"/>)과
@@ -593,7 +530,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
         _webView.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
         _webView.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
-        _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        _webView.CoreWebView2.WebMessageReceived += _fetcher.OnWebMessageReceived;
         if (!interactive) _window.Hide();
     }
 

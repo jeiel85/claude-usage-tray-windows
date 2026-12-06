@@ -56,6 +56,8 @@ internal object UpdateNotifier {
             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         ),
+        // 밀어서 지우면 확인을 기다리던 세션(받은 APK 전체)을 버린다(#283). 눌러서 닫히는 것(autoCancel)은 해당하지 않는다.
+        dismiss = UpdateAutoInstaller.confirmDismissedIntent(context),
     )
 
     /** 백그라운드에서 새 버전으로 바뀌었다는 한 번의 알림(#281). 앱을 열면 [cancel] 로 사라진다. */
@@ -76,7 +78,14 @@ internal object UpdateNotifier {
      * 채널을 따로 보는 이유: 꺼진 채널에 게시하면 Android 가 예외 없이 버려서, 성공으로 치면 그 버전을 "알렸다" 고 기억해 채널을
      * 다시 켜도 영영 안 알린다.
      */
-    private fun post(context: Context, channelId: String, title: String, text: String, open: PendingIntent): Boolean {
+    private fun post(
+        context: Context,
+        channelId: String,
+        title: String,
+        text: String,
+        open: PendingIntent,
+        dismiss: PendingIntent? = null,
+    ): Boolean {
         if (!PushNotifier.canNotify(context)) return false
         ensureChannels(context)
         val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(channelId)
@@ -90,6 +99,7 @@ internal object UpdateNotifier {
             .setPriority(if (channelId == UpdateChannels.ACTION) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
+            .setDeleteIntent(dismiss)
             .setAutoCancel(true)
             .build()
         return try {

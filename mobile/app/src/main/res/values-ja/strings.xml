@@ -15,6 +15,8 @@
     <string name="no_quota">まだサーバーの使用枠情報がありません</string>
     <string name="gauge_extra">追加使用量</string>
     <string name="gauge_unused">未使用</string>
+    <string name="gauge_a11y">%1$d%% 使用</string>
+    <string name="gauge_a11y_time">%1$d%% 使用、期間の %2$d%% が経過</string>
     <string name="antigravity_ai_credits">Google AI クレジット</string>
     <string name="antigravity_ai_credits_min">超過利用には %1$s 以上が必要</string>
     <string name="console_credits">Console クレジット</string>
@@ -39,6 +41,7 @@
     <string name="pc_unauthorized">PCでこのスマホの接続が解除されました。削除して再接続してください。</string>
     <string name="pc_incompatible">バージョン不一致 — PCアプリとこのアプリを更新してください</string>
     <string name="pc_outdated">PCアプリ v%1$s は古いバージョンです — そのPCで %2$s 以降に更新すると、通常の通知が鳴らなくなります</string>
+    <string name="pc_outdated_cards">PCアプリ v%1$s は古いバージョンです — そのPCで %2$s 以降に更新すると、同じAntigravityアカウントがPCごとに分かれず1枚のカードにまとまります</string>
     <string name="auth_failed_note">%1$s: キーが拒否されました — そのPCの設定でキーを入れ直してください</string>
     <string name="pc_offline">未接続</string>
     <string name="pc_last_received">最終受信 %1$s</string>
@@ -82,6 +85,10 @@
     <string name="push_err_unregistered">プッシュアプリが登録を解除しました。もう一度オンにしてください。</string>
     <string name="push_err_temp">プッシュサーバーが一時的に応答しません。</string>
     <string name="push_err_removed">プッシュアプリがアンインストールされました。</string>
+    <string name="push_err_private_host">%1$s はプライベートネットワーク(LAN・Tailscale)上の自前のプッシュサーバーには通知を送りません。プッシュアプリで ntfy.sh などの公開サーバーを選んでください。</string>
+    <string name="push_body_resets">%1$s にリセット · 残り %2$s</string>
+    <string name="push_body_exhaustion">このペースだと %1$s 頃に使い切ります · リセットは %2$s</string>
+    <string name="push_body_rate_limit">Claude Code のリクエストが利用制限にかかりました · %1$s</string>
     <string name="cat_usage">使用量の警告</string>
     <string name="cat_usage_desc">枠の50・75・90・100%到達</string>
     <string name="cat_exhaustion">早期枯渇の予測</string>
@@ -120,6 +127,8 @@
     <string name="settings_reset_absolute_desc">オフ:「2h 13m 後にリセット」、オン:「15:20 にリセット」(今日でなければ日付も)。</string>
     <string name="settings_keep_screen_on">表示中は画面をオンのままにする</string>
     <string name="settings_keep_screen_on_desc">余ったスマホを使用量の表示用に立てておくときに。電池を多く使い、このアプリが画面にあるときだけ有効です。</string>
+    <string name="settings_time_marker">バー上の白い線</string>
+    <string name="settings_time_marker_desc">期間がどれだけ過ぎたかを示します。バーが線より先にあれば普段より速く使っていて、リセット前に上限に達するかもしれません。</string>
     <string name="settings_language">言語</string>
     <string name="settings_language_desc">Android の設定でこのアプリの言語を選びます</string>
     <string name="reset_at">%1$s にリセット</string>

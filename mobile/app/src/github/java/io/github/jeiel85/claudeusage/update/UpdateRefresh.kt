@@ -10,16 +10,25 @@ import io.github.jeiel85.claudeusage.BuildConfig
 internal object UpdateRefresh {
 
     /**
+     * 확인·저장을 한 번에 하나만 — 홈 배너와 설정 카드가 같은 순간에 [run] 을 불러도 요청은 한 번 나간다(#250). 뒤에 온 쪽은
+     * 앞의 확인이 찍은 시각을 보고 캐시만 읽는다. 배경 잡과 겹쳐도 마찬가지다.
+     */
+    private val lock = Any()
+
+    /** 받아 오기. 테스트가 네트워크 대신 넣는다. */
+    internal var fetch: () -> String? = { UpdateChecker().fetchRaw() }
+
+    /**
      * Input : [UpdatePreferences]
      * Output: 지금 알릴 [UpdateManifest], 없으면 null
      * 핵심 로직: 네트워크는 하루 1회만, 판단은 캐시된 원문으로 매번 다시 한다. **온전히 파싱되는 응답만 저장하고 그때만
      *           확인 시각을 찍는다.** 블로킹 네트워크 호출이 있으므로 메인 스레드 밖에서 부른다.
      */
-    fun run(preferences: UpdatePreferences): UpdateManifest? {
+    fun run(preferences: UpdatePreferences): UpdateManifest? = synchronized(lock) {
         if (!preferences.isEnabled()) return null
         val now = System.currentTimeMillis()
         if (UpdateDecision.shouldCheckNow(preferences.lastCheckedAt(), now)) {
-            UpdateChecker().fetchRaw()?.let { raw ->
+            fetch()?.let { raw ->
                 if (parse(raw) != null) {
                     preferences.setCachedManifest(raw)
                     preferences.setLastCheckedAt(now)
@@ -45,9 +54,9 @@ internal object UpdateRefresh {
      *           건너뛴 버전은 여기서 풀어 준다 — 되돌릴 다른 길이 없고, 직접 확인을 요청한 사람에게 "최신" 이라 답하면서
      *           새 버전을 숨기는 것은 틀린 답이다. 확인이 꺼져 있으면 네트워크를 타지 않는다.
      */
-    fun runNow(preferences: UpdatePreferences): ManualResult {
+    fun runNow(preferences: UpdatePreferences): ManualResult = synchronized(lock) {
         if (!preferences.isEnabled()) return ManualResult.Disabled
-        val raw = UpdateChecker().fetchRaw() ?: return ManualResult.Failed
+        val raw = fetch() ?: return ManualResult.Failed
         val manifest = parse(raw) ?: return ManualResult.Failed
         preferences.setCachedManifest(raw)
         preferences.setLastCheckedAt(System.currentTimeMillis())

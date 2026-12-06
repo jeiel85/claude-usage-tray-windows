@@ -48,6 +48,17 @@ public class MobileServerTests : IDisposable
     }
 
     [Fact]
+    public void PairingExpiryIsWholeSeconds()
+    {
+        // 소수초는 QR 에 자리만 차지한다(#253). 잘라 낸 만큼(1초 미만) 수명이 짧아질 뿐 늘지는 않는다.
+        var time = new FakeTime(MobileProtocolFixtures.Now.AddTicks(1_234_567));
+        var pairing = new PairingService(new MobileDeviceStore(_dir, time), time);
+        var (_, expiresAt) = pairing.Begin();
+        Assert.Equal(0, expiresAt.Ticks % TimeSpan.TicksPerSecond);
+        Assert.Equal(MobileProtocolFixtures.Now + PairingService.CodeLifetime, expiresAt);
+    }
+
+    [Fact]
     public void RepeatedWrongCodesLockPairing()
     {
         var time = new FakeTime(MobileProtocolFixtures.Now);
@@ -352,6 +363,42 @@ public class MobileServerTests : IDisposable
         name = "New name";
         feed.Touch();
         Assert.Contains("\"New name\"", await ReceiveText(ws)); // ReceiveText 는 10초 안에 와야 한다(하트비트는 60초)
+    }
+
+    /// <summary>
+    /// 사설망의 자체 호스팅 UnifiedPush 엔드포인트는 거부하되, 휴대폰이 원인을 사용자에게 알릴 수 있게 따로 표시한다(#344).
+    /// 다른 구독 오류는 예전과 같은 <c>invalid_subscription</c>.
+    /// </summary>
+    [Fact]
+    public async Task PushRegistration_PrivateHost_GetsItsOwnErrorCode()
+    {
+        var store = new MobileDeviceStore(_dir);
+        var pairing = new PairingService(store);
+        using var server = new MobileApiServer(new MobileUsageFeed(), store, pairing, () => "TEST-PC");
+        var port = FreePort();
+        server.Start(new MobileServerOptions(port, Lan: false, Tailscale: false, BindLoopback: true));
+        await WaitUntil(() => server.Status().Listening);
+        var token = pairing.TryPair(pairing.Begin().Code, "Pixel", "P9").Token!;
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+
+        async Task<(HttpStatusCode, string)> Register(PushSubscriptionRequest body)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/push")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body, MobileProtocol.Json), Encoding.UTF8, "application/json"),
+            };
+            req.Headers.Authorization = new("Bearer", token);
+            using var res = await http.SendAsync(req);
+            var error = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+            return (res.StatusCode, error.TryGetProperty("error", out var e) ? e.GetString()! : "");
+        }
+
+        var sample = MobilePushTests.SampleSubscription();
+        Assert.Equal((HttpStatusCode.BadRequest, PushPayload.HostNotAllowedError),
+            await Register(sample with { Endpoint = "https://192.168.0.20/upAbc?up=1" }));
+        Assert.Equal((HttpStatusCode.BadRequest, "invalid_subscription"),
+            await Register(sample with { Endpoint = "http://ntfy.sh/upAbc" }));
+        Assert.Equal((HttpStatusCode.OK, ""), await Register(sample));
     }
 
     private static StringContent Json(object value) =>

@@ -185,9 +185,30 @@
                         <Grid Grid.Row="1" x:Name="ProgressPanel" Visibility="Collapsed">
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
-                                    <TextBlock x:Name="StatusText" Text="다운로드 중..." Foreground="{StaticResource TextSecondary}" FontSize="12"/>
-                                    <TextBlock x:Name="PercentText" Text="0%" Foreground="{StaticResource AccentBrush}" 
-                                               FontSize="12" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="StatusText" Text="다운로드 중..." Foreground="{StaticResource TextSecondary}" FontSize="12"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" x:Name="PercentText" Text="0%" Foreground="{StaticResource AccentBrush}"
+                                               FontSize="12" FontWeight="Bold" Margin="8,0,0,0"/>
+                                    <!-- 받는 도중 멈출 수 있게(#89). 교체·재시작 단계에 들어가면 숨긴다. -->
+                                    <Button Grid.Column="2" x:Name="CancelDownloadBtn" Margin="12,0,0,0" Cursor="Hand"
+                                            Click="CancelDownload_Click">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <TextBlock x:Name="Lbl" Text="{TemplateBinding Content}" FontSize="12"
+                                                           TextDecorations="Underline" Foreground="#8B92B3"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Lbl" Property="Foreground" Value="#C4C9E0"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
                                 </Grid>
                                 <ProgressBar x:Name="ProgressBar" Height="6" Maximum="100" Background="#2D2F45" BorderThickness="0">
                                     <ProgressBar.Style>

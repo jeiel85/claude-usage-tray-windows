@@ -483,13 +483,13 @@ public sealed class OpenCodeWebUsageServiceTests
     public void ParseFetchMessage_ReadsOnlyWellFormedReplies()
     {
         Assert.Equal(("abc", new ConsoleResponse(200, "[]")),
-            OpenCodeWebUsageService.ParseFetchMessage("{\"id\":\"abc\",\"status\":200,\"body\":\"[]\"}"));
+            WebDocumentFetcher.ParseMessage("{\"id\":\"abc\",\"status\":200,\"body\":\"[]\"}"));
         Assert.Equal(("abc", new ConsoleResponse(401, "")),
-            OpenCodeWebUsageService.ParseFetchMessage("{\"id\":\"abc\",\"status\":401}"));
-        Assert.Null(OpenCodeWebUsageService.ParseFetchMessage("{\"id\":\"abc\",\"status\":\"200\"}"));
-        Assert.Null(OpenCodeWebUsageService.ParseFetchMessage("{\"status\":200}"));
-        Assert.Null(OpenCodeWebUsageService.ParseFetchMessage("hello"));
-        Assert.Null(OpenCodeWebUsageService.ParseFetchMessage(null));
+            WebDocumentFetcher.ParseMessage("{\"id\":\"abc\",\"status\":401}"));
+        Assert.Null(WebDocumentFetcher.ParseMessage("{\"id\":\"abc\",\"status\":\"200\"}"));
+        Assert.Null(WebDocumentFetcher.ParseMessage("{\"status\":200}"));
+        Assert.Null(WebDocumentFetcher.ParseMessage("hello"));
+        Assert.Null(WebDocumentFetcher.ParseMessage(null));
     }
 
     [Fact]
@@ -548,7 +548,7 @@ public sealed class OpenCodeWebUsageServiceTests
     [Fact]
     public void CenterWithinWorkArea_UsesExplicitCoordinatesOnNegativeMonitor()
     {
-        var bounds = OpenCodeWebUsageService.CenterWithinWorkArea(
+        var bounds = WebDocumentFetcher.CenterWithinWorkArea(
             new Rect(-1920, 0, 1920, 1040), new System.Windows.Size(920, 720));
 
         Assert.Equal(-1420, bounds.Left);
@@ -560,7 +560,7 @@ public sealed class OpenCodeWebUsageServiceTests
     [Fact]
     public void CenterWithinWorkArea_ClampsWindowToSmallWorkArea()
     {
-        var bounds = OpenCodeWebUsageService.CenterWithinWorkArea(
+        var bounds = WebDocumentFetcher.CenterWithinWorkArea(
             new Rect(100, 50, 800, 600), new System.Windows.Size(920, 720));
 
         Assert.Equal(new Rect(100, 50, 800, 600), bounds);

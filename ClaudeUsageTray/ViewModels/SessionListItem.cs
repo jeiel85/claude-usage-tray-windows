@@ -22,7 +22,13 @@ public class SessionListItem
     public string Tooltip { get; }
     public bool IsRecent { get; }
 
-    public SessionListItem(SessionInfo session, DateTime nowUtc)
+    /// <summary>"+N개 더" 툴팁에 쓰는 한 줄 요약(#145) — 목록에서 잘린 세션이 무엇인지 볼 수 있게. 제목은 넣지 않는다.</summary>
+    public string SummaryLine { get; }
+
+    /// <param name="showTitle">
+    /// 툴팁 첫 줄에 세션 제목(첫 프롬프트)을 보일지(#145). 화면 공유·스크린샷에서 프롬프트가 드러나지 않게 설정에서 끌 수 있다.
+    /// </param>
+    public SessionListItem(SessionInfo session, DateTime nowUtc, bool showTitle = true)
     {
         var local = session.LastActivityUtc == default
             ? (DateTime?)null
@@ -33,7 +39,8 @@ public class SessionListItem
         TimeLabel    = local?.ToString("HH:mm") ?? "";
         TokenLabel   = UsageCalculator.FormatTokenShort(session.TotalTokens);
         IsRecent     = local.HasValue && nowUtc - session.LastActivityUtc <= RecentWindow;
-        Tooltip      = BuildTooltip(session, local);
+        Tooltip      = BuildTooltip(session, local, showTitle);
+        SummaryLine  = string.Join("  ·  ", new[] { DisplayName, ContextLabel, TimeLabel, TokenLabel }.Where(p => p.Length > 0));
     }
 
     /// <summary>
@@ -61,10 +68,10 @@ public class SessionListItem
         return string.IsNullOrEmpty(session.SessionId) ? "" : ShortId(session.SessionId);
     }
 
-    private static string BuildTooltip(SessionInfo session, DateTime? localActivity)
+    private static string BuildTooltip(SessionInfo session, DateTime? localActivity, bool showTitle)
     {
         var lines = new List<string>();
-        if (!string.IsNullOrEmpty(session.Title)) lines.Add(session.Title);
+        if (showTitle && !string.IsNullOrEmpty(session.Title)) lines.Add(session.Title);
         if (!string.IsNullOrEmpty(session.ProjectPath)) lines.Add(session.ProjectPath);
         if (!string.IsNullOrEmpty(session.GitBranch)) lines.Add(session.GitBranch);
 

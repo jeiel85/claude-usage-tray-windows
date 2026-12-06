@@ -132,10 +132,12 @@
     while (b64.length % 4) b64 += '=';
     var bytes = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
     var offer = JSON.parse(new TextDecoder().decode(bytes));
-    if (offer && offer.cu === 1 && offer.pcName) {
+    // cu 1: full form; cu 2: compact form (#253) — n = PC name, x = expiry in Unix seconds.
+    var pcName = offer && (offer.cu === 1 ? offer.pcName : offer.cu === 2 ? offer.n : null);
+    if (typeof pcName === 'string' && pcName) {
       document.getElementById('pcBox').hidden = false;
-      document.getElementById('pcName').textContent = offer.pcName;
-      var expires = Date.parse(offer.expiresAt);
+      document.getElementById('pcName').textContent = pcName;
+      var expires = offer.cu === 2 ? offer.x * 1000 : Date.parse(offer.expiresAt);
       var tick = function () {
         var left = Math.floor((expires - Date.now()) / 1000);
         if (isNaN(left)) return;

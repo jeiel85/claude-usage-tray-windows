@@ -52,6 +52,13 @@ public class UpdateService
         Http.DefaultRequestHeaders.Add("User-Agent", "ClaudeUsageTray-Updater");
     }
 
+    private readonly HttpClient _http;
+
+    public UpdateService() : this(Http) { }
+
+    /// <summary>테스트용 — 받기 도중 취소(#89)를 가짜 응답으로 확인한다.</summary>
+    internal UpdateService(HttpClient http) => _http = http;
+
     public static Version CurrentVersion =>
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
 
@@ -149,7 +156,7 @@ public class UpdateService
         string rawJson;
         try
         {
-            response = await Http.GetAsync(ApiListUrl);
+            response = await _http.GetAsync(ApiListUrl);
             rawJson = await response.Content.ReadAsStringAsync();
         }
         catch (TaskCanceledException ex)
@@ -303,18 +310,18 @@ public class UpdateService
     internal const int MaxSignatureBytes = 4 * 1024;
     internal const long MaxExeBytes = 200L * 1024 * 1024;
 
-    private static async Task<string> ReadBoundedStringAsync(string url, int maxBytes)
+    private async Task<string> ReadBoundedStringAsync(string url, int maxBytes, CancellationToken cancellationToken)
     {
-        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is { } len && len > maxBytes)
             throw new InvalidOperationException($"Response exceeds {maxBytes} bytes.");
 
-        using var stream = await response.Content.ReadAsStreamAsync();
+        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var ms = new MemoryStream();
         var buffer = new byte[Math.Min(4096, maxBytes)];
         int read;
-        while ((read = await stream.ReadAsync(buffer)) > 0)
+        while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
         {
             if (ms.Length + read > maxBytes)
                 throw new InvalidOperationException($"Response exceeds {maxBytes} bytes.");
@@ -327,44 +334,47 @@ public class UpdateService
     /// 새 exe 를 임시 폴더에 받고 업데이트 서명(<see cref="UpdateSignature"/>)을 확인한다. 서명이 맞지 않으면 받은 파일을 지우고 예외를 낸다.
     /// 서명은 <c>버전 + SHA-256</c> 에 대한 것이라 SHA256.txt 는 쓰지 않는다(그 파일은 서명 이전 버전과 손으로 받는 사람을 위해 남겨 둔다).
     /// 검증 없이 설치하는 경로는 없다 — 사용자가 직접 누른 경우도 마찬가지다(#290).
+    /// <paramref name="cancellationToken"/> 가 취소되면(대화상자의 취소·닫기, #89) 받던 파일을 지우고 <see cref="OperationCanceledException"/> 을 낸다.
     /// </summary>
     public async Task<string> DownloadAndPrepareUpdateAsync(string downloadUrl, string signatureUrl, Version version,
-                                                            Action<int, string> onProgress)
+                                                            Action<int, string> onProgress,
+                                                            CancellationToken cancellationToken = default)
     {
         // 서명이 없으면 받지도 않는다 — 확인할 방법이 없는 30MB 를 받을 이유가 없다.
         if (string.IsNullOrWhiteSpace(signatureUrl))
             throw new InvalidOperationException(Loc.UpdateSignatureInvalid);
 
         onProgress(0, Loc.CheckingUpdate);
-        var signature = await ReadBoundedStringAsync(signatureUrl, MaxSignatureBytes);
+        var signature = await ReadBoundedStringAsync(signatureUrl, MaxSignatureBytes, cancellationToken);
 
         var tempExe = Path.Combine(Path.GetTempPath(), $"ClaudeUsageTray_new_{Guid.NewGuid():N}.exe");
         try
         {
-            using (var response = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
+            using (var response = await _http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
             {
                 response.EnsureSuccessStatusCode();
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
                 if (totalBytes > MaxExeBytes)
                     throw new InvalidOperationException($"Update package exceeds {MaxExeBytes} bytes.");
 
-                using var contentStream = await response.Content.ReadAsStreamAsync();
+                using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
                 using var fileStream = new FileStream(tempExe, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
 
                 var buffer = new byte[8192];
                 long totalRead = 0;
                 int read;
-                while ((read = await contentStream.ReadAsync(buffer)) > 0)
+                while ((read = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
                 {
                     totalRead += read;
                     if (totalRead > MaxExeBytes)
                         throw new InvalidOperationException($"Update package exceeds {MaxExeBytes} bytes.");
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read));
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                     if (totalBytes > 0)
                         onProgress((int)((totalRead * 100) / totalBytes), Loc.DownloadingUpdate);
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             onProgress(100, Loc.UpdateVerifying);
             string actualHash;
             using (var fs = new FileStream(tempExe, FileMode.Open, FileAccess.Read, FileShare.Read))

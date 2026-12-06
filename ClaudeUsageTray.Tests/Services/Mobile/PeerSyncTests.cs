@@ -114,6 +114,21 @@ public class PeerSyncTests : IDisposable
         Assert.Null(PeerSyncClient.ParseOffer("hello"));
     }
 
+    [Fact]
+    public void CompactSyncCodeReadsAsTheSameOffer()
+    {
+        // 압축 QR(#253) 로 바뀐 PC 의 동기화 코드도 이 버전이 읽는다 — 경로 검사(IsValidEndpoint)도 v1 과 똑같이 거친다.
+        var v1 = PeerSyncClient.ParseOffer(PairingLink.Build(MobileProtocolFixtures.Offer()));
+        var compact = PeerSyncClient.ParseOffer(PairingLink.BuildCompact(MobileProtocolFixtures.Offer()));
+        Assert.NotNull(compact);
+        Assert.Equal(CompactOffer.Marker, compact!.Cu);
+        Assert.Equal(v1!.Code, compact.Code);
+        Assert.Equal(v1.Endpoints, compact.Endpoints);
+
+        // 압축 형식이어도 공인 IP 의 "LAN" 처럼 불변식을 어긴 경로는 버린다.
+        Assert.Null(PeerSyncClient.ParseOffer("""{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"h":"T5qKfRwrPk9aa3yNng8RIjNEVWZ3iJkAqrvM3e7_ABE","e":[["l","8.8.8.8"]]}"""));
+    }
+
     private sealed record Pc(string Name, MobileDeviceStore Store, PeerSyncHub Hub, MobileApiServer Server, PeerSyncClient Client) : IDisposable
     {
         public void Dispose()
@@ -236,7 +251,11 @@ public class PeerSyncTests : IDisposable
 
         await b.Client.Remove(a.Store.PcId);
         Assert.Empty(b.Client.Status());
-        Assert.Empty(a.Store.List());
+        // #213: Remove 가 끝났다고 A 가 이미 지웠다는 보장은 없다. UnpairAsync 는 6초 안에 답이 없으면 조용히 끝나는
+        // 최선 노력이고(설정 창도 기다리지 않음), 요청은 이미 A 에 닿았으니 A 는 늦게라도 처리해 지운다. 부하가 큰 전체 실행
+        // (평소 1분 48초 → 6분 48초)에서 간헐 실패한 원인으로 본다(실패 메시지는 못 잡았고 단독으로는 재현되지 않음) — A 의 처리가
+        // 그 6초보다 늦으면 바로 확인하던 단언이 먼저 본다. 제한 시간을 늘리는 대신 철회가 끝나기를 기다린다(최대 10초).
+        await WaitUntil(() => a.Store.List().Count == 0);
 
         // 다시 연결해도 A 에는 B 가 하나뿐이다.
         Assert.Equal("A", await b.Client.JoinAsync(PairingLink.Build(a.Server.CreateOffer()!)));
@@ -383,6 +402,42 @@ public class PeerSyncTests : IDisposable
         other.Quota = null;
         hub.PublishLocal(other);
         Assert.Null(hub.Snapshot().Single().Quota);
+    }
+
+    // 할당량 없이 크레딧만 읽힌 스냅샷도 직전 할당량을 잇되 크레딧은 새 값을 싣는다(PR #368 리뷰) — 휴대폰 피드와 같은 규칙.
+    [Fact]
+    public void KeptQuotaCarriesTheNewlyReadCredits()
+    {
+        var hub = new PeerSyncHub();
+        var good = Snapshot("me", "ME", "codex", "acct", 0.4, DateTimeOffset.Now.AddMinutes(-3));
+        good.Quota!.CodexCredits = new UsageSyncCodexCredits { Balance = 2m };
+        hub.PublishLocal(good);
+        var creditsOnly = Snapshot("me", "ME", "codex", "acct", 0, DateTimeOffset.Now);
+        creditsOnly.Quota = new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m } };
+        hub.PublishLocal(creditsOnly);
+
+        var kept = hub.Snapshot().Single().Quota!;
+        Assert.Equal(0.4, kept.ShortUsagePercent);
+        Assert.Equal(9m, kept.CodexCredits!.Balance);
+        Assert.Equal(2m, good.Quota.CodexCredits.Balance); // 이미 나간 직전 쿼터는 고치지 않는다
+    }
+
+    // 같은 날 다른 계정으로 바꾼 PC 의 실패 스냅샷은 옛 계정의 할당량을 잇지 않는다(PR #368 리뷰).
+    [Fact]
+    public void KeptQuotaIsNotCarriedAcrossAnAccountSwitch()
+    {
+        var hub = new PeerSyncHub();
+        var good = Snapshot("me", "ME", "codex", "acct", 0.4, DateTimeOffset.Now.AddMinutes(-3));
+        good.AccountIdHash = "account-a";
+        hub.PublishLocal(good);
+        var failedForB = Snapshot("me", "ME", "codex", "acct", 0, DateTimeOffset.Now);
+        failedForB.AccountIdHash = "account-b";
+        failedForB.Quota = new UsageSyncQuotaSnapshot { HasData = false };
+        hub.PublishLocal(failedForB);
+
+        var row = hub.Snapshot().Single();
+        Assert.Equal("account-b", row.AccountIdHash);
+        Assert.False(row.Quota is { HasData: true });
     }
 
     private static int FreePort()
