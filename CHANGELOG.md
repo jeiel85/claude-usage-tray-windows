@@ -3,6 +3,34 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.79.0] - 2026-12-06
+
+<!-- ko -->
+남은 개선 항목 정리 — 응답 형식 변화에 견디는 파싱, Codex 오류 표시, 크레딧 시각.
+
+### 개선
+- **형식 변화에 견딤**: Claude 사용량 응답·세션 로그, Codex 응답·로그, Antigravity 토큰 갱신, Console 크레딧, OpenCode DB 에서 필드 하나의 형식이 바뀌어도(null·문자열·범위 밖 시각) 그 필드만 건너뛰고 나머지 값은 그대로 보입니다. 예전에는 응답 전체나 로그 줄 전체가 버려졌습니다 (#86).
+- 읽지 못해 건너뛴 로그 줄은 개수와 첫 사유를 진단 로그에 한 번만 남깁니다 (#86).
+- **크레딧 시각**: 사용량 조회가 실패해 직전 값을 이어 보내는 PC 의 크레딧은, 이어 받은 사용량의 옛 시각 대신 크레딧을 읽은 시각으로 비교합니다. 여러 PC 가 같은 계정의 Codex·Console 크레딧을 읽을 때 더 오래된 잔액이 골라지지 않습니다(PC·휴대폰, 휴대폰 프로토콜 선택 필드 `creditsObservedAtUtc`).
+
+### 수정
+- Codex 사용량을 읽지 못하면(세션 폴더 없음·읽기 오류) 팝업이 "사용 기록 없음" 처럼 보이던 문제 — 이제 Codex 섹션에 실패 이유가 빨간 줄로 나옵니다 (#86).
+- Claude 세션 로그의 토큰 값 하나가 비어 있으면 그 줄의 입력 토큰만 합계에 남아 세션·시간대별 합계가 어긋나던 문제 (#86).
+<!-- /ko -->
+
+<!-- en -->
+Remaining follow-ups — parsing that survives format changes, Codex error display, credit read time.
+
+### Improved
+- **Survives format changes**: when one field changes type (null, string, out-of-range time) in the Claude usage response or session logs, Codex responses or logs, Antigravity token refresh, Console credits or the OpenCode DB, only that field is skipped and every other value still shows. Previously the whole response or log line was dropped (#86).
+- Log lines that could not be read are counted and logged once to the diagnostic log with the first reason (#86).
+- **Credit time**: a PC that keeps its previous usage after a failed read now compares its credits by when it read them, not by the older usage time. With several PCs reading the same account's Codex or Console credits, an older balance is no longer picked (PC and phone; optional phone protocol field `creditsObservedAtUtc`).
+
+### Fixed
+- When Codex usage could not be read (no sessions folder, read error) the popup looked like "no usage" — the Codex section now shows the reason in red (#86).
+- An empty token value in a Claude session log left only that line's input tokens in the totals, so session and hourly totals disagreed (#86).
+<!-- /en -->
+
 ## [1.78.0] - 2026-12-06
 
 <!-- ko -->
