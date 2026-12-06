@@ -83,6 +83,25 @@ public class LastClaudeQuotaCacheTests : IDisposable
         Assert.NotEqual(2000, File.GetLastWriteTimeUtc(CachePath).Year);
     }
 
+    // 기본 한도가 둘 다 100% 로 멈춘 뒤에도 추가 사용 금액은 계속 바뀐다 — 그 변화도 저장해야 재시작 뒤 옛 금액이 돌아오지 않는다(PR #368 리뷰).
+    [Fact]
+    public void ExtraUsageChange_IsSavedEvenWhenBaseLimitsStayTheSame()
+    {
+        UsageSyncQuotaSnapshot Full(double used)
+        {
+            var q = Quota(shortPct: 1.0, longPct: 1.0);
+            q.ExtraUsage = new UsageSyncExtraUsage { IsEnabled = true, UsedCredits = used, MonthlyLimit = 5000, Currency = "USD", DecimalPlaces = 2 };
+            return q;
+        }
+
+        var cache = new LastClaudeQuotaCache(CachePath);
+        cache.Save("org-a", Full(1200), _now);
+        cache.Save("org-a", Full(1850), _now.AddMinutes(2));
+
+        var loaded = new LastClaudeQuotaCache(CachePath).TryLoad("org-a", _now.AddMinutes(3));
+        Assert.Equal(1850, loaded!.Quota!.ExtraUsage!.UsedCredits);
+    }
+
     [Fact]
     public void BrokenFile_IsIgnored()
     {

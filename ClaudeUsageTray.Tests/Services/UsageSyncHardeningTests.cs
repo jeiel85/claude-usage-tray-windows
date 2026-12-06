@@ -255,6 +255,26 @@ public sealed class UsageSyncHardeningTests : IDisposable
         Assert.Null(MainViewModel.SelectCodexCredits(local, [SnapshotWithCredits(now, 7m)], now));
     }
 
+    // 할당량 조회가 실패해 크레딧만 읽힌 쓰기는 직전 할당량을 잇되, 크레딧은 새 값이어야 한다(PR #368 리뷰).
+    [Fact]
+    public void KeptQuota_CarriesTheNewlyReadCredits()
+    {
+        var now = Local(24, 12, 0);
+        WriteCodex("pc-a", now.AddMinutes(-10), 0.4, now.AddHours(3));
+
+        var writer = CreateService("pc-a", now);
+        var creditsOnly = writer.CreateSnapshot(UsageProviderKind.Codex, null,
+            new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m } },
+            new UsageSyncLocalTotals());
+        var path = writer.WriteSnapshot(SyncRoot, creditsOnly);
+
+        var written = System.Text.Json.JsonSerializer.Deserialize<UsageSyncSnapshot>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        Assert.True(written.Quota!.HasData);
+        Assert.Equal(0.4, written.Quota.ShortUsagePercent);
+        Assert.Equal(9m, written.Quota.CodexCredits!.Balance);
+    }
+
     private static UsageSyncSnapshot SnapshotWithCredits(DateTimeOffset observedAt, decimal balance) => new()
     {
         ObservedAtUtc = observedAt,

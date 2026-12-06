@@ -181,7 +181,7 @@ public sealed class PeerSyncHub
                 && string.Equals(existing.AccountHash, s.AccountHash, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(existing.LocalDate, s.LocalDate, StringComparison.Ordinal))
             {
-                s.Quota = previousQuota;
+                s.Quota = previousQuota.WithCreditsFrom(s.Quota);
             }
             _table[key] = s;
             return true;

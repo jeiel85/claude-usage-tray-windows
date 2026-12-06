@@ -511,7 +511,7 @@ public class UsageSyncService
                 string.Equals(previous.LocalDate, snapshot.LocalDate, StringComparison.Ordinal) &&
                 string.Equals(previous.DeviceId, snapshot.DeviceId, StringComparison.OrdinalIgnoreCase))
             {
-                snapshot.Quota = previousQuota;
+                snapshot.Quota = previousQuota.WithCreditsFrom(snapshot.Quota);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

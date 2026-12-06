@@ -404,6 +404,24 @@ public class PeerSyncTests : IDisposable
         Assert.Null(hub.Snapshot().Single().Quota);
     }
 
+    // 할당량 없이 크레딧만 읽힌 스냅샷도 직전 할당량을 잇되 크레딧은 새 값을 싣는다(PR #368 리뷰) — 휴대폰 피드와 같은 규칙.
+    [Fact]
+    public void KeptQuotaCarriesTheNewlyReadCredits()
+    {
+        var hub = new PeerSyncHub();
+        var good = Snapshot("me", "ME", "codex", "acct", 0.4, DateTimeOffset.Now.AddMinutes(-3));
+        good.Quota!.CodexCredits = new UsageSyncCodexCredits { Balance = 2m };
+        hub.PublishLocal(good);
+        var creditsOnly = Snapshot("me", "ME", "codex", "acct", 0, DateTimeOffset.Now);
+        creditsOnly.Quota = new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m } };
+        hub.PublishLocal(creditsOnly);
+
+        var kept = hub.Snapshot().Single().Quota!;
+        Assert.Equal(0.4, kept.ShortUsagePercent);
+        Assert.Equal(9m, kept.CodexCredits!.Balance);
+        Assert.Equal(2m, good.Quota.CodexCredits.Balance); // 이미 나간 직전 쿼터는 고치지 않는다
+    }
+
     private static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);

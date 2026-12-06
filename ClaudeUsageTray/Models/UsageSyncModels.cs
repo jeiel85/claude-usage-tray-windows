@@ -124,6 +124,22 @@ public sealed class UsageSyncQuotaSnapshot
 
     /// <summary>얕은 복사 — 배열·하위 객체는 함께 쓴다(이 타입을 다루는 코드는 그것들을 고치지 않고 새로 만든다).</summary>
     public UsageSyncQuotaSnapshot ShallowCopy() => (UsageSyncQuotaSnapshot)MemberwiseClone();
+
+    /// <summary>
+    /// 직전 할당량을 이을 때 이번에 새로 읽은 크레딧을 얹는다(#367, PR #368 리뷰). 할당량 조회는 실패했어도 Console·Codex 크레딧은
+    /// 따로 읽혀 크레딧만 담긴 쿼터(HasData=false)로 온다 — 직전 쿼터를 그대로 이으면 그 안의 옛 크레딧(또는 없음)이 나간다.
+    /// 휴대폰 피드·공유 폴더·PC 동기화가 모두 이 규칙으로 잇는다. 직전 쿼터는 이미 나간 값일 수 있으므로 고치지 않고 복사본에 얹는다.
+    /// 새 크레딧이 없으면 직전 쿼터 그대로.
+    /// </summary>
+    public UsageSyncQuotaSnapshot WithCreditsFrom(UsageSyncQuotaSnapshot? incoming)
+    {
+        if (incoming is null || (incoming.ConsoleCredits is null && incoming.CodexCredits is null))
+            return this;
+        var copy = ShallowCopy();
+        copy.ConsoleCredits = incoming.ConsoleCredits ?? ConsoleCredits;
+        copy.CodexCredits = incoming.CodexCredits ?? CodexCredits;
+        return copy;
+    }
 }
 
 /// <summary>Claude 추가 사용 원재료 — <see cref="Models.ExtraUsage"/> 의 표시에 쓰는 값만(금액은 통화 최소 단위).</summary>

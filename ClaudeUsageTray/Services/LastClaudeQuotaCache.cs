@@ -28,13 +28,15 @@ public sealed class LastClaudeQuotaCache
     /// <param name="path">캐시 파일 경로. 앱은 동기화 서비스와 같은 앱 데이터 폴더(<c>%AppData%\ClaudeUsageTray</c>)에 둔다.</param>
     public LastClaudeQuotaCache(string path) => _path = path;
 
-    /// <summary>성공한 할당량을 남긴다. 값(%·리셋 시각)이 지난번에 쓴 것과 같으면 쓰지 않는다 — 2분마다 같은 내용을 다시 쓰지 않게.</summary>
+    /// <summary>
+    /// 성공한 할당량을 남긴다. 할당량 전체(추가 사용 금액·모델별 한도 포함)가 지난번에 쓴 것과 같으면 쓰지 않는다 — 2분마다 같은
+    /// 내용을 다시 쓰지 않게. 기본 % 와 리셋 시각만 비교하면, 둘 다 100% 로 멈춘 뒤 바뀌는 추가 사용 금액이 저장되지 않는다(PR #368 리뷰).
+    /// </summary>
     public void Save(string? accountKey, UsageSyncQuotaSnapshot quota, DateTimeOffset observedAtUtc)
     {
         if (!quota.HasData) return;
         var accountHash = UsageSyncService.BuildAccountHash(UsageProviderKind.Claude, accountKey);
-        var key = string.Join('|', accountHash, quota.ShortUsagePercent, quota.LongUsagePercent,
-            quota.ShortResetAt?.ToUnixTimeSeconds(), quota.LongResetAt?.ToUnixTimeSeconds());
+        var key = accountHash + "|" + JsonSerializer.Serialize(quota, JsonOptions);
         if (key == _lastWrittenKey) return;
 
         var snapshot = new UsageSyncSnapshot
