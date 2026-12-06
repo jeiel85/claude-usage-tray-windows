@@ -121,6 +121,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Libraries ship native .so files; without their symbol tables Play shows native crashes and ANRs
             // as bare addresses (#280). Symbols go into the bundle only (Play keeps them), never into an APK.
+            // Today's only .so (androidx graphics-path) is published already stripped, so there is nothing to
+            // extract yet; this takes effect when a library with symbol tables comes in.
             ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }

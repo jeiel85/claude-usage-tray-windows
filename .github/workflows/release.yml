@@ -258,10 +258,15 @@ jobs:
           if grep -q 'com.google.android.gms.permission.AD_ID' <<< "$MANIFEST"; then
             echo "::error::Play bundle carries AD_ID (a library added it; the app shows no ads and Play's advertising-ID declaration would have to change)"; exit 1
           fi
-          # 라이브러리가 넣은 .so 가 있으면 기호도 같이 들어가야 한다(debugSymbolLevel, Play 의 "디버그 기호 없음" 경고).
+          # 네이티브 기호는 막지 않고 알리기만 한다: 지금 .so 는 androidx graphics-path 의 미리 빌드된 라이브러리뿐인데,
+          # 기호 테이블(.symtab·.debug_*)을 뺀 채 배포돼 AGP 가 뽑을 기호가 없다(v1.78.0 릴리스에서 이 검사가 실패해 확인).
+          # debugSymbolLevel 은 기호가 든 .so 가 들어오면 그때 번들에 싣는다.
           if unzip -l "$AAB" | grep -q '/lib/.*\.so$'; then
-            unzip -l "$AAB" | grep -q 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/' \
-              || { echo "::error::AAB has native libraries but no debug symbols"; exit 1; }
+            if unzip -l "$AAB" | grep -q 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/'; then
+              echo "native libraries with debug symbols"
+            else
+              echo "::notice::Play bundle native libraries carry no debug symbols (prebuilt, already stripped): $(unzip -Z1 "$AAB" | grep '/lib/.*\.so$' | xargs -n1 basename | sort -u | tr '\n' ' ')"
+            fi
           fi
           rm -f bundletool.jar
 

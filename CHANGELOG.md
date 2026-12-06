@@ -25,7 +25,7 @@
 - 휴대폰 앱이 앞으로 PC 가 낼 더 작은 페어링 QR(가장 촘촘한 경우 QR 버전 23 → 15)을 미리 읽습니다. PC 는 옛 휴대폰 앱을 위해 아직 지금 QR 을 냅니다 (#253).
 - 휴대폰 앱: 글자 대비를 높였고, 큰 글꼴이나 긴 금액에서 이름·칩·글자가 잘리던 곳을 고쳤습니다. 하루 넘게 소식이 없는 PC 의 크레딧은 카드에 표시하지 않습니다 (#246 #363 #367).
 - 휴대폰 자동 업데이트: 앱을 보고 있어 미뤄진 설치는 앱을 닫을 때 다시 시도하고, 남은 설치 세션을 정리하며, 마지막 자동 설치 결과를 설정에 보여 줍니다 (#283).
-- 휴대폰 앱 빌드를 Android Gradle Plugin 8.13 으로 올려 API 36 을 공식 지원하는 조합으로 빌드하고, Play 번들에 네이티브 디버그 기호를 넣었습니다. 릴리스 워크플로가 Play 번들의 패키지명·targetSdk·권한을 검사합니다 (#280).
+- 휴대폰 앱 빌드를 Android Gradle Plugin 8.13 으로 올려 API 36 을 공식 지원하는 조합으로 빌드하고, Play 번들에 네이티브 디버그 기호를 넣도록 설정했습니다(지금 들어 있는 라이브러리는 기호 없이 배포돼 실을 기호가 없습니다). 릴리스 워크플로가 Play 번들의 패키지명·targetSdk·권한을 검사합니다 (#280).
 
 ### 수정
 - 사내 프록시를 쓰는 PC 에서 휴대폰 푸시 발송이 막히던 문제를 고쳤습니다. 사설망 푸시 서버(자체 호스팅 ntfy 등)는 여전히 거부하지만, 휴대폰 알림 설정에 그 이유가 보입니다 (#344).
@@ -54,7 +54,7 @@ Hardening sweep — every item of the 28 open hardening-candidate issues was che
 - The phone app already reads the smaller pairing QR a later PC will show (densest case: QR version 23 → 15). PCs keep showing today's QR for older phone apps (#253).
 - Phone app: higher text contrast, and names, chips and text no longer clip with large fonts or long amounts. Credits from a PC silent for over a day are not shown (#246 #363 #367).
 - Phone auto-update: an install postponed because the app was on screen retries when you leave it, leftover install sessions are cleaned up, and settings show the last auto-install result (#283).
-- The phone app builds with Android Gradle Plugin 8.13, a combination that officially supports API 36, and the Play bundle carries native debug symbols. The release workflow checks the Play bundle's package, targetSdk and permissions (#280).
+- The phone app builds with Android Gradle Plugin 8.13, a combination that officially supports API 36, and the Play bundle is set to carry native debug symbols (the only native library today ships without them, so there are none to include yet). The release workflow checks the Play bundle's package, targetSdk and permissions (#280).
 
 ### Fixed
 - Phone push from a PC behind a corporate proxy no longer fails. Push servers on a private network (self-hosted ntfy and the like) are still refused, and the phone's alert settings now say why (#344).
