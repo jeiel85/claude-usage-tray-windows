@@ -88,6 +88,7 @@
     <string name="push_err_private_host">%1$s 은(는) 사설망(LAN·Tailscale)에 있는 푸시 서버로는 알림을 보내지 않습니다. 푸시 앱에서 ntfy.sh 같은 공개 서버를 선택해 주세요.</string>
     <string name="push_body_resets">%1$s 초기화 · %2$s 남음</string>
     <string name="push_body_exhaustion">지금 속도면 %1$s쯤 다 씁니다 · 초기화는 %2$s</string>
+    <string name="push_body_rate_limit">Claude Code 요청이 사용 제한에 걸렸습니다 · %1$s</string>
     <string name="cat_usage">사용량 경고</string>
     <string name="cat_usage_desc">창의 50·75·90·100% 도달</string>
     <string name="cat_exhaustion">조기 소진 예측</string>

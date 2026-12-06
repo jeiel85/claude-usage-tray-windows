@@ -78,11 +78,13 @@ public class NotificationService
         PushAccount? pushAccount = null, DateTimeOffset? resetAt = null)
     {
         var title = Loc.RateLimitTitle;
-        var body  = AlertText.RateLimitBody(resetAt, DateTimeOffset.Now);
+        var now   = DateTimeOffset.Now;
+        var body  = AlertText.RateLimitBody(resetAt, now);
 
         ShowBalloon(title, body);
         SendNtfy(PushCategories.RateLimit, ntfyTopic, title, body, priority,
-            key: NtfyEventKey.ForRateLimit(eventAt, DateTimeOffset.Now, accountId), account: pushAccount);
+            key: NtfyEventKey.ForRateLimit(eventAt, now, accountId), account: pushAccount,
+            detail: AlertText.RateLimitDetail(resetAt, now));
     }
 
     // endedWindowResetAt: 초기화로 끝난 창의 서버 리셋 시각. 초기화를 자고 넘겨 늦게 깬 PC 도 다른 PC 가 보낸 같은 초기화를 알아보게 한다.
@@ -311,6 +313,13 @@ internal static class AlertText
     /// <summary>레이트 리밋 알림 본문(#265). 풀리는 시각을 알면 그 시각과 남은 시간, 모르면 "잠시 뒤 다시 시도".</summary>
     public static string RateLimitBody(DateTimeOffset? resetAt, DateTimeOffset now) =>
         ResetText(resetAt, now) is { } reset ? Loc.RateLimitAlertBodyWithReset(reset) : Loc.RateLimitAlertBody;
+
+    /// <summary>
+    /// 레이트 리밋 알림의 앱 푸시 재료: 본문이 풀리는 시각을 적었을 때만(<see cref="ResetText"/>) 그 시각을 PC 현지 오프셋으로
+    /// 싣는다 — 시간대가 다른 휴대폰이 자기 시각으로 본문을 다시 만든다(PR #368 리뷰). 교체 키는 없다(사건마다 한 줄).
+    /// </summary>
+    public static PushDetail? RateLimitDetail(DateTimeOffset? resetAt, DateTimeOffset now) =>
+        ResetText(resetAt, now) is null ? null : new PushDetail(ResetAt: resetAt!.Value.ToLocalTime());
 
     public static string EarlyExhaustionBody(DateTimeOffset depletionAt, DateTimeOffset resetAt, DateTimeOffset now) =>
         Loc.EarlyExhaustionAlertBody(UsageCalculator.FormatClockStamp(depletionAt, now), UsageCalculator.FormatClockStamp(resetAt, now));

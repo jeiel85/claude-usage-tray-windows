@@ -117,4 +117,17 @@ public class AlertTextTests
         Assert.Null(AlertText.UsageDetail("Claude", "short", null, Now).ResetAt);
         Assert.Null(AlertText.UsageDetail("Claude", "short", Now.AddMinutes(-1), Now).ResetAt);
     }
+
+    // 레이트 리밋 본문의 풀리는 시각도 휴대폰이 자기 시간대로 다시 쓰도록 싣는다(PR #368 리뷰).
+    [Fact]
+    public void RateLimitDetail_CarriesTheResetTheBodyNames()
+    {
+        var resetAt = Now.AddHours(3);
+        var detail = AlertText.RateLimitDetail(resetAt, Now)!;
+        Assert.Equal(resetAt, detail.ResetAt);
+        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(resetAt), detail.ResetAt!.Value.Offset);
+        Assert.Null(detail.ReplaceKey);
+        Assert.Null(AlertText.RateLimitDetail(null, Now));
+        Assert.Null(AlertText.RateLimitDetail(Now.AddMinutes(-1), Now));
+    }
 }

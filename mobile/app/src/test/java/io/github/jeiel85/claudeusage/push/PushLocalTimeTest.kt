@@ -50,6 +50,15 @@ class PushLocalTimeTest {
     }
 
     @Test
+    fun rate_limit_reset_is_rebuilt_in_the_phone_zone() {
+        val rateLimit = message.copy(category = "rate_limit", replaceKey = null)
+        val wrap = { resets: String -> "L $resets" }
+        assertEquals("L R 06:30 3h 30m", PushLocalTime.body(rateLimit, sent, ZoneId.of("Europe/London"), resets, exhaustion, wrap))
+        assertNull(PushLocalTime.body(rateLimit, sent, ZoneId.of("Asia/Seoul"), resets, exhaustion, wrap))
+        assertNull(PushLocalTime.body(rateLimit.copy(resetAt = null), sent, ZoneId.of("Europe/London"), resets, exhaustion, wrap))
+    }
+
+    @Test
     fun past_reset_or_missing_times_keep_the_pc_body() {
         val london = ZoneId.of("Europe/London")
         assertNull(PushLocalTime.body(message, Instant.parse("2026-11-14T07:00:00Z"), london, resets, exhaustion))

@@ -24,6 +24,7 @@ object PushLocalTime {
         val body = body(message, Instant.now(), ZoneId.systemDefault(),
             resets = { clock, left -> context.getString(R.string.push_body_resets, clock, left) },
             exhaustion = { depletion, reset -> context.getString(R.string.push_body_exhaustion, depletion, reset) },
+            rateLimit = { resets -> context.getString(R.string.push_body_rate_limit, resets) },
         ) ?: return message
         return message.copy(body = body)
     }
@@ -31,8 +32,8 @@ object PushLocalTime {
     /**
      * Input : a message, now, this phone's zone, and the two body templates
      * Output: the body to show instead of the PC's, or null to keep the PC's
-     * Key logic: only usage (a future reset) and exhaustion (depletion + reset) bodies are made of these times, and only
-     *   a different offset at that instant changes the clock the user would read.
+     * Key logic: only usage and rate-limit (a future reset) and exhaustion (depletion + reset) bodies are made of these
+     *   times, and only a different offset at that instant changes the clock the user would read.
      */
     internal fun body(
         message: PushMessage,
@@ -40,14 +41,17 @@ object PushLocalTime {
         zone: ZoneId,
         resets: (clock: String, remaining: String) -> String,
         exhaustion: (depletion: String, reset: String) -> String,
+        rateLimit: (resets: String) -> String = { it },
     ): String? {
         val reset = message.resetAt ?: return null
+        fun resetsHere(): String? {
+            val at = reset.toInstant()
+            return if (!at.isAfter(now) || !differs(reset, zone)) null
+            else resets(clock(at, now, zone), remaining(Duration.between(now, at)))
+        }
         return when (message.category) {
-            "usage" -> {
-                val at = reset.toInstant()
-                if (!at.isAfter(now) || !differs(reset, zone)) null
-                else resets(clock(at, now, zone), remaining(Duration.between(now, at)))
-            }
+            "usage" -> resetsHere()
+            "rate_limit" -> resetsHere()?.let(rateLimit)
             "exhaustion" -> {
                 val depletion = message.depletionAt ?: return null
                 if (!differs(reset, zone) && !differs(depletion, zone)) null
