@@ -509,7 +509,9 @@ public class UsageSyncService
                 string.Equals(previous.AccountHash, snapshot.AccountHash, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(previous.Provider, snapshot.Provider, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(previous.LocalDate, snapshot.LocalDate, StringComparison.Ordinal) &&
-                string.Equals(previous.DeviceId, snapshot.DeviceId, StringComparison.OrdinalIgnoreCase))
+                string.Equals(previous.DeviceId, snapshot.DeviceId, StringComparison.OrdinalIgnoreCase) &&
+                // 같은 날 다른 계정으로 바꾼 PC 가 새 계정 이름으로 옛 계정의 할당량·크레딧을 내보내지 않게(PR #368 리뷰).
+                string.Equals(previous.AccountIdHash, snapshot.AccountIdHash, StringComparison.OrdinalIgnoreCase))
             {
                 snapshot.Quota = previousQuota.WithCreditsFrom(snapshot.Quota);
             }

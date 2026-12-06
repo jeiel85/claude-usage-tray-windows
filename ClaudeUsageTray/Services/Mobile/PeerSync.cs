@@ -179,7 +179,8 @@ public sealed class PeerSyncHub
                 return false;
             if (local && s.Quota is not { HasData: true } && existing?.Quota is { HasData: true } previousQuota
                 && string.Equals(existing.AccountHash, s.AccountHash, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(existing.LocalDate, s.LocalDate, StringComparison.Ordinal))
+                && string.Equals(existing.LocalDate, s.LocalDate, StringComparison.Ordinal)
+                && string.Equals(existing.AccountIdHash, s.AccountIdHash, StringComparison.OrdinalIgnoreCase))   // 계정 전환(PR #368 리뷰)
             {
                 s.Quota = previousQuota.WithCreditsFrom(s.Quota);
             }

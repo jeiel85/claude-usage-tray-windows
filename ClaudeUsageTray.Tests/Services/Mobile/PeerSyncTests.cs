@@ -422,6 +422,24 @@ public class PeerSyncTests : IDisposable
         Assert.Equal(2m, good.Quota.CodexCredits.Balance); // 이미 나간 직전 쿼터는 고치지 않는다
     }
 
+    // 같은 날 다른 계정으로 바꾼 PC 의 실패 스냅샷은 옛 계정의 할당량을 잇지 않는다(PR #368 리뷰).
+    [Fact]
+    public void KeptQuotaIsNotCarriedAcrossAnAccountSwitch()
+    {
+        var hub = new PeerSyncHub();
+        var good = Snapshot("me", "ME", "codex", "acct", 0.4, DateTimeOffset.Now.AddMinutes(-3));
+        good.AccountIdHash = "account-a";
+        hub.PublishLocal(good);
+        var failedForB = Snapshot("me", "ME", "codex", "acct", 0, DateTimeOffset.Now);
+        failedForB.AccountIdHash = "account-b";
+        failedForB.Quota = new UsageSyncQuotaSnapshot { HasData = false };
+        hub.PublishLocal(failedForB);
+
+        var row = hub.Snapshot().Single();
+        Assert.Equal("account-b", row.AccountIdHash);
+        Assert.False(row.Quota is { HasData: true });
+    }
+
     private static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);

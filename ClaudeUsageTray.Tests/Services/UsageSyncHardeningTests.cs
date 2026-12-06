@@ -275,6 +275,27 @@ public sealed class UsageSyncHardeningTests : IDisposable
         Assert.Equal(9m, written.Quota.CodexCredits!.Balance);
     }
 
+    // 같은 날 다른 계정으로 바꾼 PC 는 옛 계정의 할당량·크레딧을 새 계정 이름으로 잇지 않는다(PR #368 리뷰).
+    [Fact]
+    public void KeptQuota_IsNotCarriedAcrossAnAccountSwitch()
+    {
+        var now = Local(24, 12, 0);
+        var accountA = UsageSyncService.BuildAccountIdHash(UsageProviderKind.Codex, "acct-a");
+        var accountB = UsageSyncService.BuildAccountIdHash(UsageProviderKind.Codex, "acct-b");
+        WriteCodex("pc-a", now.AddMinutes(-10), 0.4, now.AddHours(3), accountA);
+
+        var writer = CreateService("pc-a", now);
+        var failedForB = writer.CreateSnapshot(UsageProviderKind.Codex, null,
+            new UsageSyncQuotaSnapshot { HasData = false }, new UsageSyncLocalTotals());
+        failedForB.AccountIdHash = accountB;
+        var path = writer.WriteSnapshot(SyncRoot, failedForB);
+
+        var written = System.Text.Json.JsonSerializer.Deserialize<UsageSyncSnapshot>(File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        Assert.Equal(accountB, written.AccountIdHash);
+        Assert.False(written.Quota is { HasData: true });
+    }
+
     // 날짜가 이미 바뀐 시간대의 PC 가 쓴 크레딧(내일 날짜 폴더)도 받는 PC 가 고른다(#158, PR #368 리뷰).
     [Fact]
     public void CreditsFromAPcOnTheNextLocalDate_AreSelected()
