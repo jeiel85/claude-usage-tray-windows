@@ -88,6 +88,8 @@ public static class MobileProtocolFixtures
                         HasLongWindow = true,
                         PlanType = "plus",
                         CodexCredits = new UsageSyncCodexCredits { Balance = 12.5m, Unlimited = false },
+                        // 할당량(02:58)보다 늦게 읽은 크레딧 — 받는 쪽은 크레딧을 이 시각으로 고른다.
+                        CreditsObservedAtUtc = new DateTimeOffset(2026, 11, 14, 3, 0, 0, TimeSpan.Zero),
                     },
                     null),
                 new MobileProviderUsage("antigravity", agHash, agScope, "", Now.AddMinutes(-1), "api_failed", null, null),

@@ -183,4 +183,19 @@ public class CreditDisplayTests
         Assert.Equal("무제한", CodexViewModel.FormatCredits(new CodexCredits(0, true)));
         Assert.Equal("", CodexViewModel.FormatCredits(null));
     });
+
+    // Direct API 로 읽은 크레딧은 읽은 시각을 들고 다닌다 — 동기화·휴대폰이 크레딧을 이 시각으로 고른다(PR #371 리뷰).
+    [Fact]
+    public void CodexCreditsCarryTheirReadTime()
+    {
+        var now = new DateTimeOffset(2026, 12, 6, 9, 0, 0, TimeSpan.FromHours(9));
+        using var doc = JsonDocument.Parse("""
+            {"rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000,"reset_at":1796000000}},
+             "credits":{"has_credits":true,"unlimited":false,"balance":"4.5"}}
+            """);
+        var snapshot = CodexUsageMonitor.ParseDirectApiUsage(doc.RootElement, now);
+        Assert.Equal(4.5m, snapshot!.Credits!.Balance);
+        Assert.Equal(now, snapshot.Credits.ReadAtUtc);
+        Assert.Equal(TimeSpan.Zero, snapshot.Credits.ReadAtUtc!.Value.Offset);
+    }
 }

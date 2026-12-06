@@ -117,7 +117,8 @@ public class OpenCodeUsageMonitor
             var details = new OpenCodeUsageDetails();
             long latestLimitMs = 0;
             // 형식 변화 감지(#115): 읽은 assistant 행 수, tokens 가 있던 행 수, JSON 으로 못 읽은 행 수.
-            int scannedRows = 0, rowsWithTokens = 0, unreadableRows = 0;
+            int scannedRows = 0, rowsWithTokens = 0;
+            var unreadableRows = new SkippedLines();
 
             var connStr = $"Data Source={_dbPath};Mode=ReadOnly;Cache=Shared";
             using var conn = new SqliteConnection(connStr);
@@ -183,16 +184,17 @@ public class OpenCodeUsageMonitor
                         hourlyTokens[hour] += out_;
                     }
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // 깨진 행 하나는 건너뛴다 — 모든 행이 이렇다면 아래 형식 변화 판정이 잡는다.
-                    unreadableRows++;
+                    // 깨진 행 하나는 건너뛴다 — 모든 행이 이렇다면 아래 형식 변화 판정이 잡고, 일부만이면 진단 로그에 남는다(#86).
+                    unreadableRows.Add(ex);
                 }
             }
             reader.Close();
 
-            var formatProblem = DescribeFormatProblem(scannedRows, rowsWithTokens, unreadableRows)
+            var formatProblem = DescribeFormatProblem(scannedRows, rowsWithTokens, unreadableRows.Count)
                 ?? (scannedRows == 0 ? DescribeLatestMessageShape(conn) : null);
+            if (formatProblem is null) unreadableRows.Report("OpenCode DB", "assistant 행");
 
             snapshot.TotalInputTokens      = totalInput;
             snapshot.TotalOutputTokens     = totalOutput;
@@ -285,6 +287,9 @@ public class OpenCodeUsageMonitor
         period.CostUsd += cost;
     }
 
+    /// <summary>retry-after 로 받아들이는 최대값(1년). 한도는 길어야 월 단위로 풀리니, 이보다 크면 형식이 바뀐 값이다.</summary>
+    private const double MaxRetryAfterSeconds = 366 * 24 * 60 * 60;
+
     private static void DetectLimit(JsonElement root, long createdMs, ref long latestLimitMs, OpenCodeUsageDetails details)
     {
         if (!root.TryGetProperty("error", out var error)
@@ -304,7 +309,9 @@ public class OpenCodeUsageMonitor
             && headers.TryGetProperty("retry-after", out var retry)
             && retry.ValueKind == JsonValueKind.String
             && double.TryParse(retry.GetString(), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+                System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+            // 터무니없는 값은 버린다 — AddSeconds 가 범위를 넘으면 던져 이 행의 토큰까지 잃는다(#86).
+            && seconds is >= 0 and <= MaxRetryAfterSeconds)
         {
             details.RetryAt = DateTimeOffset.FromUnixTimeMilliseconds(createdMs).AddSeconds(seconds);
         }

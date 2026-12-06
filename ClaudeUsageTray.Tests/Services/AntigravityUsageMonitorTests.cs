@@ -616,6 +616,48 @@ public sealed class AntigravityUsageMonitorTests
         Assert.False(AntigravityUsageMonitor.IsCachedTokenFor(null, "1//a", expires, "1//a", now));
     }
 
+    // #86: 자격 증명 blob 의 값 종류가 바뀌어도(숫자 토큰·최상위 배열) 예외로 "credstore read failed" 가 되지 않는다.
+    [Theory]
+    [InlineData("""[]""")]
+    [InlineData("""{"token": "not-an-object"}""")]
+    public void ParseCredentialBlob_ReturnsNull_WhenShapeIsUnexpected(string json)
+    {
+        Assert.Null(AntigravityUsageMonitor.ParseCredentialBlob(json));
+    }
+
+    [Fact]
+    public void ParseCredentialBlob_WrongTypedToken_IsTreatedAsMissing()
+    {
+        var cred = AntigravityUsageMonitor.ParseCredentialBlob("""
+        {"token": {"access_token": 12345, "refresh_token": "1//sample", "expiry": 1700000000}, "id_token_email": {"v": 1}}
+        """);
+
+        Assert.NotNull(cred);
+        Assert.Null(cred!.AccessToken);
+        Assert.Equal("1//sample", cred.RefreshToken);
+        Assert.Null(cred.ExpiresAt);
+        Assert.Null(cred.AccountEmail);
+    }
+
+    // #86: 갱신 응답의 expires_in 이 소수·문자열·null 이면 GetInt32 가 던져 갱신 전체가 실패로 보였다. 그 값만 기본 1시간이다.
+    [Theory]
+    [InlineData("""{"access_token":"ya29.new","expires_in":3599}""", "ya29.new", 3599)]
+    [InlineData("""{"access_token":"ya29.new","expires_in":3599.5}""", "ya29.new", 3600)]
+    [InlineData("""{"access_token":"ya29.new","expires_in":"3599"}""", "ya29.new", 3600)]
+    [InlineData("""{"access_token":"ya29.new","expires_in":null}""", "ya29.new", 3600)]
+    [InlineData("""{"access_token":42,"expires_in":3599}""", null, 3599)]
+    [InlineData("""{"access_token":""}""", null, 3600)]
+    [InlineData("""[]""", null, 3600)]
+    public void ParseRefreshResponse_ToleratesWrongTypedFields(string json, string? token, int expiresInSeconds)
+    {
+        using var doc = JsonDocument.Parse(json);
+
+        var (parsedToken, expiresIn) = AntigravityUsageMonitor.ParseRefreshResponse(doc.RootElement);
+
+        Assert.Equal(token, parsedToken);
+        Assert.Equal(TimeSpan.FromSeconds(expiresInSeconds), expiresIn);
+    }
+
     /// <summary>#141: 모르는 창은 시간선 없이 그려지므로 진단 로그에 남길 이름을 고른다 — 아는 창은 빼고, 같은 창은 한 번만.</summary>
     [Fact]
     public void UnknownWindowsAreNamedOnce()

@@ -413,12 +413,14 @@ public class PeerSyncTests : IDisposable
         good.Quota!.CodexCredits = new UsageSyncCodexCredits { Balance = 2m };
         hub.PublishLocal(good);
         var creditsOnly = Snapshot("me", "ME", "codex", "acct", 0, DateTimeOffset.Now);
-        creditsOnly.Quota = new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m } };
+        var readAt = DateTimeOffset.UtcNow;
+        creditsOnly.Quota = new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m }, CreditsObservedAtUtc = readAt };
         hub.PublishLocal(creditsOnly);
 
         var kept = hub.Snapshot().Single().Quota!;
         Assert.Equal(0.4, kept.ShortUsagePercent);
         Assert.Equal(9m, kept.CodexCredits!.Balance);
+        Assert.Equal(readAt, kept.CreditsObservedAtUtc);   // 크레딧 시각은 이어 받은 할당량 시각이 아니라 새로 읽은 시각
         Assert.Equal(2m, good.Quota.CodexCredits.Balance); // 이미 나간 직전 쿼터는 고치지 않는다
     }
 

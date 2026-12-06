@@ -104,8 +104,11 @@ object AccountAggregator {
             // API), so the freshest quota above may lack them while another PC has them: pick them on their own.
             // Only from the last [CREDITS_MAX_AGE_MS] (#367): a PC that stopped reading them (Console disconnected) and
             // then went off leaves its cached snapshot behind, and nothing newer would ever replace that amount.
+            // Compared by when the credits were read (a PC may carry an older quota with credits it just read).
             fun <T> freshest(pick: (Quota) -> T?): T? = seen
-                .mapNotNull { s -> s.usage.quota?.let { q -> pick(q)?.let { it to (q.observedAtMs ?: s.usage.observedAtMs) } } }
+                .mapNotNull { s ->
+                    s.usage.quota?.let { q -> pick(q)?.let { it to (q.creditsObservedAtMs ?: q.observedAtMs ?: s.usage.observedAtMs) } }
+                }
                 .filter { nowMs - it.second <= CREDITS_MAX_AGE_MS }
                 .maxByOrNull { it.second }?.first
             // Only today's totals: an offline PC's cached snapshot can still carry yesterday's (PC-local date).

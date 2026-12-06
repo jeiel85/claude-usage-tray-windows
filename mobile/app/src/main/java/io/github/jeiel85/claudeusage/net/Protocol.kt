@@ -212,6 +212,12 @@ data class Quota(
     val aiCreditsMinimum: Long? = null,
     val consoleCredits: ConsoleCredits? = null,
     val codexCredits: CodexCredits? = null,
+    /**
+     * When the sending PC read [consoleCredits]/[codexCredits]. A PC whose quota read failed keeps its previous quota
+     * (and that quota's [observedAtMs]) but sends credits it just read, so credits are compared by this time.
+     * Null from PCs before it was added: use [observedAtMs].
+     */
+    val creditsObservedAtMs: Long? = null,
 ) {
     companion object {
         private const val SHORT_MINUTES = 300
@@ -360,6 +366,7 @@ data class Quota(
                 aiCreditsMinimum = optLong(o, "aiCreditsMinimum"),
                 consoleCredits = ConsoleCredits.parse(o.optJSONObject("consoleCredits")),
                 codexCredits = CodexCredits.parse(o.optJSONObject("codexCredits")),
+                creditsObservedAtMs = time(o, "creditsObservedAtUtc"),
             )
         }
     }

@@ -2599,6 +2599,8 @@ namespace ClaudeUsageTray.ViewModels;
         quota ??= new UsageSyncQuotaSnapshot { HasData = false };
         quota.ConsoleCredits = UsageSyncConsoleCredits.From(console);
         quota.CodexCredits = UsageSyncCodexCredits.From(codex);
+        // 크레딧을 실제로 읽은 시각 — 캐시·일시 실패로 이어 보이는 옛 값에 갱신 시각을 찍지 않는다(PR #371 리뷰).
+        quota.CreditsObservedAtUtc = console?.ReadAtUtc ?? codex?.ReadAtUtc;
         return quota;
     }
 
@@ -2613,12 +2615,14 @@ namespace ClaudeUsageTray.ViewModels;
         if (provider != UsageProviderKind.Codex || snapshot.Credits is not { } credits) return quota;
         quota ??= new UsageSyncQuotaSnapshot { HasData = false };
         quota.CodexCredits = UsageSyncCodexCredits.From(credits);
+        quota.CreditsObservedAtUtc = credits.ReadAtUtc;
         return quota;
     }
 
     /// <summary>
     /// 보여 줄 Codex 크레딧(#353). 이 PC 가 Direct API 로 읽었으면 없어도(null) 그것이 정답이다 — 지금 계정에 크레딧이 없다는 뜻.
-    /// 그렇지 않으면 같은 계정 PC 들의 동기화 값 중 가장 최근에 관측된 것(하루 안).
+    /// 그렇지 않으면 같은 계정 PC 들의 동기화 값 중 크레딧을 가장 최근에 읽은 것(하루 안). 크레딧 시각이 없는(옛 버전) 스냅샷은
+    /// 할당량 시각, 그것도 없으면 스냅샷 시각으로 본다.
     /// </summary>
     internal static CodexCredits? SelectCodexCredits(
         ProviderUsageSnapshot local, IEnumerable<UsageSyncSnapshot> syncedSnapshots, DateTimeOffset now)
@@ -2628,7 +2632,7 @@ namespace ClaudeUsageTray.ViewModels;
 
         return syncedSnapshots
             .Where(s => s.Quota?.CodexCredits is not null)
-            .Select(s => (Credits: s.Quota!.CodexCredits!, ObservedAt: s.Quota.ObservedAtUtc ?? s.ObservedAtUtc))
+            .Select(s => (Credits: s.Quota!.CodexCredits!, ObservedAt: s.Quota.CreditsObservedAtUtc ?? s.Quota.ObservedAtUtc ?? s.ObservedAtUtc))
             .Where(c => c.ObservedAt <= now.AddMinutes(5) && now - c.ObservedAt <= UsageSyncService.LastResortMaxAge)
             .OrderByDescending(c => c.ObservedAt)
             .Select(c => new CodexCredits(c.Credits.Balance, c.Credits.Unlimited))

@@ -116,6 +116,67 @@ public class SessionMonitorTests : IDisposable
         Assert.Equal(2, stats.SessionCount);
     }
 
+    /// <summary>
+    /// #86: usage 필드 하나가 숫자가 아니면(null·문자열) 그 필드만 0 이다. 예전에는 GetInt64 예외로 줄이 버려졌는데,
+    /// 예외 전에 더한 필드(input)는 합계에 남고 세션·시간대 합계에는 빠져 셋이 서로 어긋났다.
+    /// </summary>
+    [Fact]
+    public void ScanTodayUsage_NonNumericUsageField_SkipsOnlyThatField()
+    {
+        WriteSession("proj-a/a.jsonl",
+            $"{{\"type\":\"assistant\",\"timestamp\":\"{Iso(Today(9))}\",\"message\":{{\"usage\":{{" +
+            "\"input_tokens\":10,\"output_tokens\":20,\"cache_read_input_tokens\":null,\"cache_creation_input_tokens\":\"4\"}}}",
+            AssistantLine(Today(10), input: 1, output: 2, cacheRead: 3, cacheWrite: 4));
+
+        var monitor = new SessionMonitor(_root);
+        var stats = monitor.ScanTodayUsage();
+
+        Assert.Equal(11, stats.TotalInputTokens);
+        Assert.Equal(22, stats.TotalOutputTokens);
+        Assert.Equal(3, stats.TotalCacheReadTokens);
+        Assert.Equal(4, stats.TotalCacheWriteTokens);
+        Assert.Equal(30, stats.HourlyTokens[9]);
+        Assert.Equal(40, stats.Sessions.Single().TotalTokens);
+        Assert.Equal(0, monitor.SkippedLinesLastScan);
+    }
+
+    /// <summary>#86: 종류가 다른 type·timestamp·error·content 항목도 예외 없이 그 필드만 건너뛴다(토큰은 그대로 센다).</summary>
+    [Fact]
+    public void ScanTodayUsage_WrongTypedFields_DoNotDropTheLine()
+    {
+        WriteSession("proj-a/a.jsonl",
+            "{\"type\":5,\"message\":{\"usage\":{\"input_tokens\":999}}}",
+            $"{{\"type\":\"assistant\",\"timestamp\":\"{Iso(Today(9))}\",\"error\":{{\"kind\":\"rate_limit\"}}," +
+            "\"message\":{\"usage\":{\"input_tokens\":7,\"output_tokens\":1},\"content\":[\"plain\",{\"text\":3}]}}",
+            $"{{\"type\":\"assistant\",\"timestamp\":\"{Iso(Today(10))}\",\"error\":\"rate_limit\"," +
+            "\"message\":{\"usage\":{\"input_tokens\":0,\"output_tokens\":0},\"content\":[42,{\"type\":\"text\",\"text\":\"resets 3pm\"}]}}");
+
+        var monitor = new SessionMonitor(_root);
+        var stats = monitor.ScanTodayUsage();
+
+        Assert.Equal(7, stats.TotalInputTokens);
+        Assert.Equal(1, stats.TotalOutputTokens);
+        Assert.True(stats.HasRateLimitHit);
+        Assert.Equal("resets 3pm", stats.RateLimitResetTime);
+        Assert.Equal(0, monitor.SkippedLinesLastScan);
+    }
+
+    /// <summary>#86: JSON 이 아닌 줄은 예전처럼 건너뛰되 세어 둔다(진단 로그에 한 줄). 다른 줄은 그대로 센다.</summary>
+    [Fact]
+    public void ScanTodayUsage_MalformedLines_AreCounted()
+    {
+        WriteSession("proj-a/a.jsonl",
+            AssistantLine(Today(9), input: 1, output: 2, cacheRead: 3, cacheWrite: 4),
+            "{\"type\":\"assistant\",",
+            "garbage");
+
+        var monitor = new SessionMonitor(_root);
+        var stats = monitor.ScanTodayUsage();
+
+        Assert.Equal(10, stats.GrandTotal);
+        Assert.Equal(2, monitor.SkippedLinesLastScan);
+    }
+
     /// <summary>시간대별 집계는 캐시 토큰까지 포함한다 (증분 경로는 input+output 만 더해 값이 달라졌다).</summary>
     [Fact]
     public void ScanTodayUsage_HourlyTokensIncludeCacheTokens()

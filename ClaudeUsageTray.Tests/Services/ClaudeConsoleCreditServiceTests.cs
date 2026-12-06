@@ -68,6 +68,27 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero), credits.ExpiresAt);
         Assert.Equal(new DateTimeOffset(2026, 11, 7, 3, 15, 33, 865, TimeSpan.Zero), credits.GrantedAt);
         Assert.Equal(0.422, credits.UsedFraction, 3);
+        Assert.Equal(Now, credits.ReadAtUtc);   // 캐시·일시 실패 때도 이 시각을 들고 다닌다(PR #371 리뷰)
+    }
+
+    // #86: exponent 가 숫자가 아니면(null·문자열) TryGetInt32 가 예외를 던져 크레딧 읽기 전체가 실패했다. 그 값만 기본(2)이다.
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"2\"")]
+    [InlineData("{}")]
+    public void NonNumericExponent_FallsBackToTwo(string exponentJson)
+    {
+        var json = $$$"""
+            {"promo_tranches":[{"currency":"USD","expires_at":"2026-12-10T00:00:00Z","granted_at":"2026-11-10T00:00:00Z",
+              "remaining":{"credits":{"amount_minor":500,"exponent":{{{exponentJson}}}}},
+              "remaining_amount_minor_units":500,"granted_amount_minor_units":1000}]}
+            """;
+
+        Assert.True(ClaudeConsoleCreditService.TryParseCredits(json, Now, out var credits));
+
+        Assert.NotNull(credits);
+        Assert.Equal(500, credits!.RemainingMinor);
+        Assert.Equal(2, credits.Exponent);
     }
 
     /// <summary>#359: 시간선 = 지급부터 만료까지 지난 비율. 지급 시각이나 만료일을 모르거나 기간 밖이면 그리지 않는다.</summary>

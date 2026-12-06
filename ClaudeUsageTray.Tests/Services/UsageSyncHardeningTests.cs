@@ -205,13 +205,14 @@ public sealed class UsageSyncHardeningTests : IDisposable
     [Fact]
     public void CodexSyncQuota_CarriesCredits_EvenWithoutResetTimes()
     {
-        var local = new ProviderUsageSnapshot { Credits = new CodexCredits(12.5m, false) };
+        var local = new ProviderUsageSnapshot { Credits = new CodexCredits(12.5m, false) { ReadAtUtc = Local(24, 12, 0) } };
 
         var quota = MainViewModel.CreateProviderSyncQuotaSnapshot(UsageProviderKind.Codex, local);
 
         Assert.NotNull(quota);
         Assert.False(quota!.HasData);
         Assert.Equal(12.5m, quota.CodexCredits!.Balance);
+        Assert.Equal(Local(24, 12, 0), quota.CreditsObservedAtUtc);
     }
 
     [Fact]
@@ -246,6 +247,24 @@ public sealed class UsageSyncHardeningTests : IDisposable
         Assert.Equal(7m, picked!.Balance);
     }
 
+    // PC A 는 10:00 할당량을 이은 채 12:00 에 크레딧만 새로 읽었고, PC B 는 11:00 에 크레딧을 보냈다 — A 의 크레딧이 더 새것이다
+    // (예전에는 이어 붙인 할당량 시각 10:00 으로 비교해 B 의 옛 잔액을 골랐다, Backlog).
+    [Fact]
+    public void SyncedCodexCredits_ArePickedByTheirOwnReadTime()
+    {
+        var now = Local(24, 12, 5);
+        var keptQuotaWithNewCredits = SnapshotWithCredits(Local(24, 10, 0), 3m);
+        keptQuotaWithNewCredits.Quota!.HasData = true;
+        keptQuotaWithNewCredits.Quota.CreditsObservedAtUtc = Local(24, 12, 0);
+        keptQuotaWithNewCredits.ObservedAtUtc = Local(24, 12, 0);
+        var otherPc = SnapshotWithCredits(Local(24, 11, 0), 8m);
+        otherPc.Quota!.CreditsObservedAtUtc = Local(24, 11, 0);
+
+        var picked = MainViewModel.SelectCodexCredits(new ProviderUsageSnapshot { DataSource = "log" }, [otherPc, keptQuotaWithNewCredits], now);
+
+        Assert.Equal(3m, picked!.Balance);
+    }
+
     [Fact]
     public void DirectApiRead_IsTheAnswerEvenWithoutCredits()
     {
@@ -264,7 +283,7 @@ public sealed class UsageSyncHardeningTests : IDisposable
 
         var writer = CreateService("pc-a", now);
         var creditsOnly = writer.CreateSnapshot(UsageProviderKind.Codex, null,
-            new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m } },
+            new UsageSyncQuotaSnapshot { HasData = false, CodexCredits = new UsageSyncCodexCredits { Balance = 9m }, CreditsObservedAtUtc = now },
             new UsageSyncLocalTotals());
         var path = writer.WriteSnapshot(SyncRoot, creditsOnly);
 
@@ -273,6 +292,8 @@ public sealed class UsageSyncHardeningTests : IDisposable
         Assert.True(written.Quota!.HasData);
         Assert.Equal(0.4, written.Quota.ShortUsagePercent);
         Assert.Equal(9m, written.Quota.CodexCredits!.Balance);
+        Assert.Equal(now, written.Quota.CreditsObservedAtUtc);
+        Assert.Equal(now.AddMinutes(-10), written.Quota.ObservedAtUtc);
     }
 
     // 같은 날 다른 계정으로 바꾼 PC 는 옛 계정의 할당량·크레딧을 새 계정 이름으로 잇지 않는다(PR #368 리뷰).

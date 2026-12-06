@@ -388,7 +388,7 @@ public class CodexUsageMonitor
             snapshot.PlanType = planEl.GetString();
 
         ReadAdditionalRateLimits(root, snapshot.AdditionalQuotas, now);
-        snapshot.Credits = ParseCredits(root);
+        snapshot.Credits = ParseCredits(root) is { } credits ? credits with { ReadAtUtc = now.ToUniversalTime() } : null;
 
         // API 응답이라고 리셋 시각이 항상 미래인 것은 아니다(캐시된 응답·시계 어긋남).
         DropExpiredWindows(snapshot, now);
@@ -503,8 +503,9 @@ public class CodexUsageMonitor
             : 0;
 
         // 숫자가 아닌 값(null 등)은 그 필드만 "없음"이다 — 예외로 응답 전체를 버리지 않는다(#201).
-        DateTimeOffset? resetAt = JsonNumber.TryReadInt64(windowEl, "reset_at", out var epoch) && epoch > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(epoch)
+        // 범위를 넘는 값(밀리초로 바뀐 경우 등)도 "없음" 이다 — FromUnixTimeSeconds 예외로 응답 전체를 잃지 않는다(#86).
+        DateTimeOffset? resetAt = JsonNumber.TryReadUnixSeconds(windowEl, "reset_at", out var reset)
+            ? reset
             : null;
 
         int? windowMinutes = JsonNumber.TryReadInt32(windowEl, "limit_window_seconds", out var ws) && ws > 0
@@ -526,6 +527,9 @@ public class CodexUsageMonitor
     /// <summary>테스트용: 마지막 스캔에서 내용을 실제로 읽은 파일 수.</summary>
     internal int FilesReadLastScan { get; private set; }
 
+    /// <summary>테스트용: 마지막 스냅샷에서 읽지 못해 건너뛴 줄 수(지금 로그 파일 전체 기준, #86).</summary>
+    internal int SkippedLinesLastScan { get; private set; }
+
     // sessionsPath / now 를 주입받는 오버로드 — 단위 테스트에서 임시 로그 폴더와 기준 시각을 지정하기 위한 것.
     public ProviderUsageSnapshot GetTodaySnapshot(string sessionsPath, DateTimeOffset? now = null)
     {
@@ -540,6 +544,7 @@ public class CodexUsageMonitor
         var today = reference.LocalDateTime.Date;
         var files = Directory.GetFiles(sessionsPath, "rollout-*.jsonl", SearchOption.AllDirectories);
         var scans = new List<FileScan>(files.Length);
+        var unreadableFiles = new SkippedLines();
         lock (_scanLock)
         {
             var cache = new Dictionary<string, FileScan>(files.Length, StringComparer.OrdinalIgnoreCase);
@@ -560,14 +565,22 @@ public class CodexUsageMonitor
                     cache[file] = scan;
                     scans.Add(scan);
                 }
-                catch
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Skip unreadable files
+                    // 목록을 받은 뒤 지워졌거나 잠긴 파일 — 건너뛰고 다음 갱신에 다시 읽는다. 이어지면 진단 로그로 보인다.
+                    unreadableFiles.Add(ex);
                 }
             }
             _scanCache = cache;
             FilesReadLastScan = read;
         }
+
+        // 건너뛴 줄은 파일별 결과(캐시 포함)에 남아 있다 — 지금 로그 전체 기준의 수다. 같은 종류는 실행 중 한 번만 쓴다.
+        var skipped = new SkippedLines();
+        foreach (var scan in scans) skipped.Add(scan.Skipped);
+        SkippedLinesLastScan = skipped.Count;
+        skipped.Report("Codex 세션 로그", "token_count 줄");
+        unreadableFiles.Report("Codex 세션 로그", "파일");
 
         // 파일 순서대로 합친다 — 같은 시각이면 먼저 읽은 파일이 이기고, 리셋 추정은 그 파일까지의 창 길이로 정한다
         // (파일마다 바로 반영하던 예전 스캔과 같은 결과).
@@ -676,6 +689,9 @@ public class CodexUsageMonitor
         public long[] HourlyTokens { get; } = new long[24];
         public bool HadTodayTokens { get; set; }
         public DateTimeOffset? FirstTodayActivityTs { get; set; }
+
+        /// <summary>읽지 못해 건너뛴 줄(#86).</summary>
+        public SkippedLines Skipped { get; } = new();
     }
 
     private static FileScan ScanFile(FileStream fs, long length, DateTime lastWriteUtc, DateTime today)
@@ -695,15 +711,17 @@ public class CodexUsageMonitor
                 using var doc = JsonDocument.Parse(line);
                 var root = doc.RootElement;
 
-                if (!root.TryGetProperty("type", out var typeEl) || typeEl.GetString() != "event_msg")
+                // 종류를 먼저 본다 — GetString·TryGetProperty 는 문자열·객체가 아니면 던져, 관심 없는 줄까지 "실패" 로 세게 된다.
+                if (root.ValueKind != JsonValueKind.Object || ReadString(root, "type") != "event_msg")
                     continue;
-                if (!root.TryGetProperty("payload", out var payloadEl))
+                if (!root.TryGetProperty("payload", out var payloadEl) || payloadEl.ValueKind != JsonValueKind.Object)
                     continue;
-                if (!payloadEl.TryGetProperty("type", out var payloadTypeEl) || payloadTypeEl.GetString() != "token_count")
+                if (ReadString(payloadEl, "type") != "token_count")
                     continue;
 
-                var ts = root.TryGetProperty("timestamp", out var tsEl) &&
-                         DateTimeOffset.TryParse(tsEl.GetString(), out var parsedTs)
+                // 시각이 문자열이 아니면(숫자 epoch 등) 그 필드만 "모름" 이다 — 예외로 토큰 합계까지 버리지 않는다(#86).
+                var ts = ReadString(root, "timestamp") is { } tsText &&
+                         DateTimeOffset.TryParse(tsText, out var parsedTs)
                     ? parsedTs
                     : DateTimeOffset.MinValue;
 
@@ -745,7 +763,12 @@ public class CodexUsageMonitor
                 if (!TryReadTotals(payloadEl, prevTotals, out var totals))
                     continue;
 
-                if (ts != DateTimeOffset.MinValue && ts.ToLocalTime().Date == today)
+                // 시각을 모르는 줄은 차분의 기준으로 쓰지 않는다 — 기준으로 삼으면 이 줄까지의 증가분이 어느 날에도 세어지지 않는다.
+                // 건너뛰면 그 증가분은 다음 줄의 차분에 실려 다음 줄의 시각으로 세어진다(#86).
+                if (ts == DateTimeOffset.MinValue)
+                    continue;
+
+                if (ts.ToLocalTime().Date == today)
                 {
                     var delta = prevTotals is null ? totals : totals.Subtract(prevTotals.Value);
                     scan.InputTokens += Math.Max(0, delta.InputTokens);
@@ -757,9 +780,10 @@ public class CodexUsageMonitor
 
                 prevTotals = totals;
             }
-            catch
+            catch (Exception ex)
             {
-                // Skip malformed lines
+                // 깨진 줄 하나는 건너뛰되 세어 둔다 — 형식 변화로 줄마다 버려지는 것을 진단 로그로 알 수 있게(#86).
+                scan.Skipped.Add(ex);
             }
         }
 
@@ -853,8 +877,9 @@ public class CodexUsageMonitor
 
         // epoch 가 0/음수면 "리셋 시각 없음"이다. 그대로 받으면 1970-01-01 이 되어
         // 시간선이 100% 경과로 계산되고 막대 오른쪽 끝에 박힌다(window_minutes 처럼 양수만 받는다).
-        DateTimeOffset? resetAt = JsonNumber.TryReadInt64(windowEl, "resets_at", out var epoch) && epoch > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(epoch)
+        // 범위를 넘는 값도 같다 — 예외로 줄 전체(토큰 합계 포함)를 버리지 않는다(#86).
+        DateTimeOffset? resetAt = JsonNumber.TryReadUnixSeconds(windowEl, "resets_at", out var reset)
+            ? reset
             : null;
 
         int? windowMinutes = JsonNumber.TryReadInt32(windowEl, "window_minutes", out var wm) && wm > 0

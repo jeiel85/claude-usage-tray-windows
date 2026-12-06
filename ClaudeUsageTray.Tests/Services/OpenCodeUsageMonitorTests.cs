@@ -62,6 +62,32 @@ public sealed class OpenCodeUsageMonitorTests : IDisposable
         Assert.Equal(0m, snapshot.OpenCodeDetails.LastFiveHours.CostUsd);
     }
 
+    // #86: retry-after 가 터무니없는 값이면 AddSeconds 가 던져 그 행(토큰 포함)이 "읽지 못한 행" 으로 빠졌다.
+    // 그 값만 버리고(풀리는 시각 모름 → 한도 표시 없음) 토큰은 센다.
+    [Fact]
+    public void GetSnapshot_AbsurdRetryAfter_KeepsTheRowTokens()
+    {
+        const string retryAfter = "1e300";
+        var now = new DateTimeOffset(DateTime.Today.AddHours(12));
+        CreateDatabase();
+        Insert(new
+        {
+            role = "assistant",
+            time = new { created = now.AddMinutes(-10).ToUnixTimeMilliseconds() },
+            tokens = new { input = 100, output = 50, cache = new { read = 0, write = 0 } },
+            error = new { data = new { responseBody = "GoUsageLimitError", responseHeaders = new Dictionary<string, string> { ["retry-after"] = retryAfter } } },
+        });
+
+        var snapshot = new OpenCodeUsageMonitor(_dbPath).GetSnapshot(now);
+
+        Assert.True(snapshot.HasData);
+        Assert.Equal(100, snapshot.TotalInputTokens);
+        Assert.Equal(50, snapshot.TotalOutputTokens);
+        Assert.NotNull(snapshot.OpenCodeDetails);
+        Assert.Null(snapshot.OpenCodeDetails.RetryAt);
+        Assert.Null(snapshot.OpenCodeDetails.LimitKind);
+    }
+
     private void CreateDatabase()
     {
         using var connection = new SqliteConnection($"Data Source={_dbPath}");

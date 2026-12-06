@@ -56,6 +56,41 @@ public class MobileCreditFeedTests
         Assert.Null(MainViewModel.WithMobileCredits(null, null, null));
     }
 
+    // 크레딧 시각은 크레딧을 실제로 읽은 시각이다 — 캐시·일시 실패로 이어 보이는 옛 값에 갱신 시각을 찍지 않는다(PR #371 리뷰).
+    [Fact]
+    public void CreditsCarryTheTimeTheyWereRead()
+    {
+        var readAt = Now.AddMinutes(-40);
+        var quota = MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(1m, false) { ReadAtUtc = readAt })!;
+        Assert.Equal(readAt, quota.CreditsObservedAtUtc);
+
+        var console = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(1, 2, 2, "USD", null) { ReadAtUtc = readAt }, null)!;
+        Assert.Equal(readAt, console.CreditsObservedAtUtc);
+
+        Assert.Null(MainViewModel.WithMobileCredits(Quota(), null, null)!.CreditsObservedAtUtc);
+        Assert.Null(MainViewModel.WithMobileCredits(Quota(), null, new CodexCredits(1m, false))!.CreditsObservedAtUtc); // 모르면 비움
+    }
+
+    // 할당량 조회가 실패해 크레딧만 새로 읽힌 경우, 이어 붙인 쿼터의 크레딧 시각은 직전 할당량 시각이 아니라 새로 읽은 시각이다(Backlog, PR #368 리뷰).
+    [Fact]
+    public void KeptQuota_TakesTheNewCreditsReadTime()
+    {
+        var feed = new MobileUsageFeed();
+        var quotaAt = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var previous = MainViewModel.WithMobileCredits(Quota(), new ClaudeConsoleCredits(5000, 10000, 2, "USD", null) { ReadAtUtc = quotaAt }, null)!;
+        previous.ObservedAtUtc = quotaAt;
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", quotaAt, "", previous, null));
+
+        var readAt = DateTimeOffset.UtcNow;
+        var creditsOnly = MainViewModel.WithMobileCredits(null, new ClaudeConsoleCredits(4000, 10000, 2, "USD", null) { ReadAtUtc = readAt }, null);
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", readAt, "rate_limited", creditsOnly, null));
+
+        var sent = feed.Current("pc-a").Single().Quota!;
+        Assert.Equal(quotaAt, sent.ObservedAtUtc);
+        Assert.Equal(readAt, sent.CreditsObservedAtUtc);
+        Assert.Equal(quotaAt, previous.CreditsObservedAtUtc);
+    }
+
     [Fact]
     public void FeedKeepsThePreviousQuotaButShowsTheNewCredits()
     {
