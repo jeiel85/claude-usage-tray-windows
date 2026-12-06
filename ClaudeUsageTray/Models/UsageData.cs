@@ -37,12 +37,15 @@ public class UsageResponse
     public JsonElement Spend { get; set; }
 }
 
+// 필드마다 붙인 Lenient*Converter: 형식이 바뀐 값 하나 때문에 응답 전체(다른 게이지까지)를 잃지 않게 한다(#86, LenientJsonConverters.cs).
 public class UsageWindow
 {
     [JsonPropertyName("utilization")]
+    [JsonConverter(typeof(LenientDoubleConverter))]
     public double Utilization { get; set; }
 
     [JsonPropertyName("resets_at")]
+    [JsonConverter(typeof(LenientStringConverter))]
     public string? ResetsAt { get; set; }
 
     public double UsagePercent => Math.Min(1.0, Utilization / 100.0);
@@ -55,15 +58,19 @@ public class UsageWindow
 public class ExtraUsage
 {
     [JsonPropertyName("is_enabled")]
+    [JsonConverter(typeof(LenientBooleanConverter))]
     public bool IsEnabled { get; set; }
 
     [JsonPropertyName("utilization")]
+    [JsonConverter(typeof(LenientNullableDoubleConverter))]
     public double? Utilization { get; set; }
 
     [JsonPropertyName("used_credits")]
+    [JsonConverter(typeof(LenientNullableDoubleConverter))]
     public double? UsedCredits { get; set; }
 
     [JsonPropertyName("monthly_limit")]
+    [JsonConverter(typeof(LenientNullableDoubleConverter))]
     public double? MonthlyLimit { get; set; }
 
     /// <summary>
@@ -71,24 +78,30 @@ public class ExtraUsage
     /// 통화 최소 단위다(2300 = $23.00, 같은 응답의 <c>spend.limit.amount_minor</c> 와 같은 값 — 2026-11-27 실측).
     /// </summary>
     [JsonPropertyName("currency")]
+    [JsonConverter(typeof(LenientStringConverter))]
     public string? Currency { get; set; }
 
     /// <summary>최소 단위의 소수 자릿수(USD 는 2). 통화만 오고 이 값이 없으면 2 로 본다.</summary>
     [JsonPropertyName("decimal_places")]
+    [JsonConverter(typeof(LenientNullableInt32Converter))]
     public int? DecimalPlaces { get; set; }
 
     /// <summary>꺼진 이유 — "out_of_credits" 등. 켜져 있으면 null.</summary>
     [JsonPropertyName("disabled_reason")]
+    [JsonConverter(typeof(LenientStringConverter))]
     public string? DisabledReason { get; set; }
 
     [JsonPropertyName("user_disabled")]
+    [JsonConverter(typeof(LenientBooleanConverter))]
     public bool UserDisabled { get; set; }
 
     [JsonPropertyName("spend_limit_reached")]
+    [JsonConverter(typeof(LenientBooleanConverter))]
     public bool SpendLimitReached { get; set; }
 
     /// <summary>추가 사용을 한 번이라도 켰던 계정인가 — 꺼져 있어도 줄을 보일지 가르는 기준(#351).</summary>
     [JsonPropertyName("credits_ever_enabled")]
+    [JsonConverter(typeof(LenientBooleanConverter))]
     public bool CreditsEverEnabled { get; set; }
 
     /// <summary>속성으로 받지 않은 필드 — 형식 변화 감지용(<see cref="Services.ClaudeUsageShape"/>, #361: 기간 필드가 생기는지).</summary>

@@ -291,6 +291,13 @@ public sealed class AntigravityUsageMonitor : IDisposable
             ? value.GetString() ?? ""
             : "";
 
+    /// <summary>문자열 속성. 없거나, 문자열이 아니거나, 객체가 아닌 요소면 null — 토큰·자격 증명처럼 "없음" 과 빈 값을 가르는 자리에 쓴다.</summary>
+    private static string? ReadOptionalString(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object &&
+        obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
     /// <summary>
     /// loadCodeAssist 응답에서 tier 이름과 Google AI 크레딧 잔액을 읽는다.
     /// tier 가 객체가 아니어도 예외 없이 빈 값으로 넘어간다 — 배지·크레딧은 부가 정보라 게이지를 막으면 안 된다.
@@ -659,18 +666,29 @@ public sealed class AntigravityUsageMonitor : IDisposable
         using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
 
-        var token = doc.RootElement.TryGetProperty("access_token", out var at) ? at.GetString() : null;
-        if (string.IsNullOrEmpty(token)) return null;
-
-        int expiresIn = doc.RootElement.TryGetProperty("expires_in", out var ei) && ei.ValueKind == JsonValueKind.Number
-            ? ei.GetInt32()
-            : 3600;
+        var (token, expiresIn) = ParseRefreshResponse(doc.RootElement);
+        if (token is null) return null;
 
         _accessToken = token;
         _accessTokenSource = refreshToken;
-        _accessExpiresAt = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(expiresIn);
+        _accessExpiresAt = DateTimeOffset.UtcNow + expiresIn;
         return token;
     }
+
+    /// <summary>
+    /// 토큰 갱신 응답의 <c>access_token</c>·<c>expires_in</c>. 토큰이 없거나 문자열이 아니면 토큰은 null(이 조합이 아니다),
+    /// 만료 시간을 못 읽으면 1시간. 종류가 다른 값에 GetString·GetInt32 를 부르면 던져 갱신 전체가 "실패" 로 보였다(#86).
+    /// </summary>
+    internal static (string? Token, TimeSpan ExpiresIn) ParseRefreshResponse(JsonElement root)
+    {
+        var token = ReadOptionalString(root, "access_token");
+        var expiresIn = JsonNumber.TryReadInt32(root, "expires_in", out var seconds)
+            ? TimeSpan.FromSeconds(seconds)
+            : DefaultTokenLifetime;
+        return (string.IsNullOrEmpty(token) ? null : token, expiresIn);
+    }
+
+    private static readonly TimeSpan DefaultTokenLifetime = TimeSpan.FromHours(1);
 
     private static string Trim(string s, int n) => s.Length > n ? s[..n] + "…" : s;
 
@@ -686,8 +704,8 @@ public sealed class AntigravityUsageMonitor : IDisposable
             using var doc = JsonDocument.Parse(fs);
             var root = doc.RootElement;
 
-            var id = root.TryGetProperty("client_id", out var a) ? a.GetString() : null;
-            var secret = root.TryGetProperty("client_secret", out var b) ? b.GetString() : null;
+            var id = ReadOptionalString(root, "client_id");
+            var secret = ReadOptionalString(root, "client_secret");
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(secret)) return null;
 
             return new AntigravityOAuthClient(id, secret);
@@ -784,11 +802,12 @@ public sealed class AntigravityUsageMonitor : IDisposable
     internal static StoredCredential? ParseCredentialBlob(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        if (!doc.RootElement.TryGetProperty("token", out var token) || token.ValueKind != JsonValueKind.Object)
+        if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+            !doc.RootElement.TryGetProperty("token", out var token) || token.ValueKind != JsonValueKind.Object)
             return null;
 
-        var access = token.TryGetProperty("access_token", out var a) ? a.GetString() : null;
-        var refresh = token.TryGetProperty("refresh_token", out var r) ? r.GetString() : null;
+        var access = ReadOptionalString(token, "access_token");
+        var refresh = ReadOptionalString(token, "refresh_token");
 
         DateTimeOffset? expiry = null;
         if (token.TryGetProperty("expiry", out var e) && e.ValueKind == JsonValueKind.String &&

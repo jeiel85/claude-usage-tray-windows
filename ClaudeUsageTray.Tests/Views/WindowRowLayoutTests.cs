@@ -145,6 +145,45 @@ public class WindowRowLayoutTests : IDisposable
         });
     }
 
+    // #86: Codex 조회 실패(세션 폴더 없음 등)는 트레이에 "사용 불가" 로만 보이고 팝업은 "사용 기록 없음" 처럼 보였다.
+    // Claude·OpenCode 섹션처럼 팝업에도 사유를 오류 줄로 보이고, 오류가 없으면 줄이 자리를 차지하지 않는다.
+    [Fact]
+    public async Task CodexErrorLine_ShowsTheReason_OnlyWhenThereIsAnError()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                vm.HideInactiveProviders = false;
+                vm.IsCodexActive = true;
+                vm.FocusedProvider = UsageProviderKind.Codex;
+                vm.CodexHasError = true;
+                vm.CodexErrorMessage = Loc.CodexSourceNotFound;
+
+                using var popup = new UsagePopup(vm);
+                popup.Left = -10000;
+                popup.Show();
+                popup.UpdateLayout();
+
+                var line = (TextBlock)popup.FindName("CodexErrorText");
+                Assert.Equal(Visibility.Visible, line.Visibility);
+                Assert.Equal(Loc.CodexSourceNotFound, line.Text);
+                Assert.True(line.ActualHeight > 0);
+
+                vm.CodexHasError = false;
+                vm.CodexErrorMessage = "";
+                popup.UpdateLayout();
+                Assert.Equal(Visibility.Collapsed, line.Visibility);
+                popup.Hide();
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+    }
+
     // #234 신고 화면 그대로(한국어, 10%·25%, 절대 시각 표시): 두 줄 모두 한 줄에 겹침 없이 들어가야 한다.
     [Fact]
     public async Task ClaudeWindowRows_ReportedKoreanCase_FitOnOneLine()

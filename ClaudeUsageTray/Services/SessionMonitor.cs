@@ -30,6 +30,9 @@ public class SessionMonitor
 
     private readonly string _projectsPath;
 
+    /// <summary>테스트용: 마지막 스캔에서 읽지 못해 건너뛴 줄 수(#86).</summary>
+    internal int SkippedLinesLastScan { get; private set; }
+
     /// <param name="projectsPath">트랜스크립트 루트. null 이면 ~/.claude/projects (테스트용 주입점).</param>
     public SessionMonitor(string? projectsPath = null)
     {
@@ -44,17 +47,25 @@ public class SessionMonitor
         if (!Directory.Exists(_projectsPath)) return stats;
 
         var sessions = new Dictionary<string, SessionPart>(StringComparer.Ordinal);
+        var skipped = new SkippedLines();
+        var unreadableFiles = new SkippedLines();
         foreach (var file in EnumerateFilesTouchedSince(today))
         {
             try
             {
-                if (ProcessFile(file, today, stats) is { } part) MergeSession(sessions, part);
+                if (ProcessFile(file, today, stats, skipped) is { } part) MergeSession(sessions, part);
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Skip unreadable files
+                // 목록을 받은 뒤 지워졌거나 잠긴 파일 — 건너뛰고 다음 갱신에 다시 읽는다.
+                unreadableFiles.Add(ex);
             }
         }
+
+        // 형식 변화로 줄이 버려지는 것을 알 수 있게 진단 로그에 남긴다 — 같은 종류는 실행 중 한 번만(#86).
+        SkippedLinesLastScan = skipped.Count;
+        skipped.Report("Claude 세션 로그", "줄");
+        unreadableFiles.Report("Claude 세션 로그", "파일");
 
         stats.SessionCount = sessions.Count;
         stats.Sessions.AddRange(sessions.Values.Select(p => p.Session));
@@ -132,7 +143,7 @@ public class SessionMonitor
         lastWriteUtc >= cutoffUtc || creationUtc >= cutoffUtc;
 
     /// <returns>오늘 활동이 있었으면 그 파일의 세션 조각, 없으면 null. 토큰 합계는 <paramref name="stats"/> 에 바로 더한다.</returns>
-    private static SessionPart? ProcessFile(string filePath, DateTime sinceDate, SessionStats stats)
+    private static SessionPart? ProcessFile(string filePath, DateTime sinceDate, SessionStats stats, SkippedLines skipped)
     {
         using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(fs);
@@ -150,13 +161,15 @@ public class SessionMonitor
             {
                 using var doc = JsonDocument.Parse(line);
                 var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) continue;
 
                 // cwd·브랜치는 종류를 가리지 않고 모든 줄에 실린다. 나중 줄이 최신 상태다.
                 CaptureSessionMeta(root, session);
                 if (root.TryGetProperty("isSidechain", out var sideEl) && sideEl.ValueKind == JsonValueKind.True) sidechain = true;
 
-                if (!root.TryGetProperty("type", out var typeEl)) continue;
-                var entryType = typeEl.GetString();
+                // 값의 종류를 먼저 본다 — GetString·GetInt64 는 종류가 다르면(null·숫자·객체) 던져, 값 하나 때문에
+                // 줄 전체(토큰 합계)가 버려진다(#86). 종류가 다른 필드는 그 필드만 "없음" 이다.
+                if (!TryGetNonEmptyString(root, "type", out var entryType)) continue;
 
                 // 제목은 날짜와 무관하게 세션의 첫 사람 프롬프트에서 뽑는다
                 // (어제 시작해 오늘까지 이어진 세션도 알아볼 수 있어야 한다).
@@ -171,9 +184,9 @@ public class SessionMonitor
 
                 // Check timestamp
                 DateTime parsedTs = default;
-                if (root.TryGetProperty("timestamp", out var tsEl))
+                if (TryGetNonEmptyString(root, "timestamp", out var tsText))
                 {
-                    if (DateTime.TryParse(tsEl.GetString(), out parsedTs))
+                    if (DateTime.TryParse(tsText, out parsedTs))
                     {
                         if (parsedTs.ToLocalTime().Date < sinceDate) continue;
                         fileHadActivity = true;
@@ -184,14 +197,19 @@ public class SessionMonitor
                 }
 
                 // Extract usage from message
-                if (!root.TryGetProperty("message", out var msgEl)) continue;
-                if (!msgEl.TryGetProperty("usage", out var usageEl)) continue;
+                if (!root.TryGetProperty("message", out var msgEl) || msgEl.ValueKind != JsonValueKind.Object) continue;
+                if (!msgEl.TryGetProperty("usage", out var usageEl) || usageEl.ValueKind != JsonValueKind.Object) continue;
 
-                long inp_ = 0, out_ = 0, cr_ = 0, cw_ = 0;
-                if (usageEl.TryGetProperty("input_tokens", out var inp)) { inp_ = inp.GetInt64(); stats.TotalInputTokens += inp_; }
-                if (usageEl.TryGetProperty("output_tokens", out var outp)) { out_ = outp.GetInt64(); stats.TotalOutputTokens += out_; }
-                if (usageEl.TryGetProperty("cache_read_input_tokens", out var cr)) { cr_ = cr.GetInt64(); stats.TotalCacheReadTokens += cr_; }
-                if (usageEl.TryGetProperty("cache_creation_input_tokens", out var cw)) { cw_ = cw.GetInt64(); stats.TotalCacheWriteTokens += cw_; }
+                // 숫자가 아닌 값(null 등)은 그 필드만 0 이다. 예전에는 GetInt64 예외로 줄이 버려졌는데, 그 전에 더한 필드는
+                // 합계에 남아 세션·시간대 합계와 어긋났다.
+                JsonNumber.TryReadInt64(usageEl, "input_tokens", out var inp_);
+                JsonNumber.TryReadInt64(usageEl, "output_tokens", out var out_);
+                JsonNumber.TryReadInt64(usageEl, "cache_read_input_tokens", out var cr_);
+                JsonNumber.TryReadInt64(usageEl, "cache_creation_input_tokens", out var cw_);
+                stats.TotalInputTokens += inp_;
+                stats.TotalOutputTokens += out_;
+                stats.TotalCacheReadTokens += cr_;
+                stats.TotalCacheWriteTokens += cw_;
 
                 session.TotalTokens += inp_ + out_ + cr_ + cw_;
 
@@ -200,7 +218,7 @@ public class SessionMonitor
                     stats.HourlyTokens[parsedTs.ToLocalTime().Hour] += inp_ + out_ + cr_ + cw_;
 
                 // Check for rate limit hit
-                if (root.TryGetProperty("error", out var errEl) && errEl.GetString() == "rate_limit")
+                if (TryGetNonEmptyString(root, "error", out var error) && error == "rate_limit")
                 {
                     stats.HasRateLimitHit = true;
                     // 기록 자체의 시각을 남긴다. 앱을 다시 켜면 같은 기록을 또 읽는데, 그때의 "지금" 으로 알림 키를 만들면
@@ -220,9 +238,8 @@ public class SessionMonitor
                     {
                         foreach (var item in contentEl.EnumerateArray())
                         {
-                            if (item.TryGetProperty("text", out var textEl))
+                            if (item.ValueKind == JsonValueKind.Object && TryGetNonEmptyString(item, "text", out var text))
                             {
-                                var text = textEl.GetString() ?? "";
                                 if (text.Contains("resets"))
                                     stats.RateLimitResetTime = text;
                                 // 풀리는 시각은 가장 최근 기록의 것만(#265) — 시각 없는 기록이면 지금을 기준으로 읽는다.
@@ -233,9 +250,10 @@ public class SessionMonitor
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Skip malformed lines
+                // 깨진 줄 하나는 건너뛰되 세어 둔다(#86).
+                skipped.Add(ex);
             }
         }
 
@@ -285,8 +303,8 @@ public class SessionMonitor
             foreach (var item in contentEl.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object) continue;
-                if (!item.TryGetProperty("type", out var itemType) || itemType.GetString() != "text") continue;
-                if (item.TryGetProperty("text", out var textEl)) { text = textEl.GetString(); break; }
+                if (!TryGetNonEmptyString(item, "type", out var itemType) || itemType != "text") continue;
+                if (TryGetNonEmptyString(item, "text", out var itemText)) { text = itemText; break; }
             }
         }
 
