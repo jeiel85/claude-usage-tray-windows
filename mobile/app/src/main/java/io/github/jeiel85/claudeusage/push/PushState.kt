@@ -55,6 +55,11 @@ class PushState(context: Context) {
         get() = prefs.getString(KEY_EVENTS, null)
         set(value) = prefs.edit().putString(KEY_EVENTS, value).apply()
 
+    /** Newest message time per replaceable alert (see [ReplaceOrder]); JSON pruned on every write. */
+    var replacedAt: String?
+        get() = prefs.getString(KEY_REPLACED, null)
+        set(value) = prefs.edit().putString(KEY_REPLACED, value).apply()
+
     /** PCs that accepted the current endpoint. */
     val registeredPcs: Set<String> get() = prefs.getStringSet(KEY_REGISTERED, emptySet()) ?: emptySet()
 
@@ -137,5 +142,6 @@ class PushState(context: Context) {
         const val KEY_PUBLIC = "publicKey"
         const val KEY_AUTH = "authSecret"
         const val KEY_EVENTS = "recentEvents"
+        const val KEY_REPLACED = "replacedAt"
     }
 }

@@ -22,6 +22,14 @@ public sealed class LastClaudeQuotaCache
 
     private readonly string _path;
     private string? _lastWrittenKey;
+    private DateTimeOffset _lastWrittenObservedAt;
+
+    /// <summary>
+    /// 내용이 같아도 이만큼 지나면 관측 시각을 새로 써 둔다. 같은 할당량이 하루 넘게 이어지면(리셋 없는 주간 한도 등)
+    /// 처음 쓴 관측 시각이 <see cref="UsageSyncService.LastResortMaxAge"/> 를 넘겨, 방금 API 로 확인한 값을 다시 켠 뒤
+    /// 버리게 된다(PR #368 리뷰).
+    /// </summary>
+    public static readonly TimeSpan ObservedAtRefreshInterval = TimeSpan.FromMinutes(30);
 
     public const string FileName = "last-claude-quota.json";
 
@@ -31,13 +39,14 @@ public sealed class LastClaudeQuotaCache
     /// <summary>
     /// 성공한 할당량을 남긴다. 할당량 전체(추가 사용 금액·모델별 한도 포함)가 지난번에 쓴 것과 같으면 쓰지 않는다 — 2분마다 같은
     /// 내용을 다시 쓰지 않게. 기본 % 와 리셋 시각만 비교하면, 둘 다 100% 로 멈춘 뒤 바뀌는 추가 사용 금액이 저장되지 않는다(PR #368 리뷰).
+    /// 같은 내용이어도 <see cref="ObservedAtRefreshInterval"/> 이 지나면 관측 시각을 갱신하려고 다시 쓴다.
     /// </summary>
     public void Save(string? accountKey, UsageSyncQuotaSnapshot quota, DateTimeOffset observedAtUtc)
     {
         if (!quota.HasData) return;
         var accountHash = UsageSyncService.BuildAccountHash(UsageProviderKind.Claude, accountKey);
         var key = accountHash + "|" + JsonSerializer.Serialize(quota, JsonOptions);
-        if (key == _lastWrittenKey) return;
+        if (key == _lastWrittenKey && observedAtUtc - _lastWrittenObservedAt < ObservedAtRefreshInterval) return;
 
         var snapshot = new UsageSyncSnapshot
         {
@@ -54,6 +63,7 @@ public sealed class LastClaudeQuotaCache
             File.WriteAllText(temp, JsonSerializer.Serialize(snapshot, JsonOptions));
             File.Move(temp, _path, overwrite: true);
             _lastWrittenKey = key;
+            _lastWrittenObservedAt = observedAtUtc;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

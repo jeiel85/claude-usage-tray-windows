@@ -102,6 +102,26 @@ public class LastClaudeQuotaCacheTests : IDisposable
         Assert.Equal(1850, loaded!.Quota!.ExtraUsage!.UsedCredits);
     }
 
+    // 같은 할당량이 하루 넘게 이어져도(리셋이 먼 주간 한도) 계속 확인된 값이면 재시작 뒤 버려지지 않는다 —
+    // 내용이 같다고 쓰지 않으면 처음 관측 시각이 LastResortMaxAge 를 넘겼다(PR #368 리뷰).
+    [Fact]
+    public void UnchangedQuota_KeepsItsObservationTimeFresh()
+    {
+        var cache = new LastClaudeQuotaCache(CachePath);
+        var quota = Quota(shortResetHours: 48);
+        var last = _now;
+        for (var t = _now; t <= _now.AddHours(26); t = t.AddMinutes(2))
+        {
+            cache.Save("org-a", quota, t);
+            last = t;
+        }
+
+        var loaded = new LastClaudeQuotaCache(CachePath).TryLoad("org-a", last.AddMinutes(1));
+
+        Assert.NotNull(loaded);
+        Assert.True(last - loaded!.ObservedAtUtc < LastClaudeQuotaCache.ObservedAtRefreshInterval);
+    }
+
     [Fact]
     public void BrokenFile_IsIgnored()
     {

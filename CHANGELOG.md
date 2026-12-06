@@ -15,7 +15,7 @@
 
 ### 개선
 - **업데이트**: 자리를 비운 사이에 새 버전이 나오면 자동 설치 카운트다운이 뜹니다. 대화상자를 건드리면 카운트다운이 멈추고, 다운로드 중에도 취소할 수 있습니다. 다른 버전으로 바꿔도 이 버전이 모르는 설정이 지워지지 않습니다 (#89 #97).
-- **알림**: 사용 제한 알림에 풀리는 시각이 나옵니다. 휴대폰 알림의 초기화 시각은 휴대폰 시간대로 표시하고, 같은 창의 50→75→90% 알림은 쌓이지 않고 한 줄로 바뀝니다 (#265).
+- **알림**: 사용 제한 알림에 풀리는 시각이 나옵니다. 휴대폰 알림의 초기화 시각은 휴대폰 시간대로 표시하고, 같은 창의 50→75→90% 알림은 쌓이지 않고 한 줄로 바뀝니다(늦게 도착한 낮은 단계 알림은 알림센터에만 남깁니다) (#265).
 - 앱을 다시 켠 직후 API 가 막혀 있어도 마지막 Claude 사용량이 보이고, 복사해 온 세션 기록도 오늘 사용량에 셉니다. Claude 요금제를 바꾸면 다시 로그인하지 않아도 배지가 따라 바뀝니다 (#99 #149).
 - 설정 창·휴대폰 연결 창이 낮은 화면에서도 작업 영역 안에 들어오고(QR 이 스크롤 없이 보임), 슬라이더를 끄는 동안 저장이 반복되지 않습니다 (#97 #253).
 - **동기화**: 바뀐 것 없는 빈 스냅샷은 덜 쓰고, Codex·Antigravity 계정 식별자로 다른 계정 값이 섞이지 않게 하며, 시간대가 다른 PC 의 값도 읽고, 공급자별 동기화 실패를 상태 줄에 보입니다. 다른 PC 에서 받은 Claude 추가 사용 문구가 이 PC 언어를 따릅니다 (#113 #158 #344 #353).
@@ -44,7 +44,7 @@ Hardening sweep — every item of the 28 open hardening-candidate issues was che
 
 ### Improved
 - **Updates**: a new version found while you are away opens the auto-install countdown. Touching the dialog stops the countdown, and a download can be cancelled. Switching to another version no longer drops settings that version does not know (#89 #97).
-- **Alerts**: rate-limit alerts say when the limit lifts. Phone alerts show reset times in the phone's time zone, and the 50→75→90% alerts of one window replace each other instead of piling up (#265).
+- **Alerts**: rate-limit alerts say when the limit lifts. Phone alerts show reset times in the phone's time zone, and the 50→75→90% alerts of one window replace each other instead of piling up (a late, older one goes to the notification center only) (#265).
 - The last Claude usage shows right after a restart even while the API is blocked, and copied-in session logs count toward today. The plan badge follows a Claude plan change without signing in again (#99 #149).
 - The settings and phone-connect windows fit short screens (the QR shows without scrolling), and dragging a slider no longer saves on every step (#97 #253).
 - **Sync**: unchanged empty snapshots are written less often, Codex and Antigravity account ids keep other accounts' values apart, PCs in other time zones are read, and per-provider sync failures show in the status line. Claude extra-usage text received from another PC follows this PC's language (#113 #158 #344 #353).

@@ -115,7 +115,14 @@ class PushReceiver : BroadcastReceiver() {
             // Kept for the notification center (#235) even when Android notifications are off — that is when
             // the history is the only place the alert can be seen.
             NotificationHistory.record(context, message)
-            PushNotifier.show(context, message)
+            // A late, older alert stays in the history but isn't posted over a newer one under the same tag.
+            val newest = synchronized(DEDUPE_LOCK) {
+                val (post, json) = ReplaceOrder.check(state.replacedAt, message.replaceTag, message.tsMs, System.currentTimeMillis())
+                state.replacedAt = json
+                post
+            }
+            if (newest) PushNotifier.show(context, message)
+            else Log.i(TAG, "older alert ${message.replaceTag} from ${message.pcName} kept in history only")
         } else {
             Log.i(TAG, "duplicate event ${message.eventKey} from ${message.pcName}")
         }
