@@ -212,6 +212,9 @@ public class SessionMonitor
                         isLatest = stats.RateLimitAt is not { } prev || at > prev;
                         if (isLatest) stats.RateLimitAt = at;
                     }
+                    // 더 새 기록이 기준이 되면 앞 기록의 풀리는 시각은 버린다 — 새 기록에 시각이 없거나 못 읽으면 알림은 기본 문구로
+                    // 간다(앞 사건의 시각을 새 사건에 붙이지 않게, PR #368 리뷰).
+                    if (isLatest) stats.RateLimitResetAt = null;
                     // Try to extract reset time from message content
                     if (msgEl.TryGetProperty("content", out var contentEl) && contentEl.ValueKind == JsonValueKind.Array)
                     {

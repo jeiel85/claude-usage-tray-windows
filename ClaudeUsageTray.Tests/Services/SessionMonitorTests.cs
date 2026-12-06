@@ -401,6 +401,18 @@ public class SessionMonitorTests : IDisposable
         Assert.Equal(new DateTimeOffset(expected, TimeZoneInfo.Local.GetUtcOffset(expected)), stats.RateLimitResetAt);
     }
 
+    // 더 새 제한 기록에 풀리는 시각이 없으면 앞 기록의 시각을 쓰지 않는다 — 알림은 기본 문구로 간다(PR #368 리뷰).
+    [Fact]
+    public void NewerRateLimitEntryWithoutResetTime_DropsTheEarlierResetTime()
+    {
+        WriteSession("proj-a/a.jsonl", RateLimitLine(Today(9)), RateLimitLine(Today(10), "You've hit your limit"));
+
+        var stats = new SessionMonitor(_root).ScanTodayUsage();
+
+        Assert.Equal(new DateTimeOffset(Today(10).ToUniversalTime()), stats.RateLimitAt);
+        Assert.Null(stats.RateLimitResetAt);
+    }
+
     // #99: 다른 PC 에서 복사·백업 복원한 트랜스크립트는 수정 시각이 과거로 남는다(Windows 는 만든 시각만 지금으로 쓴다).
     // 오늘 기록이 들어 있으면 집계에 들어가야 한다.
     [Fact]
@@ -463,10 +475,10 @@ public class SessionMonitorTests : IDisposable
         $"\"input_tokens\":{input},\"output_tokens\":{output}," +
         $"\"cache_read_input_tokens\":{cacheRead},\"cache_creation_input_tokens\":{cacheWrite}}}}}}}";
 
-    private static string RateLimitLine(DateTime localTimestamp) =>
+    private static string RateLimitLine(DateTime localTimestamp, string text = "You've hit your limit - resets 3pm") =>
         $"{{\"type\":\"assistant\",\"timestamp\":\"{Iso(localTimestamp)}\",\"error\":\"rate_limit\",\"message\":{{\"usage\":{{" +
         $"\"input_tokens\":0,\"output_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation_input_tokens\":0}}," +
-        "\"content\":[{\"type\":\"text\",\"text\":\"You've hit your limit - resets 3pm\"}]}}";
+        $"\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}";
 
     private string WriteSession(string relativePath, params string[] lines)
     {
