@@ -3935,7 +3935,8 @@ namespace ClaudeUsageTray.ViewModels;
             ShortResetLabel = "";
             if (_lastKnownShortPercent.HasValue) _lastKnownShortPercent = 0;
             _lastKnownShortReset = "";
-            SetClaudeExtraOnlyMode(false);
+            // 추가 사용 전용 모드는 건드리지 않는다 — 다음 성공 조회가 정한다. 여기서 끄면 그 조회의 CheckThresholds 가
+            // 끝난 창의 마지막 조회에서 본 추가 사용량 임계값 돌파를 건너뛴다(그 비교는 전용 모드일 때만, 새 값 반영 전에 돈다).
             dropped = true;
         }
 
