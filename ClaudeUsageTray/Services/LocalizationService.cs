@@ -1122,14 +1122,14 @@ public static class Loc
         _ => "This account's OAuth token lacks permission for the usage API — 5h/7d gauges will not appear, but local token aggregation continues to work."
     };
 
-    // 403 + "currently not allowed" 패턴: 일시적 차단 (신규 계정 검증/조직 OAuth API 미활성)
+    // 403 + "currently not allowed" 패턴: 일시적 차단 (신규 계정 검증/조직 OAuth API 미활성, 구독 결제 실패 — #372 실측)
     // — 영구 차단 아니라 24시간 내 자동 해소될 가능성 높다는 뉘앙스 전달
     public static string ApiOAuthNotAllowedNote => Lang switch
     {
-        "ko" => "조직(Organization) OAuth API 가 아직 활성화되지 않았습니다 — 신규 계정/플랜 검증 진행 중일 수 있습니다. 24시간 후에도 동일하면 워크스페이스 설정 또는 Anthropic 지원 문의를 권장합니다. (로컬 토큰 집계는 정상)",
-        "zh" => "组织 OAuth API 尚未激活 — 可能是新账号/订阅验证进行中。如 24 小时后仍未恢复，建议检查工作区设置或联系 Anthropic 支持。（本地用量统计正常）",
-        "ja" => "組織の OAuth API が未有効化です — 新規アカウント/プラン認証中の可能性があります。24時間経っても解消されない場合はワークスペース設定または Anthropic サポートへ。（ローカル使用量集計は正常）",
-        _ => "OAuth API for this organization isn't active yet — likely a new-account or plan-verification gate. If it persists past 24 hours, check workspace settings or contact Anthropic support. (Local token aggregation continues to work.)"
+        "ko" => "조직(Organization) OAuth API 가 아직 활성화되지 않았습니다 — 구독 결제가 확인되지 않았거나 신규 계정/플랜 검증 중일 수 있습니다. 결제를 고쳤다면 새로고침을 눌러 보세요. 24시간 후에도 동일하면 워크스페이스 설정 또는 Anthropic 지원 문의를 권장합니다. (로컬 토큰 집계는 정상)",
+        "zh" => "组织 OAuth API 尚未激活 — 可能是订阅付款未确认，或新账号/订阅验证进行中。如已处理付款，请点击刷新。如 24 小时后仍未恢复，建议检查工作区设置或联系 Anthropic 支持。（本地用量统计正常）",
+        "ja" => "組織の OAuth API が未有効化です — サブスクリプションの支払いが未確認か、新規アカウント/プラン認証中の可能性があります。支払いを修正した場合は更新ボタンを押してください。24時間経っても解消されない場合はワークスペース設定または Anthropic サポートへ。（ローカル使用量集計は正常）",
+        _ => "OAuth API for this organization isn't active yet — the subscription payment may not have gone through, or a new-account or plan-verification gate is pending. If you fixed the payment, press refresh. If it persists past 24 hours, check workspace settings or contact Anthropic support. (Local token aggregation continues to work.)"
     };
 
     // 403 + "currently not allowed" 가 24h 이상 지속 — 신규 계정 유예 시간을 넘어섰으니
@@ -1137,10 +1137,10 @@ public static class Loc
     // {elapsedLabel} = 첫 감지 이후 경과 시간 라벨 (예: "27시간", "2일")
     public static string ApiOAuthNotAllowedEscalatedNote(string elapsedLabel) => Lang switch
     {
-        "ko" => $"조직(Organization) OAuth API 미활성 상태가 {elapsedLabel}째 지속 중입니다 — 신규 계정 유예 시간을 넘어섰으니 console.anthropic.com 에서 워크스페이스 설정을 확인하거나 Anthropic 지원에 문의하세요. (로컬 토큰 집계는 정상)",
-        "zh" => $"组织 OAuth API 未激活已持续 {elapsedLabel} — 已超过新账号宽限期，请到 console.anthropic.com 检查工作区设置或联系 Anthropic 支持。（本地用量统计正常）",
-        "ja" => $"組織 OAuth API 未有効化の状態が {elapsedLabel} 続いています — 新規アカウントの猶予を超過しているため console.anthropic.com でワークスペース設定を確認するか Anthropic サポートへご連絡ください。（ローカル使用量集計は正常）",
-        _ => $"Organization OAuth API has been inactive for {elapsedLabel} — past the new-account grace window. Review your workspace settings at console.anthropic.com or contact Anthropic support. (Local token aggregation continues to work.)"
+        "ko" => $"조직(Organization) OAuth API 미활성 상태가 {elapsedLabel}째 지속 중입니다 — claude.ai 에서 구독 결제 상태를, console.anthropic.com 에서 워크스페이스 설정을 확인하거나 Anthropic 지원에 문의하세요. (로컬 토큰 집계는 정상)",
+        "zh" => $"组织 OAuth API 未激活已持续 {elapsedLabel} — 请在 claude.ai 检查订阅付款状态，在 console.anthropic.com 检查工作区设置，或联系 Anthropic 支持。（本地用量统计正常）",
+        "ja" => $"組織 OAuth API 未有効化の状態が {elapsedLabel} 続いています — claude.ai でサブスクリプションの支払い状況を、console.anthropic.com でワークスペース設定を確認するか、Anthropic サポートへご連絡ください。（ローカル使用量集計は正常）",
+        _ => $"Organization OAuth API has been inactive for {elapsedLabel} — check your subscription payment on claude.ai and your workspace settings at console.anthropic.com, or contact Anthropic support. (Local token aggregation continues to work.)"
     };
 
     // 경과 시간 라벨 — "27시간" / "2일" 식으로 자연스러운 단위

@@ -29,7 +29,7 @@ public class MainViewModelIntegrationTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private MainViewModel CreateViewModel(UsageSyncService? usageSyncOverride = null)
+    private MainViewModel CreateViewModel(UsageSyncService? usageSyncOverride = null, UsageApiService? apiOverride = null)
     {
         if (System.Windows.Application.Current == null)
             new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
@@ -37,7 +37,7 @@ public class MainViewModelIntegrationTests : IDisposable
         var settingsService = new SettingsService(Path.Combine(_dir, "claude-usage-tray.json"));
         // 없는 자격 파일 — 로그인 전 PC 와 같은 상태(CI 와 같다)로 돌고, 토큰 갱신·저장이 일어나지 않는다.
         var credService = new CredentialService(Path.Combine(_dir, ".credentials.json"));
-        var apiService = new UsageApiService(credService);
+        var apiService = apiOverride ?? new UsageApiService(credService);
         var sessionMonitor = new SessionMonitor();
         var codexMonitor = new CodexUsageMonitor();
         var openCodeMonitor = new OpenCodeUsageMonitor();
@@ -778,6 +778,115 @@ public class MainViewModelIntegrationTests : IDisposable
                 vm.Dispose();
             }
         });
+    }
+
+    /// <summary>
+    /// API 가 막혀 마지막으로 받은 값을 그대로 보이는 동안 그 창의 리셋 시각이 지나면, 끝난 창의 % 를 지금 창처럼 남기지 않고
+    /// 0% 로 내린다(#372 — 12:20 초기화 뒤에도 5시간 50% 가 남았다). 7일 창은 자기 리셋 전까지 그대로.
+    /// </summary>
+    [Fact]
+    public async Task EndedClaudeWindow_DropsToZero_InsteadOfKeepingTheOldPercent()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                var now = DateTimeOffset.Now;
+                var snapshot = SyncedClaude("this-pc");
+                snapshot.Quota!.ShortUsagePercent = 0.5;
+                snapshot.Quota.ShortResetAt = now.AddMinutes(5);
+                snapshot.Quota.LongUsagePercent = 0.43;
+                snapshot.Quota.LongResetAt = now.AddDays(3);
+                vm.ApplySyncedClaudeQuota(snapshot);
+                vm.TrayDisplayMode = UsageProviderKind.Claude;
+                vm.TrayUsagePercent = 0.5; // 직전 새로고침이 그려 둔 트레이 아이콘 비율
+
+                vm.DropEndedClaudeWindows(now.AddMinutes(4));
+                Assert.Equal(0.5, vm.ClaudeVm.ShortPercent, 6);
+                Assert.NotEqual("", vm.ClaudeVm.ShortReset);
+
+                vm.DropEndedClaudeWindows(now.AddMinutes(6));
+                Assert.Equal(0, vm.ClaudeVm.ShortPercent);
+                Assert.Equal("", vm.ClaudeVm.ShortReset);
+                Assert.Equal(0.0.ToString("P0"), vm.ClaudeVm.ShortPercentLabel);
+                Assert.Equal(0, vm.ShortUsagePercent);
+                Assert.Equal(0, vm.TrayUsagePercent); // 매초 타이머 경로에서도 트레이 아이콘이 따라온다(PR #373 리뷰)
+                Assert.Equal(0.43, vm.ClaudeVm.LongPercent, 6);
+                Assert.NotEqual("", vm.ClaudeVm.LongReset);
+
+                vm.DropEndedClaudeWindows(now.AddDays(4));
+                Assert.Equal(0, vm.ClaudeVm.LongPercent);
+                Assert.Equal("", vm.ClaudeVm.LongReset);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+    }
+
+    /// <summary>
+    /// 403 permission_error 뒤 앱은 90분 동안 묻지 않는다. 주기 새로고침은 그대로 쉬지만, 사용자가 누른 새로고침은 결제·설정을
+    /// 고친 직후일 수 있으니 바로 한 번 묻는다(#372).
+    /// </summary>
+    [Fact]
+    public async Task ManualRefresh_SkipsThePermissionDeniedCooldown()
+    {
+        var requests = 0;
+        var http = new System.Net.Http.HttpClient(new StubHandler(_ =>
+        {
+            Interlocked.Increment(ref requests);
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+            {
+                Content = new System.Net.Http.StringContent(
+                    """{"type":"error","error":{"type":"permission_error","message":"OAuth authentication is currently not allowed for this organization."}}"""),
+            };
+        }));
+        var api = new UsageApiService(() => Task.FromResult<string?>("token"), http);
+
+        await WpfTestHost.RunAsync(async () =>
+        {
+            var vm = CreateViewModel(apiOverride: api);
+            try
+            {
+                await vm.RefreshAsync();
+                Assert.Equal(1, requests);
+
+                await vm.RefreshAsync();
+                Assert.Equal(1, requests); // 쿨다운 중 — 주기 새로고침은 묻지 않는다
+
+                await vm.RefreshNowAsync();
+                Assert.Equal(2, requests);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+    }
+
+    private sealed class StubHandler(Func<System.Net.Http.HttpRequestMessage, System.Net.Http.HttpResponseMessage> respond)
+        : System.Net.Http.HttpMessageHandler
+    {
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(
+            System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
+    }
+
+    // 403 이 처음 보인 시각 추정(#372): 이 계정이 마지막으로 성공한 시각보다 이를 수 없다 — 구독 결제가 끊겨 막힌 오래 쓴
+    // 사용자가 히스토리 첫날(90일 전)부터 막혀 있던 것으로 나오지 않게. 성공 기록이 없으면 예전 규칙(히스토리 24h+ 전 첫날).
+    [Fact]
+    public void OAuthNotAllowedFirstSeen_IsNeverBeforeTheLastSuccess()
+    {
+        var now = new DateTime(2026, 12, 7, 4, 0, 0, DateTimeKind.Utc);
+        var historyStart = now.AddDays(-90);
+
+        Assert.Equal(now.AddHours(-1), MainViewModel.EstimateOAuthNotAllowedFirstSeenUtc(now, now.AddHours(-1), historyStart));
+        Assert.Equal(historyStart, MainViewModel.EstimateOAuthNotAllowedFirstSeenUtc(now, null, historyStart));
+        Assert.Equal(now, MainViewModel.EstimateOAuthNotAllowedFirstSeenUtc(now, null, now.AddHours(-3)));
+        Assert.Equal(now, MainViewModel.EstimateOAuthNotAllowedFirstSeenUtc(now, null, null));
+        Assert.Equal(now, MainViewModel.EstimateOAuthNotAllowedFirstSeenUtc(now, now.AddMinutes(5), historyStart)); // 시계 어긋남
     }
 
     private static UsageSyncSnapshot SyncedClaude(string deviceName, params UsageSyncAdditionalQuota[] modelLimits) => new()

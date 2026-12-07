@@ -122,6 +122,18 @@ public class LastClaudeQuotaCacheTests : IDisposable
         Assert.True(last - loaded!.ObservedAtUtc < LastClaudeQuotaCache.ObservedAtRefreshInterval);
     }
 
+    // 403 첫 감지 시각의 하한(#372) — 창이 지났거나 LastResortMaxAge 를 넘겨 게이지에 쓰지 않는 값이어도 성공 시각은 읽는다.
+    [Fact]
+    public void LastObservedAt_IsReadEvenWhenTheQuotaIsNoLongerUsable()
+    {
+        new LastClaudeQuotaCache(CachePath).Save("org-a", Quota(shortResetHours: 1), _now);
+
+        var cache = new LastClaudeQuotaCache(CachePath);
+        Assert.Null(cache.TryLoad("org-a", _now.AddDays(3)));
+        Assert.Equal(_now, cache.TryGetLastObservedAtUtc("org-a"));
+        Assert.Null(cache.TryGetLastObservedAtUtc("org-b"));
+    }
+
     [Fact]
     public void BrokenFile_IsIgnored()
     {

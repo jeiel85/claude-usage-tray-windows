@@ -3,6 +3,26 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.79.1] - 2026-12-07
+
+<!-- ko -->
+Claude 5시간 게이지가 초기화 뒤에도 지난 창의 %에 멈춰 있던 문제를 고쳤습니다.
+
+### 수정
+- 사용량 조회가 막혀(구독 결제 실패 등으로 403) 마지막으로 받은 값을 보이는 동안 5시간·7일 창의 초기화 시각이 지나면, 끝난 창의 사용률(예: 50%)이 그대로 남던 문제 — 이제 새 값을 받기 전까지 0% 로 내리고 초기화 시각을 비웁니다(Codex 와 같은 규칙) (#372).
+- 팝업·트레이 메뉴의 새로고침이 403 권한 오류 뒤 90분 대기를 건너뛰지 못해, 결제를 고친 뒤 눌러도 바뀌지 않던 문제 — 이제 바로 다시 확인합니다. 429 대기 시간은 그대로 지킵니다 (#372).
+- 403 이 처음 보인 시각을 모를 때 히스토리 첫날로 잡아 "90일째 지속" 이라고 하던 문제 — 이 계정이 마지막으로 성공한 시각보다 이르게 잡지 않습니다. 안내 문구에 구독 결제 상태도 원인 후보로 넣었습니다 (#372).
+<!-- /ko -->
+
+<!-- en -->
+Fixed the Claude 5-hour gauge staying at the previous window's percentage after it reset.
+
+### Fixed
+- While usage could not be fetched (403, e.g. after a failed subscription payment) and the last received values were shown, a 5-hour or 7-day window whose reset time had passed kept its old percentage (e.g. 50%). It now drops to 0% with no reset time until new values arrive, the same rule Codex uses (#372).
+- Refresh in the popup and tray menu could not skip the 90-minute wait after a 403 permission error, so pressing it after fixing the payment changed nothing. It now checks again right away; the 429 wait is still honored (#372).
+- When the first 403 time was unknown it was estimated from the first history day, showing "inactive for 90 days". It is never earlier than this account's last successful fetch, and the notice now also names the subscription payment as a possible cause (#372).
+<!-- /en -->
+
 ## [1.79.0] - 2026-12-06
 
 <!-- ko -->
