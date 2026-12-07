@@ -799,6 +799,8 @@ public class MainViewModelIntegrationTests : IDisposable
                 snapshot.Quota.LongUsagePercent = 0.43;
                 snapshot.Quota.LongResetAt = now.AddDays(3);
                 vm.ApplySyncedClaudeQuota(snapshot);
+                vm.TrayDisplayMode = UsageProviderKind.Claude;
+                vm.TrayUsagePercent = 0.5; // 직전 새로고침이 그려 둔 트레이 아이콘 비율
 
                 vm.DropEndedClaudeWindows(now.AddMinutes(4));
                 Assert.Equal(0.5, vm.ClaudeVm.ShortPercent, 6);
@@ -809,6 +811,7 @@ public class MainViewModelIntegrationTests : IDisposable
                 Assert.Equal("", vm.ClaudeVm.ShortReset);
                 Assert.Equal(0.0.ToString("P0"), vm.ClaudeVm.ShortPercentLabel);
                 Assert.Equal(0, vm.ShortUsagePercent);
+                Assert.Equal(0, vm.TrayUsagePercent); // 매초 타이머 경로에서도 트레이 아이콘이 따라온다(PR #373 리뷰)
                 Assert.Equal(0.43, vm.ClaudeVm.LongPercent, 6);
                 Assert.NotEqual("", vm.ClaudeVm.LongReset);
 

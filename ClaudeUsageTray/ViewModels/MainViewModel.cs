@@ -3919,9 +3919,11 @@ namespace ClaudeUsageTray.ViewModels;
     /// API 가 막혀(403 쿨다운 등) 이 실행에서 마지막으로 성공한 값을 그대로 두면, 끝난 창의 사용률이 지금 창처럼 보인다 —
     /// 디스크 캐시·동기화 최후 폴백·모델 한도 행은 이미 끝난 창을 거른다. 원본 리셋 시각과 <c>_prevShortPercent</c> 는
     /// 그대로 둔다: 다음 성공 때 초기화 알림이 끝난 창의 리셋 시각을 사건 식별자로 쓴다(#175).
+    /// 매초 타이머에서도 불리므로 내린 뒤 트레이 아이콘 비율·상태 문구(<see cref="UpdateOverallStatus"/>)도 다시 만든다(PR #373 리뷰).
     /// </summary>
     internal void DropEndedClaudeWindows(DateTimeOffset now)
     {
+        var dropped = false;
         if (_rawClaudeShortResetAt is { } shortReset && shortReset <= now && _droppedClaudeShortResetAt != shortReset)
         {
             _droppedClaudeShortResetAt = shortReset;
@@ -3934,7 +3936,7 @@ namespace ClaudeUsageTray.ViewModels;
             if (_lastKnownShortPercent.HasValue) _lastKnownShortPercent = 0;
             _lastKnownShortReset = "";
             SetClaudeExtraOnlyMode(false);
-            StatusText = $"{ClaudeVm.ShortPercent:P0} used";
+            dropped = true;
         }
 
         if (_rawClaudeLongResetAt is { } longReset && longReset <= now && _droppedClaudeLongResetAt != longReset)
@@ -3948,7 +3950,10 @@ namespace ClaudeUsageTray.ViewModels;
             LongResetLabel = "";
             if (_lastKnownLongPercent.HasValue) _lastKnownLongPercent = 0;
             _lastKnownLongReset = "";
+            dropped = true;
         }
+
+        if (dropped) UpdateOverallStatus();
     }
 
     /// <summary>
