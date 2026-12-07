@@ -3,6 +3,22 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.79.2] - 2026-12-07
+
+<!-- ko -->
+앱 아이콘을 새로 그렸습니다(PC·휴대폰).
+
+### 개선
+- **새 앱 아이콘**: 막대 셋이던 아이콘을 보라색 사용량 다이얼과 호박색 바늘로 다시 그렸습니다(디자인: Codex). PC 실행 파일·바로 가기 아이콘은 작은 크기(16·32px)에서도 알아보도록 단순판을 따로 두었고, 휴대폰은 원·둥근 사각 등 런처 모양 어디서나 잘리지 않으며 Android 13 이상의 테마 아이콘(단색)도 지원합니다. 트레이의 사용량 게이지 아이콘은 그대로입니다 (#374).
+<!-- /ko -->
+
+<!-- en -->
+New app icon (PC and phone).
+
+### Improved
+- **New app icon**: the three-bar icon is redrawn as a violet usage dial with an amber pointer (design: Codex). The PC executable and shortcut icon has a simplified version that stays readable at 16 and 32 px; on the phone it fits every launcher mask (circle, rounded square…) and supports Android 13+ themed (monochrome) icons. The tray usage-gauge icon is unchanged (#374).
+<!-- /en -->
+
 ## [1.79.1] - 2026-12-07
 
 <!-- ko -->
