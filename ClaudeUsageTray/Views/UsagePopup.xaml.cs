@@ -386,7 +386,7 @@ public partial class UsagePopup : Window, IDisposable
     private async void RefreshBtn_Click(object sender, RoutedEventArgs e)
     {
         if (sender is System.Windows.Controls.Button btn) btn.IsEnabled = false;
-        await _vm.RefreshAsync();
+        await _vm.RefreshNowAsync();
         if (sender is System.Windows.Controls.Button b) b.IsEnabled = true;
     }
 

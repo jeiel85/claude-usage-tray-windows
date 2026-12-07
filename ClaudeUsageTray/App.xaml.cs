@@ -142,7 +142,7 @@ public partial class App : Application
         contextMenu.Items.Add(new ToolStripSeparator());
 
         var refreshItem = new ToolStripMenuItem("Refresh");
-        refreshItem.Click += async (_, _) => await _vm.RefreshAsync();
+        refreshItem.Click += async (_, _) => await _vm.RefreshNowAsync();
         contextMenu.Items.Add(refreshItem);
         contextMenu.Items.Add(new ToolStripSeparator());
 

@@ -486,6 +486,9 @@ namespace ClaudeUsageTray.ViewModels;
     // 절대 시각 토글 시 재포맷 위해 raw DateTimeOffset 보관 — API 재호출 없이 즉시 라벨 갱신
     private DateTimeOffset? _rawClaudeShortResetAt;
     private DateTimeOffset? _rawClaudeLongResetAt;
+    // 이미 0% 로 내린 끝난 창의 리셋 시각(#372) — 매초 같은 창을 다시 내리지 않게.
+    private DateTimeOffset? _droppedClaudeShortResetAt;
+    private DateTimeOffset? _droppedClaudeLongResetAt;
     private DateTimeOffset? _rawCodexShortResetAt;
     private bool _rawCodexShortResetEstimated;
     private DateTimeOffset? _rawCodexLongResetAt;
@@ -1899,6 +1902,21 @@ namespace ClaudeUsageTray.ViewModels;
     /// 돌아오는 것은 그 마지막 실행이 끝났을 때다.
     /// </summary>
     public Task RefreshAsync() => _refresh.RunAsync();
+
+    /// <summary>
+    /// 사용자가 누른 새로고침(팝업 버튼·트레이 메뉴). 403 권한 오류 뒤의 90분 쿨다운은 건너뛰고 바로 한 번 묻는다(#372) —
+    /// 구독 결제·조직 설정을 고친 직후 누르는 버튼이라, 쿨다운이 끝날 때까지 옛 값이 남아 있으면 안 된다.
+    /// 429 의 Retry-After 는 서버가 정한 값이라 그대로 지킨다.
+    /// </summary>
+    public Task RefreshNowAsync()
+    {
+        if (IsPermissionDeniedError(_api.LastError))
+            _apiRetryAfter = DateTimeOffset.MinValue;
+        return RefreshAsync();
+    }
+
+    private static bool IsPermissionDeniedError(string? lastError) =>
+        lastError != null && lastError.Contains("HTTP 403") && lastError.Contains("permission_error");
 
     private async Task RefreshOnceAsync()
     {
@@ -3331,9 +3349,7 @@ namespace ClaudeUsageTray.ViewModels;
                     // 403 permission_error: 두 가지 케이스로 세분
                     //   (a) "currently not allowed for this organization" — 신규 계정 검증/조직 OAuth 미활성 (일시적, 24h내 자동 해소 가능성)
                     //   (b) 그 외 permission_error — 영구적 권한 부족 (워크스페이스 설정 필요 등)
-                    bool isPermissionDenied = _api.LastError != null
-                        && _api.LastError.Contains("HTTP 403")
-                        && _api.LastError.Contains("permission_error");
+                    bool isPermissionDenied = IsPermissionDeniedError(_api.LastError);
 
                     bool isOAuthNotAllowed = isPermissionDenied
                         && _api.LastError!.Contains("currently not allowed");
@@ -3406,8 +3422,11 @@ namespace ClaudeUsageTray.ViewModels;
                     }
                 }
 
-                // 사용량·리셋 시각 반영 직후 시간 진행률(마커/초과 폭)을 함께 갱신 — 성공·캐시 폴백 모두 커버
-                RecomputeClaudeTimeProgress(DateTimeOffset.Now);
+                // 사용량·리셋 시각 반영 직후 시간 진행률(마커/초과 폭)을 함께 갱신 — 성공·캐시 폴백 모두 커버.
+                // 마지막 성공 값을 그대로 둔 경우 그 창이 이미 끝났을 수 있다(#372) — 먼저 내린다.
+                var refreshedAt = DateTimeOffset.Now;
+                DropEndedClaudeWindows(refreshedAt);
+                RecomputeClaudeTimeProgress(refreshedAt);
             });
         }
         catch (Exception ex)
@@ -3458,7 +3477,11 @@ namespace ClaudeUsageTray.ViewModels;
         DateTime firstSeen;
         if (_settingsService.Load().OAuthNotAllowedFirstSeenUtc is DateTime existing)
         {
-            firstSeen = existing;
+            // 이전 버전이 히스토리 첫날로 추정해 둔 값도 마지막 성공 시각보다 이를 수 없다(#372).
+            firstSeen = _lastClaudeQuota.TryGetLastObservedAtUtc(CurrentClaudeOrgUuid())?.UtcDateTime is { } lastSuccess
+                        && lastSuccess > existing && lastSuccess < nowUtc
+                ? lastSuccess
+                : existing;
         }
         else
         {
@@ -3482,27 +3505,24 @@ namespace ClaudeUsageTray.ViewModels;
         return Loc.ApiOAuthNotAllowedNote;
     }
 
-    // history 에서 가장 오래된 사용 기록 시점을 찾아 24h+ 전이면 그 시점을 반환.
-    // history 가 비어있거나 모든 기록이 24h 이내면 nowUtc 반환 (=신규 사용자).
-    // history Date 는 "yyyy-MM-dd" UTC 기준 — 자정으로 환산해 보수적으로 추정.
+    // 403 이 처음 보인 시각을 모를 때 추정한다. 이 계정이 마지막으로 조회에 성공한 시각이 남아 있으면 막힌 것은 그 뒤다(#372) —
+    // 구독 결제가 끊겨 막힌 오래된 사용자를 히스토리 첫날부터 막혀 있던 것으로 보면 "90일째" 가 된다.
+    // 성공 기록이 없으면 history 의 가장 오래된 사용 기록이 24h+ 전일 때 그 시점(처음부터 막혀 있던 사용자), 아니면 nowUtc.
     private DateTime EstimateOAuthNotAllowedFirstSeenUtc(DateTime nowUtc)
     {
+        var orgUuid = CurrentClaudeOrgUuid();
+        DateTime? earliestHistoryUtc = null;
         try
         {
-            var orgUuid = CurrentClaudeOrgUuid();
             var entries = _history.GetLast(UsageProviderKind.Claude, orgUuid, AppConstants.HistoryRetentionDays);
-            if (entries.Count == 0) return nowUtc;
-
-            var earliestStr = entries.Min(s => s.Date);
-            if (string.IsNullOrEmpty(earliestStr)) return nowUtc;
-
-            if (DateTime.TryParseExact(earliestStr, "yyyy-MM-dd",
+            var earliestStr = entries.Count == 0 ? null : entries.Min(s => s.Date);
+            // history Date 는 "yyyy-MM-dd" — 자정 UTC 로 환산해 보수적으로 추정.
+            if (!string.IsNullOrEmpty(earliestStr) && DateTime.TryParseExact(earliestStr, "yyyy-MM-dd",
                 System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
                 out var earliestUtc))
             {
-                // 자정 UTC 로 잡혀있어 충분히 보수적. 24h 이상 전이어야 즉시 에스컬레이션.
-                if (earliestUtc <= nowUtc.AddHours(-24)) return earliestUtc;
+                earliestHistoryUtc = earliestUtc;
             }
         }
         catch (Exception ex)
@@ -3512,6 +3532,16 @@ namespace ClaudeUsageTray.ViewModels;
 #endif
             GC.KeepAlive(ex);
         }
+        var lastSuccessUtc = _lastClaudeQuota.TryGetLastObservedAtUtc(orgUuid)?.UtcDateTime;
+        return EstimateOAuthNotAllowedFirstSeenUtc(nowUtc, lastSuccessUtc, earliestHistoryUtc);
+    }
+
+    internal static DateTime EstimateOAuthNotAllowedFirstSeenUtc(DateTime nowUtc, DateTime? lastSuccessUtc, DateTime? earliestHistoryUtc)
+    {
+        if (lastSuccessUtc is { } lastSuccess)
+            return lastSuccess < nowUtc ? lastSuccess : nowUtc;
+        if (earliestHistoryUtc is { } earliest && earliest <= nowUtc.AddHours(-24))
+            return earliest;
         return nowUtc;
     }
 
@@ -3855,6 +3885,7 @@ namespace ClaudeUsageTray.ViewModels;
             CodexLongReset = FormatResetLabel(_rawCodexLongResetAt);
 
         // 시간 진행률은 리셋 시각만 있으면 매 순간 계산 가능 — 매초 갱신해 막대가 부드럽게 흐르게 한다.
+        DropEndedClaudeWindows(now);
         RecomputeClaudeTimeProgress(now);
         ClaudeVm.UpdateModelLimitTimeProgress(now, ShowAbsoluteResetTime);
         ClaudeVm.UpdateConsoleCreditsTimeProgress(now);
@@ -3881,6 +3912,43 @@ namespace ClaudeUsageTray.ViewModels;
     private void UpdateCodexAdditionalTimeProgress(DateTimeOffset now)
     {
         UpdateCodexAdditionalRows(now);
+    }
+
+    /// <summary>
+    /// 리셋 시각이 지난 Claude 5시간·7일 창은 새 값을 받기 전까지 0% 로 내린다(#372, Codex <c>DropExpiredWindows</c> 와 같은 규칙).
+    /// API 가 막혀(403 쿨다운 등) 이 실행에서 마지막으로 성공한 값을 그대로 두면, 끝난 창의 사용률이 지금 창처럼 보인다 —
+    /// 디스크 캐시·동기화 최후 폴백·모델 한도 행은 이미 끝난 창을 거른다. 원본 리셋 시각과 <c>_prevShortPercent</c> 는
+    /// 그대로 둔다: 다음 성공 때 초기화 알림이 끝난 창의 리셋 시각을 사건 식별자로 쓴다(#175).
+    /// </summary>
+    internal void DropEndedClaudeWindows(DateTimeOffset now)
+    {
+        if (_rawClaudeShortResetAt is { } shortReset && shortReset <= now && _droppedClaudeShortResetAt != shortReset)
+        {
+            _droppedClaudeShortResetAt = shortReset;
+            ClaudeVm.ShortPercent = 0;
+            ClaudeVm.ShortReset = "";
+            ClaudeVm.ShortSummary = Loc.UsageSummary(0);
+            ClaudeVm.ShortDepletion = "";
+            ShortUsagePercent = 0;
+            ShortResetLabel = "";
+            if (_lastKnownShortPercent.HasValue) _lastKnownShortPercent = 0;
+            _lastKnownShortReset = "";
+            SetClaudeExtraOnlyMode(false);
+            StatusText = $"{ClaudeVm.ShortPercent:P0} used";
+        }
+
+        if (_rawClaudeLongResetAt is { } longReset && longReset <= now && _droppedClaudeLongResetAt != longReset)
+        {
+            _droppedClaudeLongResetAt = longReset;
+            ClaudeVm.LongPercent = 0;
+            ClaudeVm.LongReset = "";
+            ClaudeVm.LongSummary = Loc.UsageSummary(0);
+            ClaudeVm.LongDepletion = "";
+            LongUsagePercent = 0;
+            LongResetLabel = "";
+            if (_lastKnownLongPercent.HasValue) _lastKnownLongPercent = 0;
+            _lastKnownLongReset = "";
+        }
     }
 
     /// <summary>

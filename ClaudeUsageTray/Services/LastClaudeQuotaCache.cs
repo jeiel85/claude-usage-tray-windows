@@ -75,6 +75,20 @@ public sealed class LastClaudeQuotaCache
     /// <summary>같은 계정의 아직 유효한 마지막 값. 없거나 오래됐거나 창이 지났으면 null.</summary>
     public UsageSyncSnapshot? TryLoad(string? accountKey, DateTimeOffset now)
     {
+        var snapshot = ReadForAccount(accountKey);
+        if (snapshot is null) return null;
+        if (now - snapshot.ObservedAtUtc > UsageSyncService.LastResortMaxAge) return null;
+        return UsageSyncService.IsQuotaWindowStillActive(snapshot, now) ? snapshot : null;
+    }
+
+    /// <summary>
+    /// 같은 계정이 마지막으로 조회에 성공한 시각(나이·창과 무관). 403 이 처음 보인 시각을 모를 때 그 하한으로 쓴다(#372).
+    /// 같은 내용은 <see cref="ObservedAtRefreshInterval"/> 마다만 다시 쓰므로 실제 마지막 성공보다 그만큼 이를 수 있다.
+    /// </summary>
+    public DateTimeOffset? TryGetLastObservedAtUtc(string? accountKey) => ReadForAccount(accountKey)?.ObservedAtUtc;
+
+    private UsageSyncSnapshot? ReadForAccount(string? accountKey)
+    {
         UsageSyncSnapshot? snapshot;
         try
         {
@@ -89,8 +103,6 @@ public sealed class LastClaudeQuotaCache
         }
 
         if (snapshot is null) return null;
-        if (snapshot.AccountHash != UsageSyncService.BuildAccountHash(UsageProviderKind.Claude, accountKey)) return null;
-        if (now - snapshot.ObservedAtUtc > UsageSyncService.LastResortMaxAge) return null;
-        return UsageSyncService.IsQuotaWindowStillActive(snapshot, now) ? snapshot : null;
+        return snapshot.AccountHash == UsageSyncService.BuildAccountHash(UsageProviderKind.Claude, accountKey) ? snapshot : null;
     }
 }
