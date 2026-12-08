@@ -62,6 +62,7 @@
 | LAN 1 + Tailscale 2 + Cloudflare | 버전 20 | 버전 14 |
 | LAN 2 + Tailscale 2 + Cloudflare | 버전 23 | 버전 15 |
 | LAN 2 + Tailscale 2 + 이름 있는 터널 | 버전 22 | 버전 14 |
+| LAN 2 + Tailscale 2 (Cloudflare 경로 제거 뒤 가장 촘촘한 경우, #379 · 기본이 아닌 포트) | 버전 21 | 버전 14 |
 
 **호환 조건.** QR 은 PC 가 만들고 휴대폰(또는 다른 PC)이 읽는다. 이미 설치된 휴대폰 앱은 `cu: 1` 만 읽으므로, PC 가 바로 `cu: 2` 를 내면 옛 앱이 QR 을 "이 앱 코드가 아님"으로 버린다.
 
@@ -70,3 +71,18 @@
 **결정.** A. 형식은 `docs/MOBILE_PROTOCOL.md` "압축 오퍼", 픽스처 `docs/mobile-protocol/pairing-*.v2.*`. 담을 수 없는 오퍼(LAN 인증서가 여럿 등)는 `PairingLink.BuildCompact` 가 `cu: 1` 로 낸다. `expiresAt` 초 단위 자르기는 두 형식 모두에 지금 적용했다(읽는 쪽은 초만 쓴다).
 
 **전환 조건.** PC 가 QR 을 `BuildCompact` 로 바꾸는 것은 v1.78.0 이상 휴대폰 앱이 Play·GitHub 양쪽에 나간 뒤, 페어링 화면의 "앱을 업데이트하세요" 안내(옛 앱이 QR 을 못 읽을 때)를 함께 넣는 별도 변경으로 한다. 그 전까지 `BuildCompact` 는 테스트와 이 기록에서만 쓴다.
+
+## D-4. 밖에서는 Tailscale 로만 연결한다 — Cloudflare Tunnel 경로 제거 (2026-12-08, #379, v1.80.0)
+
+**문제.** 휴대폰·PC 동기화의 외부 경로는 Tailscale 과 Cloudflare Tunnel(#225, v1.54.0) 두 가지였다. Cloudflare 경로는
+- 터널 주소를 아는 누구나 인증 없는 `/api/v1/pair` 에 닿는 인터넷 노출면을 만들었다(코드 128bit·실패 잠금으로 막았지만 면 자체가 생김).
+- TLS 가 Cloudflare 엣지에서 끝나 사용량 데이터와 Bearer 토큰이 Cloudflare 에서 평문이 된다.
+- 기본값인 Quick Tunnel 은 PC 앱을 다시 켤 때마다 주소가 바뀌고, Cloudflare 도 테스트용·가용성 무보장으로 안내한다. 알림이 꺼진 휴대폰과 PC 동기화 상대는 그때마다 다시 연결해야 했다.
+- `cloudflared` 하위 프로세스·재시작 백오프·winget 설치·토큰 보관 같은 유지 부담이 있었다.
+
+**선택지.** A. 경로 제거, 밖에서는 Tailscale 만(채택). B. 기본 꺼짐으로 유지(현행) — 켠 사람에게는 위 문제가 그대로 남고 코드·문구 유지비도 남는다. C. 이름 있는 터널만 남김 — 주소 문제는 없어지지만 노출면·엣지 평문은 그대로다.
+
+**결정.** A. 같은 Wi-Fi(LAN) 경로는 그대로 둔다. 잃는 것: Tailscale 없이 밖에서 보는 방법(Android 는 VPN 을 하나만 켤 수 있어 다른 VPN 을 쓰는 사람은 밖에서 연결할 수 없다). 알림(푸시)은 연결 경로와 무관해 영향이 없다.
+
+**호환.** 전송 값 `cloudflare`·압축 약자 `c` 는 예약(재사용 금지). 옛 PC 가 보내거나 예전에 저장한 그 경로는 PC(`PeerSyncClient.Order`·`IsValidEndpoint`)와 휴대폰(`Endpoint.parse`) 모두 모르는 전송으로 건너뛴다. 설정의 터널 키 네 개(DPAPI 토큰 포함)는 `NotificationSettings.MigrateRemovedCloudflare` 가 읽을 때 지우고, LAN·Tailscale 을 모두 끈 채 터널만 쓰던 PC 는 Tailscale 을 켠다(인터넷보다 좁은 범위라 사용자가 연 범위를 넓히지 않음). PC 가 새 버전으로 다시 시작하면 경로 갱신 푸시가 알림을 켠 휴대폰에 현재 경로(LAN·Tailscale)를 한 번 보낸다.
+

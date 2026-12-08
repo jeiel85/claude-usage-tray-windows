@@ -744,7 +744,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
       </ol>
       <ul class="mfeat">
         <li><svg class="ico"><use href="#i-user"/></svg><div><b data-i18n="mf1b">계정 단위로 묶기</b><span data-i18n="mf1">PC 3대, 계정 2개면 카드 2장.</span></div></li>
-        <li><svg class="ico"><use href="#i-wifi"/></svg><div><b data-i18n="mf2b">밖에서도 연결</b><span data-i18n="mf2">같은 Wi-Fi · Tailscale · Cloudflare Tunnel.</span></div></li>
+        <li><svg class="ico"><use href="#i-wifi"/></svg><div><b data-i18n="mf2b">밖에서도 연결</b><span data-i18n="mf2">같은 Wi-Fi · Tailscale.</span></div></li>
         <li><svg class="ico"><use href="#i-bell"/></svg><div><b data-i18n="mf3b">알림센터</b><span data-i18n="mf3">지난 알림을 30일 동안 다시 보기.</span></div></li>
         <li><svg class="ico"><use href="#i-sync"/></svg><div><b data-i18n="mf4b">앱 자동 업데이트</b><span data-i18n="mf4">새 버전을 받아 SHA-256 확인 후 설치.</span></div></li>
       </ul>
@@ -775,7 +775,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
       </div>
       <div class="flow">
         <div class="node"><svg class="ico"><use href="#i-pc"/></svg><div><span data-i18n="nodePc">PC</span><small data-i18n="nodePcSub">트레이 앱</small></div></div>
-        <div class="link" style="--c:#6EE7B7"><b data-i18n="f2b">실시간 사용량</b><div class="wire"></div><span data-i18n="f2">같은 Wi-Fi(인증서 고정 TLS) · Tailscale · Cloudflare Tunnel</span></div>
+        <div class="link" style="--c:#6EE7B7"><b data-i18n="f2b">실시간 사용량</b><div class="wire"></div><span data-i18n="f2">같은 Wi-Fi(인증서 고정 TLS) · Tailscale(WireGuard)</span></div>
         <div class="node end"><svg class="ico"><use href="#i-phone"/></svg><div><span data-i18n="nodePhone">휴대폰</span><small data-i18n="nodePhoneSub">AI 사용량 앱</small></div></div>
       </div>
       <div class="flow">
@@ -904,7 +904,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
       <details><summary data-i18n="q2">제 로그인 정보는 안전한가요?</summary><p data-i18n="a2">앱은 각 도구가 PC에 저장해 둔 로그인 정보를 읽어 그 서비스의 사용량 조회에만 씁니다. 개발자 서버로 보내지 않고, 휴대폰에도 토큰이나 계정 ID를 보내지 않습니다. 코드는 모두 공개돼 있습니다.</p></details>
       <details><summary data-i18n="q3">Windows가 "PC 보호" 경고를 띄워요.</summary><p data-i18n="a3">코드 서명 인증서가 없는 개인 프로젝트라 SmartScreen이 경고합니다. <b>추가 정보 → 실행</b>을 누르면 됩니다. 릴리스마다 SHA256.txt가 함께 올라가니 파일을 직접 확인할 수도 있습니다.</p></details>
       <details><summary data-i18n="q4">집 PC와 회사 PC 사용량을 합쳐 볼 수 있나요?</summary><p data-i18n="a4">네. 설정 → 연결에서 한 PC의 동기화 코드를 다른 PC에 붙여 넣거나, OneDrive 같은 공유 폴더를 지정하면 같은 계정의 사용량이 합쳐집니다. Claude Code가 없는 PC에서도 그룹의 사용량을 볼 수 있습니다.</p></details>
-      <details><summary data-i18n="q5">밖에서도 휴대폰으로 볼 수 있나요?</summary><p data-i18n="a5">네. Tailscale을 쓰거나, 설정 → 연결에서 Cloudflare Tunnel을 켜면 됩니다. 포트 개방이나 방화벽 설정이 필요 없습니다.</p></details>
+      <details><summary data-i18n="q5">밖에서도 휴대폰으로 볼 수 있나요?</summary><p data-i18n="a5">네. PC와 휴대폰 모두 Tailscale을 켜 두면 됩니다. 포트 개방이 필요 없고, 데이터는 두 기기 사이에서만 암호화되어 오갑니다.</p></details>
       <details><summary data-i18n="q6">iPhone은요?</summary><p data-i18n="a6">휴대폰 앱은 지금 Android만 있습니다. iPhone에서는 ntfy 앱으로 토픽을 구독하면 같은 알림을 받을 수 있습니다(설정 → 알림 → ntfy).</p></details>
     </div>
   </div>
@@ -996,7 +996,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
     ms1b: 'Show the QR on your PC', ms1: 'Tray popup <span class="kbd">⚙ Settings</span> → <span class="kbd">Connect</span> → <span class="kbd">Connect phone… (show QR)</span>',
     ms2b: 'Scan it with your phone', ms2: 'Tap <span class="kbd">+ Add PC</span> in the app. No app yet? The regular camera opens an install page.',
     ms3b: 'Done', ms3: 'Usage streams in live as it changes, and alerts are connected automatically.',
-    mf1b: 'Grouped by account', mf1: '3 PCs on 2 accounts = 2 cards.', mf2b: 'Works away from home', mf2: 'Same Wi-Fi · Tailscale · Cloudflare Tunnel.',
+    mf1b: 'Grouped by account', mf1: '3 PCs on 2 accounts = 2 cards.', mf2b: 'Works away from home', mf2: 'Same Wi-Fi · Tailscale.',
     mf3b: 'Notification center', mf3: 'Revisit the last 30 days of alerts.', mf4b: 'Self-updating', mf4: 'New versions are checked with SHA-256, then installed.',
     apk: 'Get the Android app', apkSub: 'APK · Android 8.0+',
     apkNote: 'A Google Play release is on the way. There’s no iPhone app, but you can still get the alerts through the ntfy app.',
@@ -1004,7 +1004,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
     pvLead: 'Your phone talks directly to the PCs you paired by QR. There’s no developer-run server, no sign-up and no data collection.',
     nodeHome: 'Home PC', nodeWork: 'Work PC', nodePc: 'PC', nodePcSub: 'Tray app', nodePhone: 'Phone', nodePhoneSub: 'AI Usage app', nodePushSub: 'UnifiedPush', nodeDev: 'Developer server', nodeAna: 'Analytics · ads',
     f1b: 'Paired directly with one sync code', f1: 'WebSocket · or a shared folder like OneDrive',
-    f2b: 'Live usage', f2: 'Same Wi-Fi (pinned TLS) · Tailscale · Cloudflare Tunnel',
+    f2b: 'Live usage', f2: 'Same Wi-Fi (pinned TLS) · Tailscale (WireGuard)',
     f3b: 'End-to-end encrypted alerts', f3: 'RFC 8291 · push relays such as ntfy can’t read them',
     f4: 'None — nothing is ever sent to us',
     p1b: 'Accounts as hashes', p1: 'Only a SHA-256 hash is sent to group the same account — never your email or account ID.',
@@ -1035,7 +1035,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
     q2: 'Is my sign-in safe?', a2: 'The app reads the sign-in each tool keeps on your PC and uses it only to ask that service for your usage. Nothing goes to a developer server, and no tokens or account IDs are sent to your phone. All the code is public.',
     q3: 'Windows says “Windows protected your PC”.', a3: 'It’s a personal project without a code-signing certificate, so SmartScreen warns. Choose <b>More info → Run anyway</b>. Every release ships a SHA256.txt so you can verify the file yourself.',
     q4: 'Can I combine my home and work PCs?', a4: 'Yes. Paste one PC’s sync code into the other under Settings → Connect, or point both at a shared folder such as OneDrive, and usage for the same account is merged. Even a PC without Claude Code can show the group’s usage.',
-    q5: 'Can I check from my phone when I’m out?', a5: 'Yes — use Tailscale, or turn on Cloudflare Tunnel under Settings → Connect. No port forwarding or firewall changes needed.',
+    q5: 'Can I check from my phone when I’m out?', a5: 'Yes — turn on Tailscale on both the PC and the phone. No port forwarding, and the data stays encrypted between the two devices.',
     q6: 'What about iPhone?', a6: 'The phone app is Android-only for now. On iPhone you can subscribe to a topic in the ntfy app and get the same alerts (Settings → Alerts → ntfy).',
     finH2: 'How much of today’s limit is left?', finLead: 'Stop guessing. Glance at the tray.', finWinSub: 'Free · MIT license',
     ghBtn: 'View on GitHub', ghSub: 'Code · issues · changelog',

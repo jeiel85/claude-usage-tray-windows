@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Play build only (#257, #284): Google Play installs updates; this build only says a new version is out. -->
 <resources>
-    <string name="about_privacy">このアプリは接続した PC にだけ接続します — 直接、またはその PC でオンにした Cloudflare Tunnel 経由で。広告・分析・利用履歴の収集はありません。ほかに外へ出るのはプッシュアプリの中継サーバーを通るエンドツーエンド暗号化された通知だけです。更新は Google Play が行い、アプリはこのスマートフォンの Google Play アプリに新しいバージョンがあるかを尋ねるだけです。</string>
+    <string name="about_privacy">このアプリは接続した PC にだけ接続します — 同じWi-Fi または Tailscale で直接。広告・分析・利用履歴の収集はありません。ほかに外へ出るのはプッシュアプリの中継サーバーを通るエンドツーエンド暗号化された通知だけです。更新は Google Play が行い、アプリはこのスマートフォンの Google Play アプリに新しいバージョンがあるかを尋ねるだけです。</string>
     <string name="update_banner">新しいバージョン %1$s — タップして Google Play で更新</string>
     <string name="update_settings_title">アプリの更新</string>
     <string name="update_current_version">インストール済み: %1$s</string>

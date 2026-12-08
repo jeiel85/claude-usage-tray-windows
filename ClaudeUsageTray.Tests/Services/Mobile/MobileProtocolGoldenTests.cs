@@ -76,12 +76,10 @@ public class MobileProtocolGoldenTests
     [Fact]
     public void CompactOfferKeepsNonDefaultPortsAndSkipsUnknownRows()
     {
+        // "c" 는 없앤 Cloudflare 경로(#379)의 약자다 — 옛 PC 의 코드에 남아 있어도 모르는 줄로 건너뛴다.
         var read = CompactOffer.Read("""{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"e":[["t","100.64.0.1",50000],["z","x"],["c","a.example.com"],["l","10.0.0.2","bad"]]}""");
         Assert.NotNull(read);
-        Assert.Equal(
-            [new MobileEndpoint(MobileTransport.Tailscale, "100.64.0.1", 50000, false),
-             new MobileEndpoint(MobileTransport.Cloudflare, "a.example.com", 443, true)],
-            read!.Endpoints);
+        Assert.Equal([new MobileEndpoint(MobileTransport.Tailscale, "100.64.0.1", 50000, false)], read!.Endpoints);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1794625500), read.ExpiresAt);
     }
 

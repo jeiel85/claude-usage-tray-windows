@@ -38,5 +38,5 @@
     <string name="update_dialog_retry">다시 시도</string>
     <string name="update_dialog_reinstall">지금 설치된 앱은 임시(디버그) 서명 버전이라 Android가 이 위에 업데이트를 설치하지 않습니다. 한 번만 앱을 지우고 릴리스 페이지의 APK를 설치하세요 — 그다음부터는 앱 안에서 업데이트됩니다. 연결한 PC는 다시 추가해야 합니다.</string>
     <string name="update_dialog_release_page">릴리스 페이지 열기</string>
-    <string name="about_privacy">이 앱은 연결한 PC에만 접속합니다 — 직접, 또는 그 PC에서 켠 Cloudflare Tunnel을 거쳐서. 광고·분석·사용 기록 수집이 없습니다. 그 밖에 나가는 것은 하루 한 번의 업데이트 확인(GitHub)과 푸시 앱의 중계 서버를 거치는 종단 암호화된 알림뿐입니다.</string>
+    <string name="about_privacy">이 앱은 연결한 PC에만 접속합니다 — 같은 Wi-Fi나 Tailscale로 직접. 광고·분석·사용 기록 수집이 없습니다. 그 밖에 나가는 것은 하루 한 번의 업데이트 확인(GitHub)과 푸시 앱의 중계 서버를 거치는 종단 암호화된 알림뿐입니다.</string>
 </resources>

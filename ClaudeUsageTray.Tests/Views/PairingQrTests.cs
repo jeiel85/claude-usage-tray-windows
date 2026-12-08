@@ -23,7 +23,6 @@ public class PairingQrTests
             new MobileEndpoint(MobileTransport.Lan, "10.0.0.20", 47321, true, new string('a', 64)),
             new MobileEndpoint(MobileTransport.Tailscale, "desktop-abc123.tail1a2b3c.ts.net", 47321, false),
             new MobileEndpoint(MobileTransport.Tailscale, "100.101.102.103", 47321, false),
-            new MobileEndpoint(MobileTransport.Cloudflare, "quiet-river-lemon-sample.trycloudflare.com", 443, true),
         ]);
 
     [Theory]
@@ -106,8 +105,8 @@ public class PairingQrTests
     public void Compact_offer_needs_a_much_smaller_qr()
     {
         var offer = DenseOffer();
-        Assert.Equal(23, QrVersion(PairingLink.Build(offer)));
-        Assert.Equal(16, QrVersion(PairingLink.BuildCompact(offer))); // 기본이 아닌 포트(47321)라 줄마다 포트가 붙는 경우
+        Assert.Equal(21, QrVersion(PairingLink.Build(offer)));
+        Assert.Equal(14, QrVersion(PairingLink.BuildCompact(offer))); // 기본이 아닌 포트(47321)라 줄마다 포트가 붙는 경우
     }
 
     private static int QrVersion(string text)

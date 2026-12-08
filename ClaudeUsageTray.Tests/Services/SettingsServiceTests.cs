@@ -43,6 +43,52 @@ public class SettingsServiceTests : IDisposable
     }
 
     // 계정 별명(#307)은 계정 키마다 저장되고, 키가 없던 예전 파일은 빈 사전으로 읽힌다.
+    // #379: Cloudflare Tunnel 경로를 없앴다. 모르는 키는 저장 때 다시 쓰이므로(#89) 읽을 때 지우지 않으면 쓰지 않는
+    // 터널 토큰이 파일에 계속 남는다. 저장 두 번이면 직전본(.bak)에서도 빠진다.
+    [Fact]
+    public void RemovedCloudflareSettings_DropFromTheFileAfterTheNextSave()
+    {
+        File.WriteAllText(_path, """
+            { "MobileEnabled": true, "MobileCloudflare": true, "MobileCloudflareHostname": "pc.example.com",
+              "MobileCloudflareTokenProtected": "c2VjcmV0", "MobileCloudflaredPath": "D:/tools/cloudflared.exe",
+              "SomeFutureKey": 7 }
+            """);
+        var service = new SettingsService(_path);
+
+        var loaded = service.Load();
+        Assert.NotNull(loaded.UnknownFields);
+        Assert.Equal(["SomeFutureKey"], loaded.UnknownFields!.Keys);
+
+        service.Save(loaded);
+        service.Save(service.Load());
+        foreach (var file in new[] { _path, service.BackupPath })
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("Cloudflare", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("SomeFutureKey", text); // 더 새 버전의 키는 그대로(#89)
+        }
+    }
+
+    // Cloudflare 로만 열어 두고 LAN·Tailscale 을 끈 PC 는 휴대폰 연결이 말없이 꺼지지 않게 Tailscale 로 옮긴다.
+    // 다른 경로를 켜 두었거나 터널을 쓰지 않던 PC 의 선택은 건드리지 않는다.
+    [Theory]
+    [InlineData(true, true, false, false, true)]   // 터널만 → Tailscale 켬
+    [InlineData(true, true, true, false, false)]   // LAN 이 있으면 그대로
+    [InlineData(true, false, false, false, false)] // 터널도 꺼져 있었으면 그대로
+    [InlineData(false, true, false, false, false)] // 휴대폰 연동이 꺼져 있으면 그대로
+    public void TunnelOnlyPc_MovesToTailscale(bool enabled, bool tunnel, bool lan, bool tailscale, bool expectTailscale)
+    {
+        File.WriteAllText(_path,
+            $$"""{ "MobileEnabled": {{J(enabled)}}, "MobileCloudflare": {{J(tunnel)}}, "MobileLan": {{J(lan)}}, "MobileTailscale": {{J(tailscale)}} }""");
+
+        var loaded = new SettingsService(_path).Load();
+
+        Assert.Equal(expectTailscale, loaded.MobileTailscale);
+        Assert.Equal(lan, loaded.MobileLan);
+        Assert.Equal(enabled, loaded.MobileEnabled);
+        static string J(bool b) => b ? "true" : "false";
+    }
+
     [Fact]
     public void ClaudeAccountAliases_RoundTripAndDefaultToEmpty()
     {

@@ -38,5 +38,5 @@
     <string name="update_dialog_retry">再試行</string>
     <string name="update_dialog_reinstall">現在のアプリは一時的な(デバッグ)署名版のため、Android はこの上に更新をインストールしません。一度アプリを削除してリリースページの APK をインストールしてください — 以降はアプリ内で更新できます。接続した PC は追加し直す必要があります。</string>
     <string name="update_dialog_release_page">リリースページを開く</string>
-    <string name="about_privacy">このアプリは接続した PC にだけ接続します — 直接、またはその PC でオンにした Cloudflare Tunnel 経由で。広告・分析・利用履歴の収集はありません。ほかに外へ出るのは 1日1回の更新確認(GitHub)と、プッシュアプリの中継サーバーを通るエンドツーエンド暗号化された通知だけです。</string>
+    <string name="about_privacy">このアプリは接続した PC にだけ接続します — 同じWi-Fi または Tailscale で直接。広告・分析・利用履歴の収集はありません。ほかに外へ出るのは 1日1回の更新確認(GitHub)と、プッシュアプリの中継サーバーを通るエンドツーエンド暗号化された通知だけです。</string>
 </resources>

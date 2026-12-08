@@ -12,8 +12,8 @@ public sealed record PairResult(PairOutcome Outcome, string? DeviceId = null, st
 /// <summary>
 /// QR 일회용 페어링 코드(Homebase DECISIONS M-2 와 같은 규칙).
 /// 활성 코드는 하나뿐(새 QR 이 이전 것을 무효화), 5분 수명, 1회용, 5분에 10번 틀리면 잠근다.
-/// 실패는 QR 이 떠 있는 동안만 세고, 새 QR 을 만들면 다시 센다(#290) — Cloudflare 경로를 켜면 인터넷의 누구나 이 요청을 보낼 수
-/// 있어서, QR 을 띄우기 전부터 틀린 코드를 보내 두면 사용자가 5분간 페어링을 못 했다. 코드가 128bit 라 코드마다 10번이면 추측에 충분히 좁다.
+/// 실패는 QR 이 떠 있는 동안만 세고, 새 QR 을 만들면 다시 센다(#290) — 경로에 닿는 누군가가 QR 을 띄우기 전부터 틀린 코드를
+/// 보내 두면 사용자가 5분간 페어링을 못 했다. 코드가 128bit 라 코드마다 10번이면 추측에 충분히 좁다.
 /// </summary>
 public sealed class PairingService
 {
@@ -147,9 +147,10 @@ public static class PairingLink
 
 /// <summary>
 /// 압축 페어링 오퍼(<c>"cu": 2</c>, #253, <c>docs/DECISIONS.md</c> D-3·<c>docs/MOBILE_PROTOCOL.md</c>):
-/// <c>{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["c","…",8443]]}</c>.
-/// 경로 한 줄은 [전송 약자, 호스트, 포트(기본값이면 생략)] — TLS 여부는 전송이 정한다(LAN·Cloudflare 만 TLS).
+/// <c>{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["t","100.64.0.1",50000]]}</c>.
+/// 경로 한 줄은 [전송 약자, 호스트, 포트(기본값이면 생략)] — TLS 여부는 전송이 정한다(LAN 만 TLS).
 /// LAN 인증서는 한 서버의 것이라 모든 LAN 경로가 <c>h</c> 하나를 함께 쓴다. 모르는 약자의 줄은 건너뛴다.
+/// 약자 <c>c</c> 는 없앤 Cloudflare 경로(#379)가 쓰던 것이라 다시 쓰지 않는다.
 /// </summary>
 public static class CompactOffer
 {
@@ -159,7 +160,6 @@ public static class CompactOffer
     [
         (MobileTransport.Lan, "l", MobileProtocol.DefaultPort, true),
         (MobileTransport.Tailscale, "t", MobileProtocol.DefaultPort, false),
-        (MobileTransport.Cloudflare, "c", 443, true),
         (MobileTransport.Loopback, "o", MobileProtocol.DefaultPort, false),
     ];
 

@@ -36,23 +36,20 @@ HTTP/1.1 + WebSocket, 요청당 연결 하나(`Connection: close`). 인증은 �
 |---|---|---|---|---|
 | `lan` | 기본 게이트웨이가 있는 어댑터의 사설 IPv4 | TLS 1.2/1.3, 자체 서명 ECDSA P-256. 앱은 `certSha256`(DER의 SHA-256)과 일치하는 인증서만 받음 | 그 LAN IP · 같은 서브넷의 사설 주소 | `MobileLan` |
 | `tailscale` | MagicDNS 이름, 100.x IP | 평문(WireGuard가 암호화) | tailnet IP · 100.64.0.0/10과 루프백 | `MobileTailscale` |
-| `cloudflare` | `*.trycloudflare.com`(Quick Tunnel) 또는 설정한 호스트명, 443 | TLS(Cloudflare 공인 인증서, 시스템 CA로 검증·핀 없음) | 127.0.0.1 평문 리스너 · 루프백(커넥터가 연결) | `MobileCloudflare` (#225) |
 | `loopback` | 127.0.0.1 | 평문 | 루프백 | `MobileBindLoopback`(개발·에뮬레이터 전용, 설정 파일에서만) |
 
 - 와일드카드(0.0.0.0)에는 바인딩하지 않습니다. 주소가 바뀌면 30초 안에 다시 바인딩합니다.
 - 방화벽: 연결 창의 **방화벽 규칙 추가(관리자)** 버튼이 규칙 두 개를 넣습니다 — LAN(원격 LocalSubnet, **개인 프로필만**), Tailscale(원격 100.64.0.0/10). 둘 다 이 exe·TCP 포트로 한정합니다.
-- 경로 선택(앱): PC 서브넷 안의 LAN → (휴대폰 Tailscale VPN이 켜져 있으면) Tailscale → Cloudflare → 나머지 순으로 모두 시도합니다. 같은 순위에서는 마지막 성공 경로를 먼저 씁니다.
-- 경로 갱신: 앱은 연결할 때마다 `GET /api/v1/endpoints`로 현재 경로를 받아 저장합니다(DHCP 변경, Tailscale 켬). 연결하기 전에 바뀐 경로(Quick Tunnel 새 주소)는 [경로 갱신 푸시](#경로-갱신-푸시-225-homebase-m-23)로 받습니다.
+- 경로 선택(앱): PC 서브넷 안의 LAN → (휴대폰 Tailscale VPN이 켜져 있으면) Tailscale → 나머지 순으로 모두 시도합니다. 같은 순위에서는 마지막 성공 경로를 먼저 씁니다.
+- 경로 갱신: 앱은 연결할 때마다 `GET /api/v1/endpoints`로 현재 경로를 받아 저장합니다(DHCP 변경, Tailscale 켬). 연결하기 전에 바뀐 경로는 [경로 갱신 푸시](#경로-갱신-푸시-225-homebase-m-23)로 받습니다.
+- 밖에서는 **Tailscale로만** 닿습니다. PC와 휴대폰(또는 두 PC) 모두 같은 tailnet에 있어야 합니다.
 
-### Cloudflare Tunnel (#225, Homebase M-17)
+### 없앤 경로: Cloudflare Tunnel (#225 → #379)
 
-Tailscale 없이 밖에서 닿는 경로입니다. 설정 → 연결 → **밖에서도 연결(Cloudflare Tunnel)**을 켜면 트레이 앱이 `cloudflared`를 하위 프로세스로 띄웁니다.
+v1.53.0~v1.79.x 에는 `cloudflared`를 하위 프로세스로 띄워 Tailscale 없이 밖에서 닿는 `cloudflare` 경로(443, 공인 인증서 TLS)가 있었습니다. v1.80.0(#379)에서 없앴습니다 — 터널 주소를 아는 누구나 인증 없는 `/api/v1/pair`에 닿는 인터넷 노출면이 생기고, TLS가 Cloudflare 엣지에서 끝나 사용량·Bearer 토큰이 Cloudflare에서 평문이 되며, Quick Tunnel 주소는 앱을 다시 시작할 때마다 바뀌었기 때문입니다(`docs/DECISIONS.md` D-4).
 
-- 커넥터가 Cloudflare로 **바깥 연결만** 열고 `http://127.0.0.1:<포트>`로 넘깁니다. 인바운드 포트·방화벽 규칙이 필요 없습니다. 루프백 리스너 자체는 경로로 알리지 않습니다(`MobileBindLoopback`일 때만).
-- **Quick Tunnel**(기본): 계정·도메인 없이 `*.trycloudflare.com` 임시 주소를 받습니다. 주소는 커넥터 로그에서 읽고(`api.trycloudflare.com`은 커넥터가 부르는 API 주소라 제외), **앱을 다시 시작할 때마다 바뀝니다**. Cloudflare는 Quick Tunnel을 테스트용·가용성 무보장으로 안내합니다.
-- **이름 있는 터널**: Cloudflare 대시보드의 터널 토큰과 그 터널에 연결한 공개 호스트명을 넣으면 고정 주소를 씁니다. 토큰은 DPAPI(현재 사용자)로 감싸 `MobileCloudflareTokenProtected`에 저장하고, 커넥터에는 명령줄이 아닌 `TUNNEL_TOKEN` 환경 변수로 넘깁니다. 토큰만 있고 호스트명이 없으면 열지 않습니다(휴대폰에 줄 주소를 알 수 없음).
-- 커넥터는 kill-on-close Job Object에 넣어 앱과 함께 종료되고, 실패하면 5초→15초→1분→5분 백오프로 다시 띄웁니다. 설치되어 있지 않으면 1분마다 다시 찾습니다(설치 폴더 → `%LOCALAPPDATA%\Microsoft\WinGet\Links` → PATH). 설정의 **설치 (winget)** 버튼이 `winget install --id Cloudflare.cloudflared`를 실행합니다.
-- **노출 면**: 터널 주소를 아는 누구나 인증 없는 `/api/v1/pair`에 닿습니다(`/api/v1/info`도 v1.67.2부터 토큰이 필요합니다, #290). 페어링은 128비트 1회용 코드(5분)와 실패 잠금(QR이 떠 있는 동안 10회, 새 QR을 만들면 다시 셈)으로, 그 밖의 모든 API는 256비트 Bearer 토큰으로 보호합니다. 요청 본문 읽기에도 10초 제한이 있고, 동시 연결 수(32)는 경로(LAN·Tailscale·루프백)마다 따로 세어 터널로 들어온 연결이 LAN의 휴대폰 자리를 빼앗지 못합니다.
+- 전송 값 `cloudflare`와 압축 오퍼 약자 `c`는 **예약**입니다. 다른 뜻으로 다시 쓰지 않습니다. 옛 PC가 보내는 그 경로와 예전에 저장한 그 경로는 PC·휴대폰 모두 모르는 전송으로 건너뜁니다.
+- 설정 파일의 `MobileCloudflare`·`MobileCloudflareHostname`·`MobileCloudflareTokenProtected`·`MobileCloudflaredPath`는 읽을 때 지웁니다(다음 저장 때 파일에서 빠짐). 휴대폰 연동이 켜져 있고 LAN·Tailscale을 모두 끈 채 터널만 쓰던 PC는 Tailscale을 켭니다.
 
 ## 페어링 QR
 
@@ -72,10 +69,10 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 같은 링크 접두어에 짧은 키의 JSON 을 담습니다([`pairing-offer.v2.json`](mobile-protocol/pairing-offer.v2.json), [`pairing-link.v2.txt`](mobile-protocol/pairing-link.v2.txt)).
 
 ```
-{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["t","100.64.0.1",50000],["c","x.trycloudflare.com"]]}
+{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["t","100.64.0.1",50000]]}
 ```
 
-- 경로 한 줄은 `[전송 약자, 호스트, 포트?]` — `l` LAN(TLS, 기본 47830), `t` Tailscale(평문, 47830), `c` Cloudflare(TLS, 443), `o` 루프백(평문, 47830). 포트가 기본값이면 생략합니다. 모르는 약자의 줄은 건너뜁니다.
+- 경로 한 줄은 `[전송 약자, 호스트, 포트?]` — `l` LAN(TLS, 기본 47830), `t` Tailscale(평문, 47830), `o` 루프백(평문, 47830). 포트가 기본값이면 생략합니다. 모르는 약자의 줄은 건너뜁니다(`c`는 없앤 Cloudflare 경로의 약자라 예약).
 - LAN 인증서는 서버 하나의 것이라 모든 LAN 줄이 `h` 하나를 함께 씁니다. 압축 형식에 담을 수 없는 오퍼(LAN 인증서가 여럿 등)는 `cu: 1` 로 냅니다(`PairingLink.BuildCompact`).
 - 읽는 쪽은 줄마다 `cu: 1` 과 같은 경로 검사(휴대폰 `Endpoint.parse`, PC `PeerSyncClient.IsValidEndpoint`)를 거칩니다.
 - **지금 PC 는 QR 에 `cu: 1` 을 계속 냅니다.** v1.78.0 부터 휴대폰 앱·PC 동기화·설치 안내 페이지가 `cu: 2` 를 읽고, PC 가 `cu: 2` 로 바꾸는 시점은 D-3 의 전환 조건을 따릅니다.
@@ -84,7 +81,7 @@ https://jeiel85.github.io/claude-usage-tray-windows/pair/#<base64url(UTF-8 JSON 
 
 `ui/PairScanActivity`·`Views/PairingQr.cs` 를 바꾸거나 PC 가 QR 형식을 바꿀 때, JVM 디코드 시험(`PairingQrTests`)에 더해 실제 카메라 경로로 한 번 읽어 본다. 에뮬레이터는 여유 램이 4 GB 이상일 때만 띄운다(전역 지침).
 
-1. PC 앱의 **휴대폰 연결** 창을 열고 QR 부분만 PNG 로 캡처한다(예: `qr.png`, 배율 100%·150% 두 장). 가장 촘촘한 경우를 보려면 LAN·Tailscale·Cloudflare 경로를 모두 켠다.
+1. PC 앱의 **휴대폰 연결** 창을 열고 QR 부분만 PNG 로 캡처한다(예: `qr.png`, 배율 100%·150% 두 장). 가장 촘촘한 경우를 보려면 LAN·Tailscale 경로를 모두 켠다.
 2. `emulator -avd <AVD> -camera-back imagefile:<qr.png 절대 경로>` — 뒤 카메라가 이 이미지를 비춘다(`emulator -help-camera-back`; 3D 장면에 붙이려면 `-camera-back virtualscene -virtualscene-poster wall=<png>`).
 3. `adb install -r app-github-debug.apk` 후 앱에서 **QR 스캔**을 눌러 3초 안에 연결 확인 화면(PC 이름)이 뜨는지 본다. 같은 일을 PNG 마다 반복한다.
 4. 결과(이미지·배율·인식 여부)를 PR 에 적는다. 이 PC(램 16 GB, 여유 1 GB 안팎)에서는 대개 4단계를 CI·실기기로 넘긴다 — 실기기면 PC 화면을 그대로 비춘다.
@@ -168,23 +165,23 @@ Claude 계정 별명(#307)이 있으면 PC 가 `accountLabel` 에 별명을 싣�
 
 ### 경로 갱신 푸시 (#225, Homebase M-23)
 
-휴대폰은 연결에 성공해야 `/api/v1/endpoints`를 읽으므로, 앱 재시작으로 Quick Tunnel 주소가 바뀌면 그 경로로만 닿던 휴대폰은 새 주소를 알 수 없습니다. 그래서 PC가 새 경로를 같은 앱 푸시로 조용히 보냅니다(알림 없음).
+휴대폰은 연결에 성공해야 `/api/v1/endpoints`를 읽으므로, LAN 주소가 바뀌거나 Tailscale을 나중에 켜면 옛 경로로만 닿던 휴대폰은 새 경로를 알 수 없습니다. 그래서 PC가 새 경로를 같은 앱 푸시로 조용히 보냅니다(알림 없음).
 
-- **언제**: 15초마다 경로 목록을 보고, 두 번 연속 같고(터널이 리스너보다 늦게 열리는 시작 직후를 기다림) **그 휴대폰에 알린 적 없는 경로가 있을 때만** 보냅니다. 경로가 빠지기만 하면 보내지 않습니다. 받지 못한 휴대폰에만 5분 뒤 다시 보냅니다. 기억은 메모리에만 있어 앱 재시작마다 한 번 다시 보냅니다.
+- **언제**: 15초마다 경로 목록을 보고, 두 번 연속 같고(리스너가 경로마다 어긋나 열리는 시작 직후를 기다림) **그 휴대폰에 알린 적 없는 경로가 있을 때만** 보냅니다. 경로가 빠지기만 하면 보내지 않습니다. 받지 못한 휴대폰에만 5분 뒤 다시 보냅니다. 기억은 메모리에만 있어 앱 재시작마다 한 번 다시 보냅니다.
 - **형식**([`push-endpoints.v1.json`](mobile-protocol/push-endpoints.v1.json)): `{schema, kind: "endpoints", pcId, data, mac}`. `data`는 `{schema, pcId, ts, endpoints}` JSON의 base64url, `mac`은 그 바이트의 HMAC-SHA256이고 키는 **그 기기 토큰의 SHA-256(원시 32바이트)**입니다(PC는 해시만 저장하므로 그대로 씀).
 - **왜 서명하나**: 휴대폰의 푸시 키는 모든 PC가 공유하므로 복호화만으로는 보낸 PC를 알 수 없습니다. 서명이 없으면 한 PC가 다른 PC의 경로를 자기 주소로 바꿔 그 PC의 토큰을 받아 낼 수 있습니다.
 - **앱**: 페어링한 PC의 토큰으로 MAC과 안팎 `pcId`를 확인하고, 그 PC에서 마지막으로 반영한 푸시의 `ts`(PC 시계)보다 새것만 저장합니다(늦게 온 중복이 옛 경로를 되살리지 않게). 실시간 연결은 재시도할 때마다 저장된 경로를 다시 읽습니다.
-- 휴대폰 알림(배포자)이 꺼져 있으면 이 푸시를 받을 수 없으므로, Quick Tunnel만으로 연결된 휴대폰은 PC 앱 재시작 뒤 다시 페어링해야 합니다. 고정 주소(이름 있는 터널)는 이 문제가 없습니다.
+- 휴대폰 알림(배포자)이 꺼져 있으면 이 푸시를 받을 수 없으므로, 그런 휴대폰은 같은 Wi-Fi에서 한 번 연결하거나 다시 페어링해야 새 경로를 받습니다.
 
 ## PC 동기화 (#223)
 
 공유 폴더 없이 PC끼리 직접 사용량을 주고받습니다.
 
 - **동기화 코드** = 휴대폰 QR과 같은 일회용 링크(5분·1회용). PC A의 설정 → 연결 → "이 PC의 동기화 코드 복사"(또는 휴대폰 연결 창의 같은 버튼) → PC B의 설정 → 연결에 붙여 넣기 → B가 `POST /api/v1/pair`에 `kind: "pc"`로 페어링하고 토큰을 DPAPI로 감싸 `peers.json`에 저장합니다.
-- **연결**: B → A `GET /api/v1/sync` WebSocket(Bearer). B가 여는 쪽이라 A만 B에서 닿으면 됩니다(B의 포트·방화벽은 필요 없음). 경로는 LAN(TLS 핀) → Tailscale → Cloudflare(공인 인증서) 순.
+- **연결**: B → A `GET /api/v1/sync` WebSocket(Bearer). B가 여는 쪽이라 A만 B에서 닿으면 됩니다(B의 포트·방화벽은 필요 없음). 경로는 LAN(TLS 핀) → Tailscale 순.
 - **프레임**: 양쪽 모두 `{schema: 1, kind: "sync", fromPcId, fromPcName, snapshots: UsageSyncSnapshot[]}`를 연결 직후, 표가 바뀔 때, 변화가 없으면 60초마다 보냅니다. 받은 쪽은 `fromPcName`으로 목록 이름(연결한 PC의 `peers.json`, 연결해 온 PC의 기기 항목)을 갱신합니다(#271). `snapshots`는 공유 폴더 동기화 파일과 **같은 형식·같은 계정 해시**라, 받은 쪽은 기존 선택 규칙(`SelectQuotaCandidates`·`MergeLocalTotals`)을 그대로 씁니다.
 - **가십**: 각 PC는 (원래 PC, provider)별 최신 스냅샷 표를 갖고, 받은 것 중 더 새로운 것만 반영하며, 바뀌면 모든 연결로 다시 보냅니다. 그래서 B·C가 A에만 연결해도 B와 C가 서로의 값을 갖습니다. 자기 원본 값은 다른 PC를 거쳐 돌아와도 받지 않고, 24시간 넘은 관측·5분 넘는 미래 시각은 버립니다.
 - **계정 별명(#313)**: Claude 스냅샷에는 선택 필드 `accountAlias: {keyHash, alias, updatedAtUtc}` 가 붙습니다. `keyHash` 는 별명 키(`orgUuid|accountUuid`)의 `BuildAccountHash("claude", 키)` — 스냅샷의 `accountHash` 는 조직 단위라 팀 조직에서는 다른 사람의 스냅샷도 같이 오므로 받는 PC 는 자기 키 해시와 같을 때만 따릅니다. 더 최근 `updatedAtUtc` 가 이기고 (같으면 문자열 순서), `alias` 가 빈 문자열이면 지운 것입니다. 별명 기록이 없는 PC 는 필드를 싣지 않습니다(예전 PC 와 같은 모양 — 예전 PC 는 이 필드를 무시). 따른 별명은 그 PC 설정에 저장되고 그 PC 의 스냅샷으로 다시 나갑니다. 공유 폴더 동기화도 같은 스냅샷입니다.
 - **Claude Code가 없는 PC**: 계정 키(orgUuid)가 없으면 그룹에서 할당량을 가장 최근에 관측한 Claude 계정을 대신 보여 줍니다.
 - **해제**: A의 연결 탭(또는 휴대폰 연결 창)에서 B를 해제하면 다음 전송 전에 1008 `revoked`로 끊기고, B는 다시 연결하지 않습니다. 반대로 B가 연결 탭에서 A를 지우면 A에 `DELETE /api/v1/pair`를 보내 A의 목록에서도 B가 빠집니다(#285, A가 꺼져 있거나 옛 버전이면 A에 남음).
-- **한계**: PC끼리 같은 LAN·Tailscale로 닿거나, A가 Cloudflare Tunnel을 켜 두어야 합니다. A가 Quick Tunnel만 쓰면 A의 앱이 다시 시작될 때 주소가 바뀌어 B가 끊깁니다(경로 갱신 푸시는 휴대폰만 받음) — 이때는 새 코드로 다시 연결하거나, A에 고정 주소(이름 있는 터널)를 쓰세요. 그 밖의 경우 기존 공유 폴더 동기화를 함께 쓸 수 있습니다 — 두 경로의 값은 한 목록으로 합쳐지고, 같은 PC가 두 경로로 들어오면 더 새로운 하나만 씁니다.
+- **한계**: PC끼리 같은 LAN·Tailscale로 닿아야 합니다. 닿지 않으면 기존 공유 폴더 동기화를 함께 쓸 수 있습니다 — 두 경로의 값은 한 목록으로 합쳐지고, 같은 PC가 두 경로로 들어오면 더 새로운 하나만 씁니다.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Play build only (#257, #284): Google Play installs updates; this build only says a new version is out. -->
 <resources>
-    <string name="about_privacy">이 앱은 연결한 PC에만 접속합니다 — 직접, 또는 그 PC에서 켠 Cloudflare Tunnel을 거쳐서. 광고·분석·사용 기록 수집이 없습니다. 그 밖에 나가는 것은 푸시 앱의 중계 서버를 거치는 종단 암호화된 알림뿐입니다. 업데이트는 Google Play가 맡고, 앱은 이 휴대폰의 Google Play 앱에 새 버전이 있는지만 묻습니다.</string>
+    <string name="about_privacy">이 앱은 연결한 PC에만 접속합니다 — 같은 Wi-Fi나 Tailscale로 직접. 광고·분석·사용 기록 수집이 없습니다. 그 밖에 나가는 것은 푸시 앱의 중계 서버를 거치는 종단 암호화된 알림뿐입니다. 업데이트는 Google Play가 맡고, 앱은 이 휴대폰의 Google Play 앱에 새 버전이 있는지만 묻습니다.</string>
     <string name="update_banner">새 버전 %1$s — 눌러서 Google Play에서 업데이트</string>
     <string name="update_settings_title">앱 업데이트</string>
     <string name="update_current_version">설치된 버전: %1$s</string>

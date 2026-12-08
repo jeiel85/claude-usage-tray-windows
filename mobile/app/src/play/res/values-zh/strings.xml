@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Play build only (#257, #284): Google Play installs updates; this build only says a new version is out. -->
 <resources>
-    <string name="about_privacy">本应用只连接你配对的电脑 — 直接连接，或经由该电脑开启的 Cloudflare Tunnel。没有广告、分析或使用记录收集。其他外发流量只有经由推送应用中继服务器的端到端加密通知。更新由 Google Play 提供，应用只会询问本机的 Google Play 应用是否有新版本。</string>
+    <string name="about_privacy">本应用只连接你配对的电脑 — 通过同一 Wi-Fi 或 Tailscale 直接连接。没有广告、分析或使用记录收集。其他外发流量只有经由推送应用中继服务器的端到端加密通知。更新由 Google Play 提供，应用只会询问本机的 Google Play 应用是否有新版本。</string>
     <string name="update_banner">新版本 %1$s — 点按在 Google Play 中更新</string>
     <string name="update_settings_title">应用更新</string>
     <string name="update_current_version">已安装: %1$s</string>

@@ -12,7 +12,7 @@ import java.time.OffsetDateTime
 
 /**
  * The PC's signed path push (#225, fixture `push-endpoints.v1.json` written by the PC's
- * CloudflareTunnelTests): the MAC must verify with this phone's token for that PC, and nothing else.
+ * EndpointAnnouncerTests): the MAC must verify with this phone's token for that PC, and nothing else.
  */
 class PushEndpointsTest {
 
@@ -34,7 +34,7 @@ class PushEndpointsTest {
         assertEquals(pcId, update.pcId)
         assertEquals(OffsetDateTime.parse("2026-11-14T03:00:00+00:00").toInstant().toEpochMilli(), update.tsEpochMillis)
         assertEquals(
-            listOf(Endpoint.LAN, Endpoint.TAILSCALE, Endpoint.TAILSCALE, Endpoint.CLOUDFLARE),
+            listOf(Endpoint.LAN, Endpoint.TAILSCALE, Endpoint.TAILSCALE),
             update.endpoints.map { it.transport },
         )
     }
@@ -49,7 +49,7 @@ class PushEndpointsTest {
         val json = fixture("push-endpoints.v1.json")
         val o = org.json.JSONObject(json)
         val data = String(WebPush.unb64url(o.getString("data")), Charsets.UTF_8)
-            .replace("bright-fox-quiet-river.trycloudflare.com", "evil.trycloudflare.com")
+            .replace("100.101.102.103", "100.101.102.104")
         o.put("data", WebPush.b64url(data.toByteArray(Charsets.UTF_8)))
         PushEndpointsUpdate.verify(o.toString(), token)
     }
@@ -62,10 +62,10 @@ class PushEndpointsTest {
 
     @Test
     fun only_a_newer_push_replaces_the_paths() {
-        val cf = Endpoint(Endpoint.CLOUDFLARE, "new.trycloudflare.com", 443, true)
-        assertTrue(PushEndpointsUpdate(pcId, 2_000L, listOf(cf)).isNewerThan(1_000L))
-        assertFalse(PushEndpointsUpdate(pcId, 1_000L, listOf(cf)).isNewerThan(1_000L)) // late duplicate
-        assertFalse(PushEndpointsUpdate(pcId, 500L, listOf(cf)).isNewerThan(1_000L))
+        val ts = Endpoint(Endpoint.TAILSCALE, "100.101.102.103", 47830, false)
+        assertTrue(PushEndpointsUpdate(pcId, 2_000L, listOf(ts)).isNewerThan(1_000L))
+        assertFalse(PushEndpointsUpdate(pcId, 1_000L, listOf(ts)).isNewerThan(1_000L)) // late duplicate
+        assertFalse(PushEndpointsUpdate(pcId, 500L, listOf(ts)).isNewerThan(1_000L))
         assertFalse(PushEndpointsUpdate(pcId, 2_000L, emptyList()).isNewerThan(1_000L))
     }
 }
