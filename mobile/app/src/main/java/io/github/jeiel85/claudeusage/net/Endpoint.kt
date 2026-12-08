@@ -23,13 +23,9 @@ data class Endpoint(
         get() = when (transport) {
             LAN -> "LAN"
             TAILSCALE -> "Tailscale"
-            CLOUDFLARE -> "Cloudflare"
             LOOPBACK -> "loopback"
             else -> transport
         }
-
-    /** Cloudflare's account-free tunnel: the address changes whenever the PC app restarts (#225). */
-    val isQuickTunnel: Boolean get() = transport == CLOUDFLARE && host.endsWith(".trycloudflare.com", ignoreCase = true)
 
     fun url(path: String): String {
         val scheme = if (tls) "https" else "http"
@@ -50,14 +46,13 @@ data class Endpoint(
         const val LAN = "lan"
         const val LOOPBACK = "loopback"
 
-        /** Cloudflare Tunnel (#225): 443 with a public certificate, verified by the system CAs (no pin). */
-        const val CLOUDFLARE = "cloudflare"
+        // "cloudflare" (compact code "c") was the Cloudflare Tunnel path (#225), removed in #379. Older PCs may still
+        // send it, so it is never reused: it now parses as an unknown transport and is skipped.
 
         /**
          * null for malformed entries, URL-injection hosts, unknown transports, or paths that violate
          * their transport's security invariant (#340):
          * - LAN: RFC 1918 private IPv4 + TLS + valid 64-hex certificate pin.
-         * - Cloudflare: TLS + port 443 + public DNS hostname (no pin).
          * - Tailscale: 100.64.0.0/10 IPv4 or `*.ts.net` hostname.
          * - Loopback: localhost / 127.0.0.1 / ::1 / 10.0.2.2 (emulator).
          */
@@ -72,7 +67,6 @@ data class Endpoint(
 
             val valid = when (transport) {
                 LAN -> tls && pin != null && pin.matches(PIN) && isPrivateIpv4(host)
-                CLOUDFLARE -> tls && port == 443 && pin == null && isValidDnsHostname(host) && RouteSelector.ipv4(host) == null
                 TAILSCALE -> RouteSelector.ipv4(host)?.let(RouteSelector::isTailnet) == true ||
                     (isValidDnsHostname(host) && host.endsWith(".ts.net", ignoreCase = true))
                 LOOPBACK -> host.equals("localhost", ignoreCase = true) ||

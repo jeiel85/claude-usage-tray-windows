@@ -39,6 +39,18 @@ public class PeerSyncTests : IDisposable
         };
     }
 
+    // #379 이전에 저장한 연결에는 없앤 Cloudflare 경로가 남아 있을 수 있다 — 시도하지 않고 건너뛴다.
+    [Fact]
+    public void StoredCloudflarePathsAreSkipped()
+    {
+        var lan = new MobileEndpoint(MobileTransport.Lan, "192.168.0.10", MobileProtocol.DefaultPort, true, new string('a', 64));
+        var ts = new MobileEndpoint(MobileTransport.Tailscale, "100.101.102.103", MobileProtocol.DefaultPort, false);
+        var old = new MobileEndpoint("cloudflare", "bright-fox.trycloudflare.com", 443, true);
+
+        Assert.Equal([lan, ts], PeerSyncClient.Order([old, ts, lan]).ToList());
+        Assert.Empty(PeerSyncClient.Order([old]));
+    }
+
     // 계정 별명(#313)은 스냅샷의 선택 필드로 PC 직접 동기화 프레임을 그대로 지난다. 별명이 없는 스냅샷은 필드 자체를
     // 싣지 않고(예전 PC 와 같은 모양), 예전 PC 가 보낸 프레임은 별명 없이 읽힌다.
     [Fact]

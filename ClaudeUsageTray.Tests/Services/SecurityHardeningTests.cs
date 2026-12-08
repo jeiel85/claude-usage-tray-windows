@@ -175,14 +175,12 @@ public class SecurityHardeningTests : IDisposable
     [InlineData("lan", "192.168.0.10", 47830, false, "4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011", true, false)] // 평문 LAN
     [InlineData("lan", "192.168.0.10", 47830, true, null, true, false)] // 핀 누락
     [InlineData("lan", "8.8.8.8", 47830, true, "4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011", true, false)] // 공인 IP LAN
-    [InlineData("cloudflare", "pc.trycloudflare.com", 443, true, null, true, true)]
-    [InlineData("cloudflare", "pc.trycloudflare.com", 443, false, null, true, false)] // 평문 Cloudflare
-    [InlineData("cloudflare", "pc.trycloudflare.com", 80, true, null, true, false)] // 비-443
-    [InlineData("cloudflare", "evil.com/path#", 443, true, null, true, false)] // URL 인젝션
-    [InlineData("cloudflare", "user@evil.com", 443, true, null, true, false)] // @ 인젝션
+    [InlineData("cloudflare", "pc.trycloudflare.com", 443, true, null, true, false)] // 없앤 전송(#379) — 옛 코드에 남은 경로
     [InlineData("tailscale", "100.101.102.103", 47830, false, null, true, true)]
     [InlineData("tailscale", "home-pc.tail1234.ts.net", 47830, false, null, true, true)]
     [InlineData("tailscale", "evil.example.com", 47830, false, null, true, false)] // 비-Tailscale 평문 호스트
+    [InlineData("tailscale", "evil.ts.net/path#", 47830, false, null, true, false)] // URL 인젝션
+    [InlineData("tailscale", "user@home-pc.tail1234.ts.net", 47830, false, null, true, false)] // @ 인젝션
     [InlineData("loopback", "127.0.0.1", 47830, false, null, true, true)]
     [InlineData("loopback", "127.0.0.1", 47830, false, null, false, false)] // 원격 갱신 시 루프백 차단
     [InlineData("custom", "evil.com", 80, false, null, true, false)] // 미지원 전송
@@ -196,8 +194,9 @@ public class SecurityHardeningTests : IDisposable
     [Fact]
     public void PeerSyncClient_Url_OnlyReplacesSchemeForWebSocket()
     {
-        var ep = new MobileEndpoint(MobileTransport.Cloudflare, "http-node.example.com", 443, true);
-        Assert.Equal("wss://http-node.example.com:443/api/v1/sync", PeerSyncClient.Url(ep, "/api/v1/sync", webSocket: true));
+        var ep = new MobileEndpoint(MobileTransport.Lan, "192.168.0.10", 47830, true, new string('a', 64));
+        Assert.Equal("wss://192.168.0.10:47830/api/v1/sync", PeerSyncClient.Url(ep, "/api/v1/sync", webSocket: true));
+        Assert.Equal("https://192.168.0.10:47830/api/v1/sync", PeerSyncClient.Url(ep, "/api/v1/sync"));
     }
 
     // 7. MobileApiServer 브라우저 CSRF (Origin / Content-Type) 차단

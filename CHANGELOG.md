@@ -3,6 +3,28 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.80.0] - 2026-12-08
+
+<!-- ko -->
+밖에서 휴대폰·다른 PC와 연결하는 경로를 Tailscale 하나로 정리했습니다. Cloudflare Tunnel 경로를 없앴습니다.
+
+### 변경
+- **Cloudflare Tunnel 경로 제거**: 설정 → 연결의 "밖에서도 연결 (Cloudflare Tunnel)"을 없앴습니다. 터널 주소를 아는 누구나 PC의 페어링 주소에 닿을 수 있었고, 통신이 Cloudflare 서버에서 한 번 풀려(사용량·연결 토큰 포함) 지나갔으며, 기본 임시 주소는 PC 앱을 다시 켤 때마다 바뀌었습니다. 이제 집 밖에서는 PC와 휴대폰(또는 두 PC) 모두 Tailscale을 켜 두면 연결됩니다. 같은 Wi-Fi 연결과 휴대폰 알림은 그대로입니다 (#379).
+- 터널로만 밖에서 보던 휴대폰은 Tailscale을 켜면 다시 붙습니다. 처음 연결할 때 PC의 Tailscale이 켜져 있었다면 다시 연결(QR)하지 않아도 되고, 휴대폰 알림이 켜져 있으면 PC가 새 버전으로 시작할 때 현재 경로를 휴대폰에 보내 줍니다.
+- 설정 파일에 남아 있던 터널 설정(암호화된 토큰 포함)은 지웁니다. 같은 Wi-Fi·Tailscale을 모두 끄고 터널만 쓰던 PC는 휴대폰 연결이 꺼지지 않도록 Tailscale을 켭니다.
+- 휴대폰 앱: 연결 안내·연결 실패·개인정보 문구에서 Cloudflare를 뺐습니다. 옛 PC가 보내는 터널 경로는 건너뜁니다.
+<!-- /ko -->
+
+<!-- en -->
+Connecting from outside home now goes through Tailscale only; the Cloudflare Tunnel path is gone.
+
+### Changed
+- **Cloudflare Tunnel path removed**: "Connect from anywhere (Cloudflare Tunnel)" under Settings → Connect is gone. Anyone who knew the tunnel address could reach the PC's pairing endpoint, traffic (usage and connection tokens included) was decrypted once on Cloudflare's servers, and the default temporary address changed every time the PC app restarted. To connect from outside, turn on Tailscale on both the PC and the phone (or both PCs). Same-Wi-Fi connections and phone alerts are unchanged (#379).
+- A phone that only reached the PC through the tunnel reconnects once Tailscale is on. If the PC had Tailscale on when you paired, no new QR scan is needed, and with phone alerts on the PC sends its current paths to the phone when the new version starts.
+- Leftover tunnel settings (including the encrypted token) are removed from the settings file. A PC that had Wi-Fi/LAN and Tailscale both off and relied on the tunnel gets Tailscale turned on so the phone link doesn't silently switch off.
+- Phone app: Cloudflare is dropped from the pairing hint, connection error and privacy text. Tunnel paths sent by older PCs are skipped.
+<!-- /en -->
+
 ## [1.79.2] - 2026-12-07
 
 <!-- ko -->

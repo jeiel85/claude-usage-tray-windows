@@ -129,8 +129,8 @@ public sealed record PushEndpointsEnvelope(int Schema, string Kind, string PcId,
 
 /// <summary>
 /// 이 PC 의 현재 경로를 휴대폰에 조용히 알리는 푸시(#225, Homebase DECISIONS M-23).
-/// 휴대폰은 연결에 성공해야 <c>/api/v1/endpoints</c> 로 새 경로를 받는데, Quick Tunnel 주소는 앱을 다시 시작할 때마다 바뀌어
-/// 밖에 있는 휴대폰은 새 주소를 알 길이 없다 — 그래서 바뀐 경로를 푸시로 보낸다.
+/// 휴대폰은 연결에 성공해야 <c>/api/v1/endpoints</c> 로 새 경로를 받는데, LAN IP 가 바뀌었거나 Tailscale 을 나중에 켠 경우
+/// 옛 경로로만 닿던 휴대폰은 새 경로를 알 길이 없다 — 그래서 바뀐 경로를 푸시로 보낸다.
 /// </summary>
 public static class PushEndpoints
 {

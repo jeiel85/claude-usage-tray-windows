@@ -38,5 +38,5 @@
     <string name="update_dialog_retry">重试</string>
     <string name="update_dialog_reinstall">当前安装的是临时(调试)签名版本，Android 不会在其上安装更新。请先卸载一次，再安装发布页面上的 APK — 之后即可在应用内更新。已连接的电脑需要重新添加。</string>
     <string name="update_dialog_release_page">打开发布页面</string>
-    <string name="about_privacy">本应用只连接你配对的电脑 — 直接连接，或经由该电脑开启的 Cloudflare Tunnel。没有广告、分析或使用记录收集。其他外发流量只有每天一次的更新检查(GitHub)和经由推送应用中继服务器的端到端加密通知。</string>
+    <string name="about_privacy">本应用只连接你配对的电脑 — 通过同一 Wi-Fi 或 Tailscale 直接连接。没有广告、分析或使用记录收集。其他外发流量只有每天一次的更新检查(GitHub)和经由推送应用中继服务器的端到端加密通知。</string>
 </resources>

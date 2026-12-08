@@ -169,24 +169,36 @@ public class NotificationSettings
     public int MobilePort { get; set; } = Services.Mobile.MobileProtocol.DefaultPort;
     /// <summary>127.0.0.1 에도 연다 — 개발·에뮬레이터(adb reverse) 전용, 파일에서만 켠다.</summary>
     public bool MobileBindLoopback { get; set; } = false;
+
     /// <summary>
-    /// 밖에서도 연결: Cloudflare Tunnel(#225). 켜면 cloudflared 를 하위 프로세스로 띄운다. 인터넷에 경로가 생기므로 기본은 꺼짐.
+    /// Cloudflare Tunnel 경로(#225)가 쓰던 키. #379 에서 경로를 없앴다 — 이 버전은 모르는 키라 <see cref="UnknownFields"/> 에 담긴다.
     /// </summary>
-    public bool MobileCloudflare { get; set; } = false;
-    /// <summary>이름 있는 터널의 공인 호스트명(예: <c>pc.example.com</c>). 토큰과 함께 쓴다.</summary>
-    public string MobileCloudflareHostname { get; set; } = "";
+    internal static readonly string[] RemovedCloudflareKeys =
+        ["MobileCloudflare", "MobileCloudflareHostname", "MobileCloudflareTokenProtected", "MobileCloudflaredPath"];
+
     /// <summary>
-    /// 이름 있는 터널 토큰(Cloudflare 대시보드). DPAPI(현재 사용자)로 암호화한 base64 로만 저장한다 —
-    /// 설정 파일이 동기화·백업되어도 다른 PC·사용자는 풀 수 없다. 비어 있으면 Quick Tunnel.
+    /// Input : 없음(읽은 설정)
+    /// Output: 없음 — 없앤 Cloudflare 설정을 지운다
+    /// 핵심 로직: 모르는 키는 저장할 때 그대로 다시 쓰므로(#89), 지우지 않으면 쓰지 않는 터널 토큰(DPAPI)이 파일에 계속 남는다.
+    ///           LAN·Tailscale 을 끄고 Cloudflare 로만 열어 둔 PC 는 그대로 두면 휴대폰 연결이 말없이 꺼진다 — 밖에서 닿는
+    ///           남은 경로인 Tailscale 을 켠다(인터넷에 열던 것보다 좁은 범위라 사용자가 연 범위를 넓히지 않는다).
+    ///           <see cref="MigrateLegacyProviders"/> 처럼 읽을 때마다 같은 결과를 내고, 다음 저장 때 파일에서도 빠진다.
     /// </summary>
-    public string MobileCloudflareTokenProtected { get; set; } = "";
+    public void MigrateRemovedCloudflare()
+    {
+        if (UnknownFields is not { Count: > 0 } fields) return;
+        var tunnelOn = fields.TryGetValue("MobileCloudflare", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.True;
+        foreach (var key in RemovedCloudflareKeys) fields.Remove(key);
+        if (fields.Count == 0) UnknownFields = null;
+        if (tunnelOn && MobileEnabled && !MobileLan && !MobileTailscale && !MobileBindLoopback)
+            MobileTailscale = true;
+    }
+
     /// <summary>
-    /// 100milionseek(DeepSeek 무료 API) 키(#306). 터널 토큰과 같이 DPAPI(현재 사용자) base64 로만 저장한다.
+    /// 100milionseek(DeepSeek 무료 API) 키(#306). DPAPI(현재 사용자) base64 로만 저장한다.
     /// 비어 있으면 일일 한도를 조회하지 않는다.
     /// </summary>
     public string HmsApiKeyProtected { get; set; } = "";
-    /// <summary>cloudflared.exe 경로. 비우면 설치 폴더·PATH 에서 찾는다(파일에서만 바꾼다).</summary>
-    public string MobileCloudflaredPath { get; set; } = "";
 
     // Backward compatibility with old schema used by ViewModel.
     [JsonIgnore]

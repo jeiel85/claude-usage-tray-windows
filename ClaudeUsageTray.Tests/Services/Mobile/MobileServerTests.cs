@@ -77,7 +77,7 @@ public class MobileServerTests : IDisposable
     [Fact]
     public void WrongCodesSentWhileNoQrIsShownDoNotLockTheNextQr()
     {
-        // Cloudflare 경로를 켜면 인터넷의 누구나 /pair 를 부를 수 있다(#290). QR 을 띄우기 전에 보낸 틀린 코드가
+        // 경로에 닿는 누구나 /pair 를 부를 수 있다(#290). QR 을 띄우기 전에 보낸 틀린 코드가
         // 사용자가 띄울 QR 을 막으면 안 된다.
         var time = new FakeTime(MobileProtocolFixtures.Now);
         var pairing = new PairingService(new MobileDeviceStore(_dir, time), time);

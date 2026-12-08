@@ -127,8 +127,8 @@ data class PushMessage(
 /**
  * A PC's current paths, pushed silently when a new one appears (#225, ported from Homebase M-23;
  * fixture `push-endpoints.v1.json`). The app only learns new paths from `/api/v1/endpoints`, which
- * needs a working path first — so when the PC restarts and its Cloudflare Quick Tunnel gets a new
- * address, a phone that could only reach it that way would be stranded until paired again.
+ * needs a working path first — so when the PC's LAN address changes or it turns Tailscale on later, a phone
+ * that could only reach it the old way would be stranded until paired again.
  */
 data class PushEndpointsUpdate(val pcId: String, val tsEpochMillis: Long, val endpoints: List<Endpoint>) {
     /**

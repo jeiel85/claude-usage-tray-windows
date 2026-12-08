@@ -84,7 +84,7 @@ data class PairingOffer(
         private val COMPACT_TRANSPORTS = mapOf(
             "l" to Triple(Endpoint.LAN, DEFAULT_PORT, true),
             "t" to Triple(Endpoint.TAILSCALE, DEFAULT_PORT, false),
-            "c" to Triple(Endpoint.CLOUDFLARE, 443, true),
+            // "c" was Cloudflare Tunnel (#379 removed it) — left out so old offers skip that row; never reuse it.
             "o" to Triple(Endpoint.LOOPBACK, DEFAULT_PORT, false),
         )
         private const val DEFAULT_PORT = 47830

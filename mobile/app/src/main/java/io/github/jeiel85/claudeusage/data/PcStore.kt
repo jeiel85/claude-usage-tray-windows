@@ -47,7 +47,7 @@ class PcStore(context: Context) {
     /**
      * One list per process, shared by every PcStore instance. The activity's store feeds the live hub,
      * while a push receiver builds its own store to apply a path update (#225); with a list per instance
-     * the hub would never see the new paths and keep retrying the old Quick Tunnel address.
+     * the hub would never see the new paths and keep retrying the old address.
      */
     private val _pcs: MutableStateFlow<List<PcEntry>> =
         shared ?: synchronized(LOCK) { shared ?: MutableStateFlow(load()).also { shared = it } }

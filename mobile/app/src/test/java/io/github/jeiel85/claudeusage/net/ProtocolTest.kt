@@ -3,6 +3,7 @@ package io.github.jeiel85.claudeusage.net
 import io.github.jeiel85.claudeusage.domain.AccountAggregator
 import io.github.jeiel85.claudeusage.domain.PcView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -152,12 +153,11 @@ class ProtocolTest {
         val offer = PairingOffer.parse(link)
         assertNotNull(offer)
         assertEquals("HOME-PC", offer!!.pcName)
-        assertEquals(4, offer.endpoints.size)
-        val cf = offer.endpoints.single { it.transport == Endpoint.CLOUDFLARE }
-        assertTrue(cf.tls)
-        assertNull(cf.certSha256) // public certificate: system CAs, no pin
-        assertTrue(cf.isQuickTunnel)
-        assertEquals("https://bright-fox-quiet-river.trycloudflare.com/api/v1/live", cf.url("/api/v1/live"))
+        assertEquals(3, offer.endpoints.size)
+        val ts = offer.endpoints.first { it.transport == Endpoint.TAILSCALE }
+        assertFalse(ts.tls) // WireGuard encrypts the tailnet
+        assertNull(ts.certSha256)
+        assertEquals("http://home-pc.tail1234.ts.net:47830/api/v1/live", ts.url("/api/v1/live"))
         val lan = offer.endpoints.first { it.transport == Endpoint.LAN }
         assertTrue(lan.tls)
         assertEquals(64, lan.certSha256!!.length)
@@ -181,8 +181,9 @@ class ProtocolTest {
             """{"cu":2,"i":"p","n":"N","c":"k","x":1794625500,"h":"T5qKfRwrPk9aa3yNng8RIjNEVWZ3iJkAqrvM3e7_ABE",
                "e":[["t","100.64.0.1",50000],["z","x"],["c","a.example.com"],["l","8.8.8.8"],["l","10.0.0.2","bad"],["l","10.0.0.3"]]}""",
         )!!
-        assertEquals(listOf("tailscale|100.64.0.1|50000", "cloudflare|a.example.com|443", "lan|10.0.0.3|47830"), o.endpoints.map { it.key })
-        assertEquals(listOf(false, true, true), o.endpoints.map { it.tls })
+        // "c" was the Cloudflare Tunnel path (#379): an old PC's offer still parses, without that row.
+        assertEquals(listOf("tailscale|100.64.0.1|50000", "lan|10.0.0.3|47830"), o.endpoints.map { it.key })
+        assertEquals(listOf(false, true), o.endpoints.map { it.tls })
         assertEquals("4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011", o.endpoints.last().certSha256)
         // Without the pin a LAN row is no path at all (TLS pinning is not optional), so this offer has none left.
         assertNull(PairingOffer.parse("""{"cu":2,"i":"p","n":"N","c":"k","e":[["l","10.0.0.3"]]}"""))
@@ -199,7 +200,7 @@ class ProtocolTest {
     @Test
     fun endpoints_fixture_parses() {
         val list = parseEndpointsResponse(fixture("endpoints.v1.json"))
-        assertEquals(listOf(Endpoint.LAN, Endpoint.TAILSCALE, Endpoint.TAILSCALE, Endpoint.CLOUDFLARE), list.map { it.transport })
+        assertEquals(listOf(Endpoint.LAN, Endpoint.TAILSCALE, Endpoint.TAILSCALE), list.map { it.transport })
     }
 
     @Test(expected = ProtocolException::class)
@@ -217,11 +218,10 @@ class ProtocolTest {
     fun endpoint_parse_rejects_url_injection_downgrade_and_unknown_transports() {
         val pin = "4f9a8a7d1c2b3e4f5a6b7c8d9e0f11223344556677889900aabbccddeeff0011"
         // URL injection chars
-        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"evil.com/x#","port":443,"tls":true}""")))
-        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"user@evil.com","port":443,"tls":true}""")))
-        // Cleartext cloudflare or non-443 port
-        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"pc.trycloudflare.com","port":443,"tls":false}""")))
-        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"pc.trycloudflare.com","port":80,"tls":true}""")))
+        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"tailscale","host":"evil.ts.net/x#","port":47830,"tls":false}""")))
+        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"tailscale","host":"user@home-pc.tail1234.ts.net","port":47830,"tls":false}""")))
+        // Cloudflare Tunnel was removed (#379): a path an older PC still sends, or one stored before, is dropped.
+        assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"pc.trycloudflare.com","port":443,"tls":true}""")))
         // Public IP for LAN
         assertNull(Endpoint.parse(org.json.JSONObject("""{"transport":"lan","host":"8.8.8.8","port":47830,"tls":true,"certSha256":"$pin"}""")))
         // Non-tailnet cleartext host for tailscale
@@ -232,7 +232,6 @@ class ProtocolTest {
         assertNotNull(Endpoint.parse(org.json.JSONObject("""{"transport":"lan","host":"192.168.0.2","port":47830,"tls":true,"certSha256":"$pin"}""")))
         assertNotNull(Endpoint.parse(org.json.JSONObject("""{"transport":"tailscale","host":"100.101.102.103","port":47830,"tls":false}""")))
         assertNotNull(Endpoint.parse(org.json.JSONObject("""{"transport":"tailscale","host":"home-pc.tail1234.ts.net","port":47830,"tls":false}""")))
-        assertNotNull(Endpoint.parse(org.json.JSONObject("""{"transport":"cloudflare","host":"pc.trycloudflare.com","port":443,"tls":true}""")))
         assertNotNull(Endpoint.parse(org.json.JSONObject("""{"transport":"loopback","host":"127.0.0.1","port":47830,"tls":false}""")))
     }
 

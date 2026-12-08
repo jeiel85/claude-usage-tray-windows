@@ -713,18 +713,21 @@ public sealed class PeerSyncClient : IDisposable
     }
 
     /// <summary>
-    /// LAN 을 먼저(같은 집·사무실이면 가장 빠름), 그다음 Tailscale, 그다음 Cloudflare Tunnel(#225 — 다른 네트워크라도 인터넷만 되면
-    /// 닿지만 Cloudflare 를 거쳐 가장 느리다). 이 PC 에서 PC 로 가므로 네트워크 힌트 없이 모두 차례로 시도한다.
-    /// Cloudflare 경로는 공인 인증서라 핀 없이 시스템 CA 로 검증한다(<see cref="CreateHttp"/>).
+    /// LAN 을 먼저(같은 집·사무실이면 가장 빠름), 그다음 Tailscale, 그다음 루프백. 이 PC 에서 PC 로 가므로 네트워크 힌트 없이
+    /// 모두 차례로 시도한다. 모르는 전송은 건너뛴다 — #379 이전에 저장한 연결에는 없앤 Cloudflare 경로가 남아 있을 수 있다.
     /// </summary>
     internal static IEnumerable<MobileEndpoint> Order(IReadOnlyList<MobileEndpoint> endpoints) =>
-        endpoints.OrderBy(e => e.Transport switch
-        {
-            MobileTransport.Lan => 0,
-            MobileTransport.Tailscale => 1,
-            MobileTransport.Cloudflare => 2,
-            _ => 3,
-        });
+        endpoints
+            .Select(e => (Endpoint: e, Rank: e.Transport switch
+            {
+                MobileTransport.Lan => 0,
+                MobileTransport.Tailscale => 1,
+                MobileTransport.Loopback => 2,
+                _ => -1,
+            }))
+            .Where(x => x.Rank >= 0)
+            .OrderBy(x => x.Rank)
+            .Select(x => x.Endpoint);
 
     internal static string Url(MobileEndpoint e, string path, bool webSocket = false)
     {
@@ -757,13 +760,6 @@ public sealed class PeerSyncClient : IDisposable
                     && IsValidCertPin(e.CertSha256)
                     && IPAddress.TryParse(host, out var lanIp)
                     && MobileNetwork.IsPrivateV4(lanIp);
-
-            case MobileTransport.Cloudflare:
-                return e.Tls
-                    && e.Port == 443
-                    && string.IsNullOrEmpty(e.CertSha256)
-                    && IsValidDnsHostname(host)
-                    && !IPAddress.TryParse(host, out _);
 
             case MobileTransport.Tailscale:
                 if (IPAddress.TryParse(host, out var tsIp))
