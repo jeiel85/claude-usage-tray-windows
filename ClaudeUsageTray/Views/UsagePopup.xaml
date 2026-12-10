@@ -867,7 +867,9 @@
 
                             <!-- Console 프로모션 크레딧(#354) — Max 구독에 딸린 API 크레딧 등. claude.ai 추가 사용과 다른 돈이다.
                                  설정에서 Console 을 연결한 PC 에만 보인다. 막대는 쓴 비율(다른 게이지처럼 쓸수록 찬다). -->
-                            <Grid x:Name="ClaudeConsoleCreditsRow" Margin="0,10,0,0" Background="Transparent" ToolTip="{Binding LblConsoleCreditsTip}">
+                            <!-- 누르면 API 키별 이번 달 비용 창(#382). -->
+                            <Grid x:Name="ClaudeConsoleCreditsRow" Margin="0,10,0,0" Background="Transparent" ToolTip="{Binding LblConsoleCreditsTip}"
+                                  Cursor="Hand" MouseLeftButtonUp="ConsoleCreditsRow_Click">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Setter Property="Visibility" Value="Collapsed"/>

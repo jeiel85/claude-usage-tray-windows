@@ -631,7 +631,7 @@ namespace ClaudeUsageTray.ViewModels;
     public string LblCodexCredits => Loc.CodexCredits;
     public string LblCodexCreditsTip => Loc.CodexCreditsTip;
     public string LblConsoleCredits => Loc.ConsoleCredits;
-    public string LblConsoleCreditsTip => Loc.ConsoleCreditsTip;
+    public string LblConsoleCreditsTip => $"{Loc.ConsoleCreditsTip}\n{Loc.ConsoleKeyCostsClickTip}";
     public string LblConsoleCreditsSignedOut => Loc.ConsoleCreditsSignedOut;
     public string LblConsoleCreditsReconnect => Loc.ConsoleCreditsReconnect;
     public string LblOpenCodeNoUsage => Loc.OpenCodeNoUsageToday;
@@ -2143,6 +2143,10 @@ namespace ClaudeUsageTray.ViewModels;
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => ApplyConsoleCreditsResult(result));
         return null;
     }
+
+    /// <summary>이번 달 API 키별 비용(#382) — 크레딧 줄을 눌러 여는 창이 부른다.</summary>
+    public Task<ConsoleKeyCostResult> GetConsoleKeyCostsAsync() =>
+        _consoleCredits?.TryGetMonthlyKeyCostsAsync() ?? Task.FromResult(ConsoleKeyCostResult.NotConnected);
 
     public async Task DisconnectConsoleCreditsAsync()
     {
