@@ -97,6 +97,19 @@ public class UiSnapshotTests : IDisposable
                 var connect = new MobileConnectWindow(vm.Mobile);
                 Render(connect, "mobile-connect");
                 connect.Close();
+
+                // Console 키별 이번 달 비용 창(#382) — 2026-12-10 실측 금액.
+                var costs = new ConsoleKeyCostReport(
+                [
+                    new ConsoleKeyCost("apikey_A", "hermes-a1", 2521m, 702),
+                    new ConsoleKeyCost("apikey_B", "kunsarang-local-batch", 202m, 61),
+                    new ConsoleKeyCost("apikey_C", "doran", 23m, 40),
+                    new ConsoleKeyCost("apikey_D", "badasugi-2", 16m, 21),
+                    new ConsoleKeyCost(null, null, 274m, null),
+                ], "USD", new DateTimeOffset(2026, 12, 10, 4, 54, 45, TimeSpan.Zero));
+                var costWindow = new ConsoleKeyCostWindow(() => Task.FromResult(ConsoleKeyCostResult.Ok(costs)));
+                Render(costWindow, "console-key-costs");
+                costWindow.Close();
             }
             finally
             {

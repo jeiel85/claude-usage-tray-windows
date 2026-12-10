@@ -1803,6 +1803,106 @@ public static class Loc
         _ => "This account has no API organization. Sign in with the account that has a Console organization."
     };
 
+    // ===== Console 키별 이번 달 비용 창 (#382) =====
+
+    public static string ConsoleKeyCostsClickTip => Lang switch
+    {
+        "ko" => "눌러서 API 키별 이번 달 비용을 봅니다.",
+        "zh" => "点击查看各 API 密钥本月费用。",
+        "ja" => "クリックで API キー別の今月の費用を表示します。",
+        _ => "Click to see this month's cost per API key."
+    };
+
+    public static string ConsoleKeyCostsTitle => Lang switch
+    {
+        "ko" => "이번 달 API 비용",
+        "zh" => "本月 API 费用",
+        "ja" => "今月の API 費用",
+        _ => "API cost this month"
+    };
+
+    /// <summary>기간 — 날짜는 이미 꾸며서 받는다("12-01").</summary>
+    public static string ConsoleKeyCostsPeriod(string start) => Lang switch
+    {
+        "ko" => $"API 키별 · {start}부터 (UTC)",
+        "zh" => $"按 API 密钥 · 自 {start} 起 (UTC)",
+        "ja" => $"API キー別 · {start} から (UTC)",
+        _ => $"Per API key · since {start} (UTC)"
+    };
+
+    public static string ConsoleKeyCostsNote => Lang switch
+    {
+        "ko" => "Console 키 목록의 '비용'과 같은 값입니다. 크레딧 잔액에서 빠진 금액과는 다를 수 있고, 최근 사용은 몇 시간 늦게 반영됩니다.",
+        "zh" => "与 Console 密钥列表中的“费用”相同。可能与积分余额中扣除的金额不同，最近的用量会延迟几个小时显示。",
+        "ja" => "Console のキー一覧の「費用」と同じ値です。クレジット残高から引かれた額とは異なる場合があり、最近の利用は数時間遅れて反映されます。",
+        _ => "Same as the Cost column in the Console key list. It may differ from what was deducted from your credit balance, and recent usage can take a few hours to appear."
+    };
+
+    public static string ConsoleKeyCostsLoading => Lang switch
+    {
+        "ko" => "불러오는 중…",
+        "zh" => "加载中…",
+        "ja" => "読み込み中…",
+        _ => "Loading…"
+    };
+
+    public static string ConsoleKeyCostsEmpty => Lang switch
+    {
+        "ko" => "이번 달 사용 내역이 없습니다.",
+        "zh" => "本月没有使用记录。",
+        "ja" => "今月の利用はありません。",
+        _ => "No usage this month."
+    };
+
+    public static string ConsoleKeyCostsTotal => Lang switch
+    {
+        "ko" => "합계",
+        "zh" => "合计",
+        "ja" => "合計",
+        _ => "Total"
+    };
+
+    public static string ConsoleKeyCostsRequests(long count) => Lang switch
+    {
+        "ko" => $"요청 {count:N0}회",
+        "zh" => $"{count:N0} 次请求",
+        "ja" => $"リクエスト {count:N0} 回",
+        _ => count == 1 ? "1 request" : $"{count:N0} requests"
+    };
+
+    /// <summary>집계 시각 — 시각은 이미 꾸며서 받는다("13:54").</summary>
+    public static string ConsoleKeyCostsUpdated(string time) => Lang switch
+    {
+        "ko" => $"{time} 집계",
+        "zh" => $"统计于 {time}",
+        "ja" => $"{time} 集計",
+        _ => $"as of {time}"
+    };
+
+    public static string ConsoleKeyCostsUnassigned => Lang switch
+    {
+        "ko" => "키에 묶이지 않은 비용",
+        "zh" => "未关联密钥的费用",
+        "ja" => "キーに紐づかない費用",
+        _ => "Not tied to a key"
+    };
+
+    public static string ConsoleKeyCostsOpenConsole => Lang switch
+    {
+        "ko" => "Console 에서 보기",
+        "zh" => "在 Console 中查看",
+        "ja" => "Console で見る",
+        _ => "Open in Console"
+    };
+
+    public static string ConsoleKeyCostsReadFailed(string reason) => Lang switch
+    {
+        "ko" => $"키별 비용을 읽지 못했습니다({reason}).",
+        "zh" => $"未能读取各密钥费用（{reason}）。",
+        "ja" => $"キー別の費用を読み取れませんでした（{reason}）。",
+        _ => $"Could not read per-key costs ({reason})."
+    };
+
     public static string ConsoleCreditsSection => Lang switch
     {
         "ko" => "Claude Console 크레딧",

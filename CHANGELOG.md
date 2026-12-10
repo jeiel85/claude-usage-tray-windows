@@ -3,6 +3,23 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.81.0] - 2026-12-10
+
+<!-- ko -->
+Console 크레딧 줄을 누르면 API 키별 이번 달 비용을 볼 수 있습니다.
+
+### 추가
+- **API 키별 이번 달 비용 창**: 팝업의 "Console 크레딧" 줄을 누르면 Console 키 목록의 '비용' 칸과 같은 이번 달(UTC 월초부터) API 키별 비용·요청 수·비율과 합계, 집계 시각을 보여 줍니다. "Console 에서 보기" 로 웹 비용 화면을 열 수 있습니다 (#382).
+- 이 값은 크레딧 사용 내역이 아닙니다. 크레딧 지급 이후 키별 비용 합계와 실제로 크레딧에서 빠진 금액이 맞지 않아, 크레딧 막대는 키별로 나누지 않고 그대로 둡니다. 최근 사용은 몇 시간 늦게 반영됩니다.
+<!-- /ko -->
+
+<!-- en -->
+Click the Console credits row to see this month's cost per API key.
+
+### Added
+- **API cost per key this month**: clicking "Console credits" in the popup opens a window with this month's (since the 1st, UTC) cost, request count and share per API key — the same numbers as the Cost column in the Console key list — plus the total and when Console last aggregated them. "Open in Console" opens the cost page (#382).
+- These are costs, not a breakdown of the credit. The per-key total since the credit was granted did not match what was deducted from the credit, so the credit bar is not split by key. Recent usage can take a few hours to appear.
+<!-- /en -->
 ## [1.80.0] - 2026-12-08
 
 <!-- ko -->

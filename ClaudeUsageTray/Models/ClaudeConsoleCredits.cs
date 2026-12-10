@@ -45,6 +45,26 @@ public enum ClaudeConsoleSessionState
     Unavailable,
 }
 
+/// <summary>
+/// 이번 달 API 키 하나의 비용(#382). 금액은 센트 단위 소수(<c>analytics/cost</c> 의 <c>cost.amount</c>, 1045.4504 = $10.45).
+/// <see cref="KeyId"/> 가 null 이면 키에 묶이지 않은 비용.
+/// </summary>
+public sealed record ConsoleKeyCost(string? KeyId, string? Name, decimal AmountMinor, long? Requests);
+
+/// <summary>이번 달(UTC 월초~지금) 키별 비용 — 금액 큰 순. Console 키 목록의 '비용' 칸과 같은 값이고 크레딧 차감 내역이 아니다.</summary>
+public sealed record ConsoleKeyCostReport(IReadOnlyList<ConsoleKeyCost> Keys, string Currency, DateTimeOffset? RefreshedAt)
+{
+    public decimal TotalMinor => Keys.Sum(k => k.AmountMinor);
+}
+
+public sealed record ConsoleKeyCostResult(ClaudeConsoleSessionState State, ConsoleKeyCostReport? Report = null, string? Error = null)
+{
+    public static ConsoleKeyCostResult NotConnected { get; } = new(ClaudeConsoleSessionState.NotConnected);
+    public static ConsoleKeyCostResult SignedOut { get; } = new(ClaudeConsoleSessionState.SignedOut);
+    public static ConsoleKeyCostResult Ok(ConsoleKeyCostReport report) => new(ClaudeConsoleSessionState.Ok, report);
+    public static ConsoleKeyCostResult Failed(string error) => new(ClaudeConsoleSessionState.Unavailable, null, error);
+}
+
 public sealed record ClaudeConsoleReadResult(ClaudeConsoleSessionState State, ClaudeConsoleCredits? Credits = null)
 {
     public static ClaudeConsoleReadResult NotConnected { get; } = new(ClaudeConsoleSessionState.NotConnected);

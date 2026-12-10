@@ -52,6 +52,9 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private ClaudeConsoleReadResult _lastFailure = ClaudeConsoleReadResult.Unavailable;
     private int _consecutiveUnavailable;
     private string? _orgId;
+    private static readonly TimeSpan KeyCostCacheDuration = TimeSpan.FromMinutes(5);
+    private ConsoleKeyCostResult? _keyCosts;
+    private DateTimeOffset _keyCostsExpiresAt;
 
     public string? LastError { get; private set; }
 
@@ -124,6 +127,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             _orgId = null;
             _cached = null;
+            _keyCosts = null;
             LastError = null;
             _cacheExpiresAt = default;
             _retryAfter = default;
@@ -164,6 +168,179 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             Trace.TraceWarning($"Claude Console session folder could not be removed: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 이번 달(UTC 월초~지금) API 키별 비용(#382) — Console 키 목록의 '비용' 칸(<c>range=mtd</c>)과 같은 값.
+    /// 크레딧 차감 내역이 아니다: 크레딧 지급 이후 키별 비용 합계($11.50)와 실제 차감($3.84)이 맞지 않았다(2026-12-10 실측).
+    /// 사용자가 창을 열 때만 부르고 5분 들고 있는다. 연결하지 않은 PC 에서는 WebView2 를 만들지 않는다.
+    /// </summary>
+    public async Task<ConsoleKeyCostResult> TryGetMonthlyKeyCostsAsync()
+    {
+        if (!HasSavedSession) return ConsoleKeyCostResult.NotConnected;
+        if (_keyCosts is { } cached && DateTimeOffset.Now < _keyCostsExpiresAt) return cached;
+
+        await _gate.WaitAsync();
+        try
+        {
+            if (_keyCosts is { } again && DateTimeOffset.Now < _keyCostsExpiresAt) return again;
+            if (_orgId is not { } orgId) return ConsoleKeyCostResult.NotConnected;
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null) return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("no dispatcher"));
+
+            var result = await dispatcher.InvokeAsync(() => ReadKeyCostsAsync(orgId)).Task.Unwrap();
+            if (result.State == ClaudeConsoleSessionState.Ok)
+            {
+                _keyCosts = result;
+                _keyCostsExpiresAt = DateTimeOffset.Now.Add(KeyCostCacheDuration);
+            }
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Claude Console key costs could not be read: {ex.Message}");
+            return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed(ex.GetType().Name));
+        }
+        finally
+        {
+            if (!_disposed) _gate.Release();
+        }
+    }
+
+    private async Task<ConsoleKeyCostResult> ReadKeyCostsAsync(string orgId)
+    {
+        await EnsureWebViewAsync(interactive: false);
+        if (_window == null || _webView?.CoreWebView2 == null)
+            return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("no web view"));
+
+        using var cts = new CancellationTokenSource(BackgroundReadTimeout);
+        _activeRead = cts;
+        try
+        {
+            if (await OpenDocumentAsync(OrganizationsUri, cts.Token) is { } openError)
+                return ConsoleKeyCostResult.Failed(openError);
+            var now = DateTimeOffset.UtcNow;
+            var response = await FetchAsync(KeyCostsPath(now), cts.Token, KeyCostHeaders(orgId));
+            if (response.Status is 401 or 403)
+            {
+                // 이 API 는 세션이 풀려도 "Credential is invalid." 로만 답한다 — 조직 목록으로 로그아웃인지 가른다.
+                var orgs = await FetchAsync(OrganizationsPath, cts.Token);
+                if (IsSessionInvalid(orgs)) return ConsoleKeyCostResult.SignedOut;
+            }
+            return InterpretKeyCosts(response);
+        }
+        catch (OperationCanceledException)
+        {
+            return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("timeout"));
+        }
+        finally
+        {
+            _activeRead = null;
+            _fetcher.AbandonPending();
+            if (_window is { IsVisible: true } window) window.Hide();
+        }
+    }
+
+    internal static ConsoleKeyCostResult InterpretKeyCosts(ConsoleResponse response)
+    {
+        if (response.Status != 200)
+            return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed(
+                response.Status == 0 ? "no response" : $"HTTP {response.Status}"));
+        if (TryParseKeyCosts(response.Body, out var report)) return ConsoleKeyCostResult.Ok(report!);
+        DiagnosticLog.Once("console-key-costs-format",
+            $"Console analytics/cost: 키별 비용을 읽지 못함 — 최상위 키: {TopLevelKeys(response.Body)} (#382).");
+        return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("unexpected format"));
+    }
+
+    /// <summary>이번 달 키별 비용 경로 — Console 비용 화면이 부르는 것과 같은 범위(월초 0시 ~ 내일 0시, UTC).</summary>
+    internal static string KeyCostsPath(DateTimeOffset nowUtc)
+    {
+        var utc = nowUtc.ToUniversalTime();
+        var start = new DateTimeOffset(utc.Year, utc.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var end = new DateTimeOffset(utc.Year, utc.Month, utc.Day, 0, 0, 0, TimeSpan.Zero).AddDays(1);
+        static string Iso(DateTimeOffset value) =>
+            Uri.EscapeDataString(value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+        return $"/v1/organizations/analytics/cost?starting_at={Iso(start)}&ending_at={Iso(end)}&group_by%5B%5D=api_key_id&limit=5000";
+    }
+
+    /// <summary>
+    /// 이 API 가 요구하는 헤더(2026-12-10 실측) — 하나라도 빠지면 401 <c>Credential is invalid.</c>.
+    /// 버전·베타 값은 Console 웹이 보내는 값 그대로다. 바뀌면 이 두 줄만 고친다.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> KeyCostHeaders(string orgId) => new Dictionary<string, string>
+    {
+        ["anthropic-version"] = "2026-10-21",
+        ["anthropic-beta"] = "analytics-usage-cost-2026-08-24",
+        ["x-organization-uuid"] = orgId,
+    };
+
+    /// <summary>
+    /// <c>analytics/cost</c> 응답을 키별로 합친다. <c>cost.amount</c> 는 센트 단위 소수 문자열("2762.493600" = $27.62).
+    /// 키에 묶이지 않은 비용(<c>api_key_id</c> null)은 0 이 아닐 때만 한 줄로 남긴다. 다른 통화 행은 넣지 않는다.
+    /// </summary>
+    internal static bool TryParseKeyCosts(string? json, out ConsoleKeyCostReport? report)
+    {
+        report = null;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+                return false;
+
+            string? currency = null;
+            var keys = new Dictionary<string, (string? Id, string? Name, decimal Amount, long? Requests)>(StringComparer.Ordinal);
+            foreach (var row in data.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Object
+                    || !row.TryGetProperty("cost", out var cost) || cost.ValueKind != JsonValueKind.Object
+                    || ReadDecimal(cost, "amount") is not { } amount)
+                    continue;
+                var rowCurrency = ReadString(cost, "currency")?.Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(rowCurrency)) continue;
+                if (currency != null && currency != rowCurrency) continue;
+                currency = rowCurrency;
+
+                string? id = null, name = null;
+                if (row.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.Object)
+                {
+                    id = ReadString(group, "api_key_id");
+                    name = ReadString(group, "api_key_name");
+                }
+                var requests = ReadLong(cost, "requests");
+                var slot = id ?? "";
+                keys[slot] = keys.TryGetValue(slot, out var seen)
+                    ? (id, seen.Name ?? name, seen.Amount + amount, Add(seen.Requests, requests))
+                    : (id, name, amount, requests);
+            }
+
+            var list = keys.Values
+                .Where(k => k.Id != null || k.Amount != 0)
+                .Select(k => new ConsoleKeyCost(k.Id, k.Name, k.Amount, k.Requests))
+                .OrderByDescending(k => k.AmountMinor)
+                .ThenBy(k => k.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            report = new ConsoleKeyCostReport(list, currency ?? "USD", ReadDate(root, "data_refreshed_at"));
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        static long? Add(long? a, long? b) => a is null && b is null ? null : (a ?? 0) + (b ?? 0);
+    }
+
+    private static decimal? ReadDecimal(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value)) return null;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number)) return number;
+        return value.ValueKind == JsonValueKind.String
+               && decimal.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
     }
 
     private ClaudeConsoleReadResult RegisterFailure(ClaudeConsoleReadResult result, DateTimeOffset now)
@@ -220,7 +397,11 @@ public sealed class ClaudeConsoleCreditService : IDisposable
 
     private async Task<ClaudeConsoleReadResult> ReadOnceAsync(CancellationToken cancellationToken)
     {
-        if (!await OpenDocumentAsync(OrganizationsUri, cancellationToken)) return ClaudeConsoleReadResult.Unavailable;
+        if (await OpenDocumentAsync(OrganizationsUri, cancellationToken) is { } openError)
+        {
+            LastError = openError;
+            return ClaudeConsoleReadResult.Unavailable;
+        }
         return Finish(await ReadCreditsAsync(path => FetchAsync(path, cancellationToken), _orgId, DateTimeOffset.Now));
     }
 
@@ -246,6 +427,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         if (outcome.State == ClaudeConsoleSessionState.Ok && outcome.OrgId is { } orgId && orgId != _orgId)
         {
             _orgId = orgId;
+            _keyCosts = null;
             WriteOrgId(_orgIdPath, orgId);
         }
         LastError = outcome.Error;
@@ -456,33 +638,30 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             ? parsed.ToLocalTime()
             : null;
 
-    /// <summary>숨은 WebView2 에 문서를 열고 탐색 완료를 기다린다. 응답 코드조차 없을 때만 실패(네트워크 미준비 등).</summary>
-    private async Task<bool> OpenDocumentAsync(Uri uri, CancellationToken cancellationToken)
+    /// <summary>
+    /// 숨은 WebView2 에 문서를 열고 탐색 완료를 기다린다. 응답 코드조차 없을 때만 실패(네트워크 미준비 등) — 실패 이유 문구, 성공이면 null.
+    /// <see cref="LastError"/> 는 건드리지 않는다(키별 비용 창의 실패가 크레딧 상태 문구를 바꾸지 않게).
+    /// </summary>
+    private async Task<string?> OpenDocumentAsync(Uri uri, CancellationToken cancellationToken)
     {
         var core = _webView!.CoreWebView2;
         var args = await WebDocumentFetcher.NavigateAsync(core, uri, cancellationToken);
-        if (args.HttpStatusCode == 0)
-        {
-            LastError = Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
-            return false;
-        }
-        if (!IsConsoleOrigin(core.Source))
-        {
-            LastError = Loc.ConsoleCreditsReadFailed("unexpected page");
-            return false;
-        }
-        return true;
+        if (args.HttpStatusCode == 0) return Loc.ConsoleCreditsReadFailed(args.WebErrorStatus.ToString());
+        if (!IsConsoleOrigin(core.Source)) return Loc.ConsoleCreditsReadFailed("unexpected page");
+        return null;
     }
 
     /// <summary>지금 열린 platform.claude.com 문서 안에서 API 하나를 부른다. 응답을 못 받으면 상태 0.</summary>
-    private Task<ConsoleResponse> FetchAsync(string path, CancellationToken cancellationToken) =>
-        _fetcher.FetchAsync(_webView?.CoreWebView2, id => BuildFetchScript(id, "https://platform.claude.com" + path), cancellationToken);
+    private Task<ConsoleResponse> FetchAsync(
+        string path, CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? headers = null) =>
+        _fetcher.FetchAsync(_webView?.CoreWebView2,
+            id => BuildFetchScript(id, "https://platform.claude.com" + path, headers), cancellationToken);
 
     /// <summary>
     /// 문서 안에서 실행할 fetch. 오류 응답도 본문 앞부분을 돌려준다 — 로그아웃(<see cref="SessionInvalidCode"/>)과
     /// 다른 403 을 가르기 위해서다. 주소는 절대 경로라 다른 사이트 문서에서 실행돼도 쿠키 없는 교차 출처 요청으로 끝난다.
     /// </summary>
-    internal static string BuildFetchScript(string id, string url) => $$"""
+    internal static string BuildFetchScript(string id, string url, IReadOnlyDictionary<string, string>? headers = null) => $$"""
         (() => {
           const id = {{JsonSerializer.Serialize(id)}};
           const post = (status, body) => {
@@ -491,13 +670,22 @@ public sealed class ClaudeConsoleCreditService : IDisposable
           fetch({{JsonSerializer.Serialize(url)}}, {
             credentials: "same-origin",
             cache: "no-store",
-            headers: { "Accept": "application/json" },
+            headers: {{JsonSerializer.Serialize(MergeHeaders(headers))}},
             signal: AbortSignal.timeout({{(int)FetchTimeout.TotalMilliseconds}})
           })
             .then(r => r.text().then(body => post(r.status, r.status === 200 ? body : body.slice(0, 2000))))
             .catch(() => post(0, ""));
         })();
         """;
+
+    /// <summary>항상 보내는 <c>Accept</c> 에 호출부 헤더를 더한다(같은 이름이면 호출부 값).</summary>
+    internal static Dictionary<string, string> MergeHeaders(IReadOnlyDictionary<string, string>? headers)
+    {
+        var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Accept"] = "application/json" };
+        if (headers != null)
+            foreach (var (name, value) in headers) merged[name] = value;
+        return merged;
+    }
 
     private async Task EnsureWebViewAsync(bool interactive)
     {

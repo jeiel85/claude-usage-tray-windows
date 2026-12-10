@@ -468,6 +468,23 @@ public partial class UsagePopup : Window, IDisposable
         }
     }
 
+    /// <summary>Console 크레딧 줄 → API 키별 이번 달 비용 창(#382). 창이 떠 있는 동안 팝업은 숨지 않는다.</summary>
+    private void ConsoleCreditsRow_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_loginWindowOpen || !_vm.IsConsoleCreditsConnected) return;
+        e.Handled = true;
+        _loginWindowOpen = true;
+        try
+        {
+            ConsoleKeyCostWindow.ShowNextTo(this, _vm.GetConsoleKeyCostsAsync);
+        }
+        finally
+        {
+            _loginWindowOpen = false;
+            if (IsVisible) Activate();
+        }
+    }
+
     // 로그인 창(Console·OpenCode 웹 세션)이 떠 있는 동안 — 그 창이 앞으로 오며 팝업이 비활성돼도 숨지 않는다(#356).
     private bool _loginWindowOpen;
 

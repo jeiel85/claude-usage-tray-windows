@@ -352,6 +352,132 @@ public class ClaudeConsoleCreditServiceTests
         Assert.Contains("credentials: \"same-origin\"", script);
     }
 
+    // ===== 키별 이번 달 비용(#382) — 응답 모양은 2026-12-10 platform.claude.com 실측(키 ID 는 바꿈, 빈 group 필드는 일부 생략) =====
+
+    private const string KeyCostsJson = """
+        {"data":[
+          {"starting_at":"2026-12-01T00:00:00Z","ending_at":"2026-12-11T00:00:00Z",
+           "group":{"product":null,"model":null,"workspace_id":null,"api_key_id":"apikey_A","api_key_name":"hermes-a1","cost_type":null},
+           "cost":{"currency":"USD","amount":"2521.000000","list_amount":"2521.000000","requests":700}},
+          {"starting_at":"2026-12-01T00:00:00Z","ending_at":"2026-12-11T00:00:00Z",
+           "group":{"api_key_id":"apikey_B","api_key_name":"badasugi-2"},
+           "cost":{"currency":"USD","amount":"16.203600","list_amount":"16.203600","requests":null}},
+          {"starting_at":"2026-12-01T00:00:00Z","ending_at":"2026-12-11T00:00:00Z",
+           "group":{"api_key_id":"apikey_C","api_key_name":"kunsarang-local-batch"},
+           "cost":{"currency":"USD","amount":"202.000000","list_amount":"202.000000","requests":61}},
+          {"starting_at":"2026-12-01T00:00:00Z","ending_at":"2026-12-11T00:00:00Z",
+           "group":{"api_key_id":null,"api_key_name":null},
+           "cost":{"currency":"USD","amount":"0.000000","list_amount":"0.000000","requests":0}}
+         ],"has_more":false,"next_page":null,"data_refreshed_at":"2026-12-10T04:54:45Z"}
+        """;
+
+    [Fact]
+    public void KeyCosts_AreParsedInCentsAndSortedByAmount()
+    {
+        Assert.True(ClaudeConsoleCreditService.TryParseKeyCosts(KeyCostsJson, out var report));
+
+        Assert.Equal("USD", report!.Currency);
+        Assert.Equal(["hermes-a1", "kunsarang-local-batch", "badasugi-2"], report.Keys.Select(k => k.Name));
+        Assert.Equal(2521m, report.Keys[0].AmountMinor);
+        Assert.Equal(700, report.Keys[0].Requests);
+        Assert.Null(report.Keys[2].Requests);
+        Assert.Equal(2739.2036m, report.TotalMinor);
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 4, 54, 45, TimeSpan.Zero), report.RefreshedAt);
+    }
+
+    [Fact]
+    public void KeyCosts_KeepUnassignedCostOnlyWhenNonZero_AndMergeRepeatedKeys()
+    {
+        const string json = """
+            {"data":[
+              {"group":{"api_key_id":"apikey_A","api_key_name":"a"},"cost":{"currency":"USD","amount":"100","requests":2}},
+              {"group":{"api_key_id":"apikey_A","api_key_name":"a"},"cost":{"currency":"USD","amount":50.5,"requests":1}},
+              {"group":{"api_key_id":null},"cost":{"currency":"USD","amount":"12.5"}},
+              {"group":{"api_key_id":"apikey_E","api_key_name":"euro"},"cost":{"currency":"EUR","amount":"999"}}
+            ]}
+            """;
+        Assert.True(ClaudeConsoleCreditService.TryParseKeyCosts(json, out var report));
+
+        Assert.Equal(2, report!.Keys.Count);
+        Assert.Equal(150.5m, report.Keys[0].AmountMinor);
+        Assert.Equal(3, report.Keys[0].Requests);
+        Assert.Null(report.Keys[1].KeyId);
+        Assert.Equal(12.5m, report.Keys[1].AmountMinor);
+        Assert.Null(report.RefreshedAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("""{"error":{"type":"x"}}""")]
+    [InlineData("""{"data":{}}""")]
+    public void KeyCosts_UnexpectedShapeIsNotRead(string json) =>
+        Assert.False(ClaudeConsoleCreditService.TryParseKeyCosts(json, out _));
+
+    [Fact]
+    public void KeyCosts_ResponseStatesBecomeResults()
+    {
+        var ok = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(200, KeyCostsJson));
+        Assert.Equal(ClaudeConsoleSessionState.Ok, ok.State);
+        Assert.Equal(3, ok.Report!.Keys.Count);
+
+        var denied = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(401, """{"type":"error"}"""));
+        Assert.Equal(ClaudeConsoleSessionState.Unavailable, denied.State);
+        Assert.Contains("HTTP 401", denied.Error);
+
+        var odd = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(200, "[]"));
+        Assert.Equal(ClaudeConsoleSessionState.Unavailable, odd.State);
+        Assert.Null(odd.Report);
+    }
+
+    [Fact]
+    public void KeyCostsPath_CoversThisUtcMonthUpToTomorrow()
+    {
+        // 한국 12-01 08:00 은 UTC 11-30 23:00 — 범위는 UTC 달 기준이다(Console 비용 화면과 같음).
+        var path = ClaudeConsoleCreditService.KeyCostsPath(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.FromHours(9)));
+        Assert.Equal(
+            "/v1/organizations/analytics/cost?starting_at=2026-11-01T00%3A00%3A00Z&ending_at=2026-12-01T00%3A00%3A00Z&group_by%5B%5D=api_key_id&limit=5000",
+            path);
+    }
+
+    [Fact]
+    public void KeyCostsFetch_SendsTheHeadersTheApiRequires()
+    {
+        var script = ClaudeConsoleCreditService.BuildFetchScript(
+            "id", "https://platform.claude.com/v1/organizations/analytics/cost", ClaudeConsoleCreditService.KeyCostHeaders(ApiOrg));
+
+        Assert.Contains("\"Accept\":\"application/json\"", script);
+        Assert.Contains("\"anthropic-version\":\"2026-10-21\"", script);
+        Assert.Contains("\"anthropic-beta\":\"analytics-usage-cost-2026-08-24\"", script);
+        Assert.Contains($"\"x-organization-uuid\":\"{ApiOrg}\"", script);
+    }
+
+    [Fact]
+    public void KeyCostRows_ShowAmountShareAndUnassignedName()
+    {
+        var previous = Loc.CurrentLang;
+        Loc.SetLanguage("ko");
+        try
+        {
+            var report = new ConsoleKeyCostReport(
+                [new ConsoleKeyCost("apikey_A", "hermes-a1", 300m, 1200), new ConsoleKeyCost(null, null, 100m, null)],
+                "USD", null);
+            var rows = ClaudeUsageTray.Views.ConsoleKeyCostWindow.BuildRows(report);
+
+            Assert.Equal("hermes-a1", rows[0].Name);
+            Assert.Equal("$3.00", rows[0].Amount);
+            Assert.Equal(0.75, rows[0].Share, 3);
+            Assert.Equal("75%", rows[0].ShareText);
+            Assert.Equal("요청 1,200회", rows[0].Requests);
+            Assert.Equal(Loc.ConsoleKeyCostsUnassigned, rows[1].Name);
+            Assert.Equal("", rows[1].Requests);
+        }
+        finally
+        {
+            Loc.SetLanguage(previous);
+        }
+    }
+
     [Fact]
     public void SavedOrganizationSurvivesARestart()
     {
