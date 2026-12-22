@@ -13,6 +13,9 @@
 - .NET 런타임이 없는 PC 에서는 설치할 때 알려 줍니다. 전에는 앱이 켜지지 않는 이유를 알기 어려웠습니다.
 - 다른 폴더에서 exe 만 받아 쓰던 분이 설치하면 자동 실행이 새 위치로 바뀌고, 설정과 사용 기록은 그대로 이어집니다. 휴대폰 연결용 방화벽 규칙은 다시 추가해야 해서 앱이 한 번 알려 줍니다.
 
+### 수정
+- Claude Code 를 쓰지 않아 `~/.claude` 폴더가 없는 PC 에서 설정이 저장되지 않던 문제를 고쳤습니다.
+
 ### 변경
 - 앱이 .NET 10 에서도 실행됩니다. .NET 9 는 2026-11-10 에 지원이 끝났으니 [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0/runtime)(x64)을 권합니다.
 <!-- /ko -->
@@ -24,6 +27,9 @@ There is now an installer. If you already use the app you can leave it as it is 
 - An installer, `ClaudeUsageTray-Setup.exe`: it installs without admin rights to a folder only you can change, adds a Start menu entry, and can be removed from the Windows app list. You choose during setup whether the app starts with Windows.
 - The installer tells you when the .NET runtime is missing. Before, the app just did not start and it was hard to tell why.
 - If you had been running the plain exe from another folder, installing moves the start-with-Windows entry to the new location and keeps your settings and history. The phone connection's firewall rules have to be added again, so the app reminds you once.
+
+### Fixed
+- Settings were not saved on PCs without a `~/.claude` folder, such as those without Claude Code.
 
 ### Changed
 - The app also runs on .NET 10. Support for .NET 9 ended on 2026-11-10, so [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0/runtime) (x64) is recommended.
