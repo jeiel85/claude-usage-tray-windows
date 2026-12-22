@@ -32,8 +32,12 @@ class RouteSelectorTest {
     }
 
     @Test
-    fun unknown_network_tries_lan_then_tailscale() {
-        assertEquals(listOf(lan, tsName, tsIp), RouteSelector.order(all, null, null))
+    fun tailscale_is_never_used_without_its_vpn() {
+        // Plain HTTP: without the VPN the token would cross the Wi-Fi the phone is on (docs/DECISIONS.md D-5).
+        assertEquals(listOf(lan), RouteSelector.order(all, null, null))
+        val cafe = LocalNetworks(listOf(subnet("10.20.0.8", 16)), tailnetUp = false)
+        assertEquals(listOf(lan), RouteSelector.order(all, cafe, tsIp.key))
+        assertEquals(emptyList<Endpoint>(), RouteSelector.order(listOf(tsName, tsIp), cafe, null))
     }
 
     @Test

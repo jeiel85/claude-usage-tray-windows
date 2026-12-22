@@ -135,9 +135,15 @@ public static class MobileFirewall
         return Path.GetFileName(relativePath);
     }
 
+    /// <summary>
+    /// 관리자 스크립트 앞머리. 모듈은 Windows 폴더의 것만 읽게 한다 — PowerShell 은 <c>문서\WindowsPowerShell\Modules</c> 를 먼저 찾으므로,
+    /// 사용자 권한 프로그램이 거기에 가짜 <c>NetSecurity</c> 를 두면 사용자가 UAC 를 허용하는 순간 관리자 권한으로 실행된다.
+    /// </summary>
+    internal const string ElevatedPrelude = @"$ErrorActionPreference='Stop';$env:PSModulePath=""$PSHOME\Modules"";";
+
     private static async Task<InstallResult> RunElevatedAsync(string script)
     {
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference='Stop';" + script));
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ElevatedPrelude + script));
         try
         {
             using var p = Process.Start(new ProcessStartInfo(

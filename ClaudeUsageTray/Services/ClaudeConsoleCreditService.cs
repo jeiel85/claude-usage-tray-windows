@@ -824,6 +824,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
         _webView.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
         _webView.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
+        WebViewHardening.Apply(_webView.CoreWebView2);
         _webView.CoreWebView2.WebMessageReceived += _fetcher.OnWebMessageReceived;
         if (!interactive) _window.Hide();
     }

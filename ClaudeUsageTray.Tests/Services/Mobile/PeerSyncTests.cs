@@ -205,6 +205,38 @@ public class PeerSyncTests : IDisposable
         await WaitUntil(() => b.Client.Status().Single().Connected);
     }
 
+    /// <summary>답한 PC 가 코드에 적힌 PC 와 다르면 저장하지 않는다 — 남의 ID 를 대어 이미 연결된 PC 를 덮어쓰지 못하게(#386).</summary>
+    [Fact]
+    public async Task JoinRejectsAPcThatAnswersWithAnotherId()
+    {
+        using var a = StartPc("A");
+        using var b = StartPc("B");
+        await WaitUntil(() => a.Server.Status().Listening);
+
+        var offer = a.Server.CreateOffer()! with { PcId = "someone-else" };
+        var ex = await Assert.ThrowsAsync<PeerJoinException>(() => b.Client.JoinAsync(PairingLink.Build(offer)));
+        Assert.Equal("bad_response", ex.Code);
+        Assert.Empty(b.Client.Status());
+    }
+
+    /// <summary>해제한 PC 가 이미 열어 둔 연결로 보내는 값은 합치지 않는다(#386).</summary>
+    [Fact]
+    public async Task RevokedPcCannotKeepSendingOverItsOpenConnection()
+    {
+        using var a = StartPc("A");
+        using var b = StartPc("B");
+        await WaitUntil(() => a.Server.Status().Listening);
+        await b.Client.JoinAsync(PairingLink.Build(a.Server.CreateOffer()!));
+        b.Client.Reconcile();
+        b.Hub.PublishLocal(Snapshot("dev-b", "B", "claude", "org", 0.1));
+        await WaitUntil(() => a.Hub.Snapshot().Any(s => s.DeviceId == "dev-b"));
+
+        a.Store.Revoke(a.Store.List().Single().DeviceId);
+        b.Hub.Merge([Snapshot("dev-late", "LATE", "claude", "org", 0.9)]);
+        await Task.Delay(1000);
+        Assert.DoesNotContain(a.Hub.Snapshot(), s => s.DeviceId == "dev-late");
+    }
+
     /// <summary>
     /// 받는 쪽은 한 프레임에서 <see cref="PeerSyncHub.MaxSnapshotsPerFrame"/> 개만 합치므로(#340), 보내는 쪽은 그보다 큰 표를
     /// 나눠 보내야 한다(#342). 나누지 않으면 129번째부터는 재전송·하트비트로도 영영 닿지 않았다.

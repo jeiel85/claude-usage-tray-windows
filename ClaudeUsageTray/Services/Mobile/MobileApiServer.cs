@@ -685,6 +685,8 @@ public sealed class MobileApiServer : IDisposable
                     {
                         var bytes = await PeerSyncClient.ReceiveMessageAsync(socket, linked.Token);
                         if (bytes is null) break;
+                        // 해제한 PC 의 프레임은 합치지 않는다 — 보내는 쪽의 해제 확인은 다음 전송(최대 60초 뒤)에야 돈다.
+                        if (!_devices.IsPaired(device.DeviceId)) break;
                         // 연결해 온 PC 가 이름을 바꾸면(#271) 연결 탭 목록의 이름도 따라간다.
                         if (PeerSyncClient.ApplyFrame(sync, bytes) is { } frame)
                             _devices.RenamePc(device.DeviceId, frame.FromPcName);

@@ -1733,7 +1733,7 @@ namespace ClaudeUsageTray.ViewModels;
             $"claude-usage-{DateTime.Now:yyyyMMdd}.csv");
         _history.ExportCsv(filePath);
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{filePath}\"") { UseShellExecute = true });
     }
 
     /// <summary>

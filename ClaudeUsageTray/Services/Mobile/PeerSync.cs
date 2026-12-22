@@ -401,6 +401,8 @@ public sealed class PeerSyncClient : IDisposable
 {
     private static readonly int[] BackoffSeconds = [2, 5, 15, 30, 60];
     private const int MaxFrameBytes = 1024 * 1024;
+    /// <summary>REST 응답(페어링·경로 목록) 상한 — 실제로는 1KB 안팎이다.</summary>
+    private const int MaxResponseBytes = 64 * 1024;
 
     private readonly PeerSyncHub _hub;
     private readonly SyncPeerStore _peers;
@@ -492,6 +494,8 @@ public sealed class PeerSyncClient : IDisposable
                 }
                 var pair = JsonSerializer.Deserialize<PairResponse>(text, MobileProtocol.Json)
                     ?? throw new PeerJoinException("bad_response");
+                // 답한 PC 가 코드의 PC 와 다르면 받지 않는다 — 이미 연결해 둔 다른 PC 의 ID 를 대면 그 연결을 덮어쓰게 된다.
+                if (pair.PcId != offer.PcId) throw new PeerJoinException("bad_response");
                 _peers.Upsert(new SyncPeer(pair.PcId, pair.PcName, offer.Endpoints, pair.DeviceId, pair.Token, DateTimeOffset.UtcNow));
                 return pair.PcName;
             }
@@ -577,16 +581,16 @@ public sealed class PeerSyncClient : IDisposable
     /// </summary>
     private async Task RunSocketAsync(SyncPeer peer, MobileEndpoint e, CancellationToken ct, Action onConnected)
     {
+        // 핀·프록시·Tailscale 규칙은 REST 와 같은 처리기(CreateHandler)가 맡는다. 소켓보다 오래 살아야 해 먼저 만든다.
+        using var invoker = new HttpMessageInvoker(CreateHandler(e, TimeSpan.FromSeconds(6)));
         using var ws = new ClientWebSocket();
         ws.Options.SetRequestHeader("Authorization", $"Bearer {peer.Token}");
         ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-        if (e.CertSha256 is { } pin)
-            ws.Options.RemoteCertificateValidationCallback = (_, cert, _, _) => PinMatches(cert, pin);
         using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connectCts.CancelAfter(TimeSpan.FromSeconds(6));
         try
         {
-            await ws.ConnectAsync(new Uri(Url(e, "/api/v1/sync", webSocket: true)), connectCts.Token);
+            await ws.ConnectAsync(new Uri(Url(e, "/api/v1/sync", webSocket: true)), invoker, connectCts.Token);
         }
         catch (WebSocketException ex) when (ex.Message.Contains("401", StringComparison.Ordinal))
         {
@@ -792,12 +796,24 @@ public sealed class PeerSyncClient : IDisposable
         return true;
     }
 
-    private static HttpClient CreateHttp(MobileEndpoint e, TimeSpan timeout)
+    private static HttpClient CreateHttp(MobileEndpoint e, TimeSpan timeout) =>
+        new(CreateHandler(e, timeout)) { Timeout = timeout, MaxResponseContentBufferSize = MaxResponseBytes };
+
+    /// <summary>
+    /// 다른 PC 로 가는 모든 연결(REST·WebSocket)의 처리기.
+    /// 시스템 프록시를 쓰지 않는다 — 상대는 늘 LAN·Tailscale 주소라 프록시가 필요 없고, Windows 의 "자동으로 설정 검색"(WPAD)은 지금 붙은
+    /// 네트워크가 프록시를 정하게 하므로 Tailscale 경로의 평문 토큰이 그 프록시로 갈 수 있다. 리다이렉트도 따르지 않는다(이 API 에는 없다).
+    /// Tailscale 경로는 <see cref="TailnetConnection"/> 으로만 연결한다.
+    /// </summary>
+    internal static SocketsHttpHandler CreateHandler(MobileEndpoint e, TimeSpan connectTimeout)
     {
-        var handler = new SocketsHttpHandler { ConnectTimeout = timeout };
+        var handler = new SocketsHttpHandler { ConnectTimeout = connectTimeout, UseProxy = false, AllowAutoRedirect = false };
         if (e.CertSha256 is { } pin)
             handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, _, _) => PinMatches(cert, pin);
-        return new HttpClient(handler) { Timeout = timeout };
+        if (e.Transport == MobileTransport.Tailscale)
+            handler.ConnectCallback = (context, ct) => TailnetConnection.ConnectAsync(
+                context.DnsEndPoint, MobileNetwork.FindTailnetAddresses, Dns.GetHostAddressesAsync, ct);
+        return handler;
     }
 
     /// <summary>LAN 은 자체 서명 인증서라 CA 대신 동기화 코드에 담긴 SHA-256 과 같은지만 본다(휴대폰 앱과 같은 핀 방식).</summary>
