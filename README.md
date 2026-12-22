@@ -14,32 +14,33 @@ Windows 시스템 트레이에서 Claude, Codex(ChatGPT), OpenCode, Antigravity 
 
 ![Claude Usage Tray 스크린샷](docs/screenshot.png)
 
-## 다운로드 (바로 실행)
+## 다운로드
 
-> **[최신 릴리즈 다운로드 →](https://github.com/jeiel85/claude-usage-tray-windows/releases/latest)**
+> **[설치 파일 받기 →](https://github.com/jeiel85/claude-usage-tray-windows/releases/latest/download/ClaudeUsageTray-Setup.exe)**
 
-| 파일 | 크기 | 설명 |
-|------|------|------|
-| `ClaudeUsageTray.exe` | 약 32 MB | Framework-dependent 단일 실행 파일 — [.NET 9.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0/runtime) 필요 |
+1. `ClaudeUsageTray-Setup.exe` 를 받아 실행합니다. 코드 서명 인증서가 없는 개인 프로젝트라 SmartScreen 경고가 뜨면 **추가 정보 → 실행**을 누릅니다.
+2. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\ClaudeUsageTray` 에 설치됩니다. Windows 시작 시 자동 실행은 설치할 때 고를 수 있습니다.
+3. 작업 표시줄 오른쪽의 트레이 아이콘을 눌러 사용량을 확인합니다.
 
-**실행 방법:**
-1. 위 링크에서 `ClaudeUsageTray.exe` 다운로드
-2. 실행 (Windows Defender 경고 → **추가 정보 → 실행**)
-3. 시스템 트레이 아이콘 클릭으로 사용량 확인
+그 뒤로는 앱이 스스로 업데이트합니다. 새 버전마다 설치 파일을 다시 받을 필요가 없습니다.
 
 ## 요구 사항
 
-- Windows 10 이상
+- Windows 10(1809) 이상, 64비트
+- [**.NET Desktop Runtime 10**](https://dotnet.microsoft.com/download/dotnet/10.0/runtime) (x64) — 없으면 앱이 켜지지 않으며, 설치 파일이 알려 줍니다. .NET 9 가 이미 있으면 그대로 실행되지만 9 는 2026-11-10 에 지원이 끝났습니다.
 - [Claude Code](https://claude.ai/code) 설치 및 로그인 상태
-- [**.NET 9.0 Desktop Runtime**](https://dotnet.microsoft.com/download/dotnet/9.0/runtime) — 미설치 시 앱이 실행되지 않음
 
-### 설치 위치
+### exe 만 받아 쓰고 있었다면
 
-앱은 로그인할 때 자동으로 실행되고 스스로 업데이트하므로, **본인만 쓸 수 있는 폴더**에 두세요(예: `%LOCALAPPDATA%\Programs\ClaudeUsageTray`). `D:\` 바로 아래에 만든 폴더는 기본적으로 이 PC 의 모든 계정이 파일을 바꿀 수 있어, 다른 계정이 exe 를 바꿔치기하면 내 권한으로 실행됩니다. 아래 명령 결과에 `Authenticated Users` 나 `Users` 가 `(M)`·`(F)`·`(W)` 로 보이면 옮기는 것이 좋습니다.
+- 앱을 종료(트레이 아이콘 우클릭 → **Quit**)하고 설치 파일을 실행하세요. 설정과 사용 기록은 그대로 이어지고, 자동 실행도 새 위치로 바뀝니다. 옛 파일은 자동 실행을 쓰고 있었으면 설치 끝에 지울지 묻고, 아니면 직접 지우면 됩니다.
+- 휴대폰을 연결해 쓰고 있었다면 방화벽 규칙이 옛 위치를 가리킵니다. 설정 → **연결** → 휴대폰 연결 창에서 규칙을 다시 추가하세요(관리자 승인 필요).
+- 옮기지 않아도 업데이트는 계속 받습니다. 다만 `D:\` 바로 아래에 만든 폴더처럼 이 PC 의 다른 계정이 쓸 수 있는 곳에 두면, 그 계정이 exe 를 바꿔치기해 내 권한으로 실행시킬 수 있습니다.
 
-```powershell
-icacls "<설치 폴더>"
-```
+### 제거
+
+Windows 설정 → 앱 → 설치된 앱에서 **Claude Usage Tray** 를 제거합니다. 설정(`~/.claude/claude-usage-tray.json`)과 기록(`%APPDATA%\ClaudeUsageTray`)은 남으니, 필요 없으면 직접 지우세요.
+
+> 릴리스의 `ClaudeUsageTray.exe` 와 `.sig` 는 앱이 자동 업데이트에 쓰는 파일입니다.
 
 ## 공개 링크
 
@@ -250,7 +251,7 @@ icacls "<설치 폴더>"
 
 **편의 기능**
 - **다국어 지원**: 한국어, 영어, 일본어, 중국어 완벽 지원 (설정 창에서 즉시 변경 가능)
-- **무설치 단일 파일**: 별도의 설치 과정 없이 `exe` 파일 하나로 실행 (.NET 9.0 Desktop Runtime 필요)
+- **간단한 설치**: 관리자 권한 없이 설치하고 Windows 앱 목록에서 제거 (.NET Desktop Runtime 필요)
 - **자동 업데이트**: 새 버전 출시 시 팝업 알림 및 원클릭 업데이트
 
 ---
@@ -290,7 +291,7 @@ icacls "<설치 폴더>"
 
 ### 바로 실행 (권장)
 
-[Releases 페이지](https://github.com/jeiel85/claude-usage-tray-windows/releases)에서 최신 `ClaudeUsageTray.exe` 다운로드 후 실행하세요.
+[Releases 페이지](https://github.com/jeiel85/claude-usage-tray-windows/releases)에서 최신 `ClaudeUsageTray-Setup.exe` 를 받아 실행하세요.
 
 ### 소스에서 빌드
 

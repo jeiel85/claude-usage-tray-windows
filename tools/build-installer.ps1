@@ -16,8 +16,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "버전은 1.2.3 형식이어야 합니다: $Version" }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-$exeVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion
-if ($exeVersion -ne "$Version.0") { throw "exe 의 버전($exeVersion)이 $Version 이 아닙니다." }
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Exe)
+$exeVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+if ($exeVersion -ne $Version) { throw "exe 의 버전($exeVersion)이 $Version 이 아닙니다." }
 
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
