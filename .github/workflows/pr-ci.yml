@@ -2,6 +2,7 @@ name: PR CI
 
 # 릴리스 워크플로(release.yml)는 태그에만 돌기 때문에, PR 단계에서 빌드·테스트를 확인할 곳이 없었다.
 # - windows: Windows 앱 빌드(경고 0 확인) + xUnit 테스트(휴대폰 프로토콜 픽스처 포함)
+# - installer: 설치 파일을 만들어 러너에서 새 설치·이전·제거까지 확인(#390)
 # - android: 휴대폰 앱(mobile/) 단위 테스트(같은 픽스처 파싱) + lint + 디버그 APK(아티팩트로 내려받아 설치 시험 가능)
 on:
   pull_request:
@@ -10,6 +11,7 @@ on:
       - 'ClaudeUsageTray.Tests/**'
       - 'mobile/**'
       - 'tools/**'
+      - 'installer/**'
       - 'docs/mobile-protocol/**'
       - '.github/workflows/pr-ci.yml'
 
@@ -64,6 +66,35 @@ jobs:
           name: ui-snapshots
           path: ${{ runner.temp }}\ui\*.jpg
           if-no-files-found: ignore
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '9.x'
+
+      - name: Publish app and build installer
+        shell: pwsh
+        run: |
+          dotnet publish ClaudeUsageTray/ClaudeUsageTray.csproj -c Release -p:PublishDir=bin/fd
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $version = ([xml](Get-Content ClaudeUsageTray/ClaudeUsageTray.csproj)).Project.PropertyGroup.Version | Select-Object -First 1
+          "VERSION=$version" | Add-Content $env:GITHUB_ENV
+          ./tools/build-installer.ps1 -Exe ClaudeUsageTray/bin/fd/ClaudeUsageTray.exe -Version $version
+
+      - name: Test installer (install, migrate, uninstall)
+        shell: pwsh
+        run: ./tools/test-installer.ps1 -Setup ClaudeUsageTray-Setup.exe -Exe ClaudeUsageTray/bin/fd/ClaudeUsageTray.exe -Version $env:VERSION
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: installer
+          path: ClaudeUsageTray-Setup.exe
 
   android:
     runs-on: ubuntu-latest

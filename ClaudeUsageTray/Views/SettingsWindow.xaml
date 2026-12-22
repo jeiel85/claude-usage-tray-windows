@@ -491,6 +491,11 @@
                                 <TextBlock x:Name="LblGeneral" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
                                 <CheckBox x:Name="ChkEnabled" Style="{StaticResource CheckStyle}" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkStartWithWindows" Style="{StaticResource CheckStyle}" Click="StartWithWindows_Changed"/>
+                                <!-- 설치 파일로 설치하지 않은 경우에만 (#390) -->
+                                <StackPanel x:Name="PanelPortable" Margin="2,2,0,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="LblPortable" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap"/>
+                                    <Button x:Name="BtnGetInstaller" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="0,2,0,0" Click="BtnGetInstaller_Click"/>
+                                </StackPanel>
 
                                 <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
 

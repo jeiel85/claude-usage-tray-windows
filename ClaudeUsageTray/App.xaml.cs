@@ -167,6 +167,10 @@ public partial class App : Application
         _vm.ClaudeVm.PropertyChanged += OnVmStatusPropertyChanged;
         _vm.ClaudeVm.PropertyChanged += OnVmIconPropertyChanged;
 
+        // 풍선 알림은 트레이 아이콘을 만든 UI 스레드에서 띄운다.
+        _ = Task.Run(() => InstalledApp.AfterStart(settingsService,
+            (title, body) => Dispatcher.BeginInvoke(() => notifier.ShowLocalNotice(title, body))));
+
         await _vm.StartAsync();
     }
 

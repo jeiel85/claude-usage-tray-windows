@@ -54,12 +54,23 @@ jobs:
         run: |
           Copy-Item "ClaudeUsageTray/bin/fd/ClaudeUsageTray.exe" "ClaudeUsageTray.exe"
 
+      # 설치 파일(#390). 위의 exe 를 그대로 담는다. 업데이트에는 쓰지 않으므로 .sig 를 붙이지 않는다(docs/DECISIONS.md D-7).
+      - name: Build installer
+        shell: pwsh
+        run: ./tools/build-installer.ps1 -Exe ClaudeUsageTray.exe -Version ${{ steps.version.outputs.VERSION }}
+
+      - name: Test installer (install, migrate, uninstall)
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./tools/test-installer.ps1 -Setup ClaudeUsageTray-Setup.exe -Exe ClaudeUsageTray.exe -Version ${{ steps.version.outputs.VERSION }}
+
       - name: Upload artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fd-release
           path: |
             ClaudeUsageTray.exe
+            ClaudeUsageTray-Setup.exe
             SHA256.txt
 
   # 휴대폰 앱(mobile/, #220). 서명 키 시크릿이 있으면 정식 서명 APK, 없으면 디버그 서명 APK 를 올린다.
@@ -331,6 +342,7 @@ jobs:
           body: ${{ steps.changelog.outputs.NOTES }}
           fail_on_unmatched_files: false
           files: |
+            artifacts/ClaudeUsageTray-Setup.exe
             artifacts/ClaudeUsageTray.exe
             artifacts/SHA256.txt
             artifacts/ClaudeUsageTray-Mobile.apk

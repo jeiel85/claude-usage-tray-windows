@@ -1263,6 +1263,39 @@ public static class Loc
         _ => "Start with Windows"
     };
 
+    // 설치 파일 (#390)
+    public static string PortableNotice => Lang switch
+    {
+        "ko" => "설치하지 않고 실행 중입니다. 설치 파일을 쓰면 본인만 바꿀 수 있는 폴더에 두고, Windows 앱 목록에서 제거할 수 있습니다.",
+        "zh" => "当前未安装，直接运行。使用安装程序后，应用会放在只有您能修改的文件夹中，并可从 Windows 应用列表卸载。",
+        "ja" => "インストールせずに実行中です。インストーラーを使うと、自分だけが変更できるフォルダーに置かれ、Windows のアプリ一覧から削除できます。",
+        _ => "Running without being installed. The installer keeps the app in a folder only you can change and lets you remove it from the Windows app list."
+    };
+
+    public static string GetInstaller => Lang switch
+    {
+        "ko" => "설치 파일 받기",
+        "zh" => "获取安装程序",
+        "ja" => "インストーラーを入手",
+        _ => "Get the installer"
+    };
+
+    public static string FirewallMovedTitle => Lang switch
+    {
+        "ko" => "휴대폰 연결용 방화벽 규칙을 다시 추가하세요",
+        "zh" => "请重新添加手机连接的防火墙规则",
+        "ja" => "スマートフォン接続用のファイアウォール規則を追加し直してください",
+        _ => "Add the phone connection's firewall rules again"
+    };
+
+    public static string FirewallMovedBody => Lang switch
+    {
+        "ko" => "앱 위치가 바뀌어 예전 규칙이 맞지 않습니다. 설정 → 연결 → 휴대폰 연결 창에서 추가할 수 있습니다.",
+        "zh" => "应用位置已更改，旧规则不再适用。可在 设置 → 连接 → 手机连接窗口中添加。",
+        "ja" => "アプリの場所が変わり、以前の規則は使えません。設定 → 接続 → スマートフォン接続の画面で追加できます。",
+        _ => "The app moved, so the old rules no longer apply. Add them in Settings → Connect → the phone connection window."
+    };
+
     // Update dialog
     public static string UpdateDialogTitle => Lang switch
     {

@@ -39,7 +39,20 @@ public static class MobileFirewall
         return RuleMatches(LanRuleName, port, exePath) && RuleMatches(TailscaleRuleName, port, exePath);
     }
 
-    private static bool RuleMatches(string name, int port, string exePath)
+    /// <summary>규칙이 있는데 이 exe 를 가리키지 않는가 — 다른 폴더에서 쓰다 옮겨 온 경우다(#390). 규칙이 없으면 false.</summary>
+    public static bool PointsToAnotherExe(string exePath) =>
+        OperatingSystem.IsWindows() && (IsForAnotherExe(ReadRule(LanRuleName), exePath) || IsForAnotherExe(ReadRule(TailscaleRuleName), exePath));
+
+    internal static bool IsForAnotherExe(string? rule, string exePath) =>
+        rule is not null && !rule.Contains(exePath, StringComparison.OrdinalIgnoreCase);
+
+    private static bool RuleMatches(string name, int port, string exePath) =>
+        ReadRule(name) is { } rule
+        && rule.Contains(exePath, StringComparison.OrdinalIgnoreCase)
+        && rule.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+
+    /// <summary>그 이름의 규칙을 netsh 가 출력한 그대로. 규칙이 없거나 읽지 못하면 null.</summary>
+    private static string? ReadRule(string name)
     {
         try
         {
@@ -51,16 +64,14 @@ public static class MobileFirewall
                 RedirectStandardError = true,
                 StandardOutputEncoding = OemEncoding(),
             });
-            if (p is null) return false;
+            if (p is null) return null;
             var output = p.StandardOutput.ReadToEnd();
-            if (!p.WaitForExit(10_000)) { p.Kill(); return false; }
-            return p.ExitCode == 0
-                && output.Contains(exePath, StringComparison.OrdinalIgnoreCase)
-                && output.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            if (!p.WaitForExit(10_000)) { p.Kill(); return null; }
+            return p.ExitCode == 0 ? output : null;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            return false;
+            return null;
         }
     }
 

@@ -1101,6 +1101,7 @@ namespace ClaudeUsageTray.ViewModels;
             StartWithWindows = StartWithWindows,
             SkippedVersion = existing.SkippedVersion,
             AutoUpdateAttemptedVersion = existing.AutoUpdateAttemptedVersion,
+            FirewallCheckedExe = existing.FirewallCheckedExe,
             AutoUpdateEnabled = AutoUpdateEnabled,
             AutoUpdateCountdownSeconds = ClampAutoUpdateCountdown(AutoUpdateCountdownSeconds),
             PollingIntervalMinutes = PollingIntervalMinutes,

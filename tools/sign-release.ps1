@@ -52,7 +52,10 @@ try {
     $exeAsset = $release.assets | Where-Object name -eq 'ClaudeUsageTray.exe'
     $shaAsset = $release.assets | Where-Object name -eq 'SHA256.txt'
     if (-not $exeAsset -or -not $shaAsset) { throw "$Tag 에 ClaudeUsageTray.exe 또는 SHA256.txt 가 없습니다." }
-    foreach ($a in $exeAsset, $shaAsset) {
+    # 설치 파일(#390)은 업데이트에 쓰지 않아 서명하지 않지만, 처음 설치하는 사람이 받는 파일이라 바꿔 끼워지지 않았는지는 본다.
+    $setupAsset = $release.assets | Where-Object name -eq 'ClaudeUsageTray-Setup.exe'
+    if (-not $setupAsset -and $version -ge [Version]'1.82.0') { throw "$Tag 에 ClaudeUsageTray-Setup.exe 가 없습니다." }
+    foreach ($a in @($exeAsset, $shaAsset, $setupAsset) | Where-Object { $_ }) {
         if ($a.uploader.login -ne 'github-actions[bot]') { throw "$($a.name) 을 올린 것이 CI 가 아닙니다($($a.uploader.login)). 서명하지 않습니다." }
     }
 
