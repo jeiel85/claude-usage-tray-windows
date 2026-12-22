@@ -164,8 +164,9 @@ public class UiSnapshotTests : IDisposable
     {
         // 1.5배(144 DPI)로 그려 작은 글씨도 읽히게 한다.
         const double scale = 1.5;
-        var width = Math.Max(1, (int)Math.Ceiling(root.ActualWidth));
-        var height = Math.Max(1, (int)Math.Ceiling(root.ActualHeight));
+        // 그림은 바깥 여백(창 그림자 자리)만큼 밀려 있다 — ActualWidth 만 쓰면 오른쪽·아래가 그만큼 잘린다.
+        var width = Math.Max(1, (int)Math.Ceiling(root.ActualWidth + root.Margin.Left + root.Margin.Right));
+        var height = Math.Max(1, (int)Math.Ceiling(root.ActualHeight + root.Margin.Top + root.Margin.Bottom));
         var bitmap = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
