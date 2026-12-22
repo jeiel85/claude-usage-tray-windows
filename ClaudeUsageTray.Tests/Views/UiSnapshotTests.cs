@@ -118,6 +118,16 @@ public class UiSnapshotTests : IDisposable
                 var outdated = new ConsoleKeyCostWindow(() => Task.FromResult(ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsRequestOutdated)));
                 Render(outdated, "console-key-costs-outdated");
                 outdated.Close();
+
+                // 업데이트 창과 확인 창(#392) — 주·보조 버튼 모양을 함께 본다.
+                var update = new UpdateDialog("v9.9.9", "## v9.9.9\n- **bold** item with `code`\n- plain item", onSkip: () => { });
+                Render(update, "update-dialog");
+                update.Close();
+                var message = (Window)Activator.CreateInstance(typeof(DarkMessageBox),
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null,
+                    ["Title", "Message text for the snapshot.", "OK", "Cancel"], null)!;
+                Render(message, "message-box");
+                message.Close();
             }
             finally
             {
@@ -213,6 +223,11 @@ public class UiSnapshotTests : IDisposable
         c.ShortUsageCapped = 0.42;
         c.LongTimePercent = 0.6;
         c.HasLongTimeline = true;
+        // 7일 차트 — 오늘 막대만 진한 색(#392).
+        long[] daily = [40_000, 95_000, 60_000, 0, 130_000, 80_000, 110_000];
+        vm.HistoryData = daily
+            .Select((tokens, i) => new DailyStats(DateTime.Now.AddDays(i - 6).ToString("yyyy-MM-dd"), tokens, 0, 0, 0, 1))
+            .ToList();
         c.LongUsageCapped = 0.18;
         c.IsActive = true;
         c.ShortSummary = "42% · 2h 13m";

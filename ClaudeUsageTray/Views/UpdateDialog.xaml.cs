@@ -195,7 +195,7 @@ public partial class UpdateDialog : Window
                 {
                     FontSize = 15,
                     FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA7, 0x8B, 0xFA)), // AccentLight
+                    Foreground = Theme.Brush("TextPrimary"),
                     Margin = new Thickness(0, 10, 0, 5)
                 };
                 doc.Blocks.Add(p);
@@ -206,7 +206,7 @@ public partial class UpdateDialog : Window
                 {
                     FontSize = 17,
                     FontWeight = FontWeights.Bold,
-                    Foreground = System.Windows.Media.Brushes.White,
+                    Foreground = Theme.Brush("TextPrimary"),
                     Margin = new Thickness(0, 15, 0, 8)
                 };
                 doc.Blocks.Add(p);
@@ -215,7 +215,7 @@ public partial class UpdateDialog : Window
             else if (line.StartsWith("* ") || line.StartsWith("- "))
             {
                 var p = new Paragraph { Margin = new Thickness(10, 0, 0, 4) };
-                p.Inlines.Add(new Run("• ") { Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8B, 0x5C, 0xF6)) }); // Accent
+                p.Inlines.Add(new Run("• ") { Foreground = Theme.Brush("TextSecondary") });
                 ParseInlines(p, line.Substring(2));
                 doc.Blocks.Add(p);
             }
@@ -245,8 +245,8 @@ public partial class UpdateDialog : Window
             {
                 var r = new Run(part.Substring(1, part.Length - 2))
                 {
-                    Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2D, 0x2F, 0x45)), // BorderBrush
-                    Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x6E, 0xE7, 0xB7)), // Success/Light Green
+                    Background = Theme.Brush("RaisedBrush"),
+                    Foreground = Theme.Brush("TextBody"),
                     FontFamily = new System.Windows.Media.FontFamily("Consolas, Lucida Console, Courier New")
                 };
                 p.Inlines.Add(r);

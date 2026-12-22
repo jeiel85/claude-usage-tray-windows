@@ -10,8 +10,8 @@
     <!-- .NET 9 는 2026-11-10 에 지원이 끝났다. 9 가 없으면 더 높은 버전(10 등)에서 실행한다(D-7).
          TargetFramework 를 net10 으로 올리면 9 만 있는 기존 사용자는 자동 업데이트 뒤 앱이 켜지지 않는다. -->
     <RollForward>Major</RollForward>
-    <Version>1.82.0</Version>
-    <AssemblyVersion>1.82.0</AssemblyVersion>
+    <Version>1.83.0</Version>
+    <AssemblyVersion>1.83.0</AssemblyVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>

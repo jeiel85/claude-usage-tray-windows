@@ -1,0 +1,138 @@
+<!-- 색·버튼·막대의 유일한 정의(DESIGN.md). 창과 코드는 이 키만 쓰고 색을 직접 적지 않는다 — ThemeRuleTests 가 막는다.
+     코드에서는 Theme.Brush("키") 로 읽는다. 값을 바꾸면 DESIGN.md 와 휴대폰 Palette(mobile/.../ui/Theme.kt)도 함께 바꾼다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 바탕: 그림자 대신 한 단계씩 밝아지는 면과 1px 선으로 층을 나눈다 -->
+    <SolidColorBrush x:Key="BgBrush" Color="#0D0D0D"/>
+    <SolidColorBrush x:Key="InputBrush" Color="#101111"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#121212"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#18191A"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="#242728"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#242728"/>
+    <SolidColorBrush x:Key="LineStrongBrush" Color="#434345"/>
+    <SolidColorBrush x:Key="FocusBrush" Color="#6A6B6C"/>
+    <SolidColorBrush x:Key="TrackBrush" Color="#242728"/>
+
+    <!-- 글자. TextDim 까지는 카드 위에서 4.5:1 이상, TextDisabled 는 비활성에만 쓴다 -->
+    <SolidColorBrush x:Key="TextPrimary" Color="#F4F4F6"/>
+    <SolidColorBrush x:Key="TextBody" Color="#CDCDCD"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="#9C9C9D"/>
+    <SolidColorBrush x:Key="TextDim" Color="#838486"/>
+    <SolidColorBrush x:Key="TextDisabled" Color="#6A6B6C"/>
+
+    <!-- 주 동작: 흰 바탕에 검은 글자 -->
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#000000"/>
+
+    <!-- 상태 -->
+    <SolidColorBrush x:Key="SuccessBrush" Color="#59D499"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFC533"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF6161"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#26FF6161"/>
+
+    <!-- 서비스 색: 아이콘 칸·막대·차트에만 쓴다. OnServiceBrush 는 그 위의 글자 -->
+    <SolidColorBrush x:Key="ClaudeBrush" Color="#A78BFA"/>
+    <SolidColorBrush x:Key="ClaudeDimBrush" Color="#80A78BFA"/>
+    <SolidColorBrush x:Key="CodexBrush" Color="#59D499"/>
+    <SolidColorBrush x:Key="OpenCodeBrush" Color="#FB923C"/>
+    <SolidColorBrush x:Key="DeepSeekBrush" Color="#57C1FF"/>
+    <SolidColorBrush x:Key="AntigravityBrush" Color="#8FA8FF"/>
+    <SolidColorBrush x:Key="OnServiceBrush" Color="#07080A"/>
+
+    <!-- 게이지 막대: 높이 4, 단색. 새 서비스는 GaugeBar 를 이어받아 Foreground 만 정한다 -->
+    <Style x:Key="GaugeBar" TargetType="ProgressBar">
+        <Setter Property="Height" Value="4"/>
+        <Setter Property="Background" Value="{StaticResource TrackBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+                        <Border x:Name="PART_Track" CornerRadius="2"/>
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2"
+                                Background="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Value" Value="0">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 주 버튼: 창마다 하나. 비활성일 때 기본 WPF 템플릿은 흰 상자로 그려져 직접 그린다 -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource OnPrimaryBrush}"/>
+        <Setter Property="Padding" Value="17,8"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- 테두리를 Bg 에 두면 흰 바탕과의 경계에 가는 선이 비친다. 포커스·비활성일 때만 위에 그린다 -->
+                        <Border x:Name="Ring" BorderThickness="1" CornerRadius="8" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource PrimaryPressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource InputBrush}"/>
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                            <Setter TargetName="Bg" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 보조 버튼: 투명 바탕에 선 -->
+    <Style x:Key="SecondaryButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="16,7"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8"
+                            Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                            <Setter TargetName="Bg" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

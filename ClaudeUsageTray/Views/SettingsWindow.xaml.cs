@@ -758,16 +758,9 @@ public partial class SettingsWindow : Window, IDisposable
         PeerSyncList.ItemsSource = rows;
     }
 
-    private static readonly System.Windows.Media.Brush ConnectedDot = Frozen(0x10, 0xB9, 0x81);
-    private static readonly System.Windows.Media.Brush IdleDot = Frozen(0x5A, 0x5F, 0x7A);
-    private static readonly System.Windows.Media.Brush ErrorDot = Frozen(0xEF, 0x44, 0x44);
-
-    private static System.Windows.Media.Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
+    private static System.Windows.Media.Brush ConnectedDot => Theme.Brush("SuccessBrush");
+    private static System.Windows.Media.Brush IdleDot => Theme.Brush("TextDisabled");
+    private static System.Windows.Media.Brush ErrorDot => Theme.Brush("DangerBrush");
 
     private sealed record PeerRow(string Key, string Title, string Detail, System.Windows.Media.Brush Dot, string RemoveLabel);
 
@@ -958,8 +951,7 @@ public partial class SettingsWindow : Window, IDisposable
         if (!ValidTopicChars.IsMatch(topic))
         {
             LblNtfySecurityWarning.Text = Loc.NtfyTopicInvalidChars;
-            LblNtfySecurityWarning.Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(239, 68, 68));
+            LblNtfySecurityWarning.Foreground = Theme.Brush("DangerBrush");
             LblNtfySecurityWarning.Visibility = Visibility.Visible;
             return false;
         }
@@ -967,8 +959,7 @@ public partial class SettingsWindow : Window, IDisposable
         if (topic.Length < 20)
         {
             LblNtfySecurityWarning.Text = Loc.NtfyTopicTooShort;
-            LblNtfySecurityWarning.Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(251, 191, 36));
+            LblNtfySecurityWarning.Foreground = Theme.Brush("WarningBrush");
             LblNtfySecurityWarning.Visibility = Visibility.Visible;
             return false;
         }

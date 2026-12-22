@@ -3,6 +3,36 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.83.0] - 2026-12-22
+
+<!-- ko -->
+PC 팝업·설정 창과 휴대폰 앱의 디자인을 새로 맞췄습니다. 화면 틀은 무채색으로 바꾸고, 색은 서비스 표시·게이지 막대·상태에만 씁니다 (#392).
+
+### 변경
+- 제목·버튼·링크·토큰 수에 섞여 있던 보라·파랑·주황을 빼서 게이지가 먼저 보입니다. 퍼센트와 토큰 수는 모두 같은 글자색이고, Claude 크레딧 막대도 노랑 대신 Claude 색입니다.
+- 창마다 달랐던 버튼 색을 통일했습니다. 주 버튼은 흰색, 나머지는 선만 있는 버튼입니다.
+- 흐리게 보이던 안내 문구를 더 밝게 해 읽기 쉽습니다.
+- 휴대폰 앱의 서비스 색이 PC 와 같아졌습니다(Claude 보라, OpenCode 주황). 막대는 70% 전까지 서비스 색이고, 70%부터 노랑, 90%부터 빨강입니다.
+
+### 수정
+- 설정 창에서 선택한 탭의 오른쪽 모서리가 잘려 보이던 문제를 고쳤습니다.
+- OpenCode 안내 문구가 길면 끝이 잘리던 문제를 고쳤습니다.
+<!-- /ko -->
+
+<!-- en -->
+The PC popup, settings windows and phone app have a new, shared design. The frame is now neutral, and colour is used only for service marks, gauge bars and status (#392).
+
+### Changed
+- Purple, blue and orange are gone from titles, buttons, links and token counts, so the gauges stand out. Percentages and token counts all use the same text colour, and the Claude credit bars are in the Claude colour instead of yellow.
+- Buttons now look the same in every window: the main button is white and the others are outlined.
+- Dim notes are brighter and easier to read.
+- Service colours in the phone app now match the PC (Claude violet, OpenCode orange). Bars use the service colour up to 70%, then yellow from 70% and red from 90%.
+
+### Fixed
+- The right corners of the selected tab in Settings were cut off.
+- Long OpenCode notes were cut off at the end.
+<!-- /en -->
+
 ## [1.82.0] - 2026-12-22
 
 <!-- ko -->

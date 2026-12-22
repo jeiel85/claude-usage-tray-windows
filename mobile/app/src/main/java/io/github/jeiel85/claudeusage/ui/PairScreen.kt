@@ -115,7 +115,7 @@ fun PairScreen(store: PcStore, api: UsageApi, onDone: (PcEntry) -> Unit, onBack:
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back), color = Palette.AccentLight) }
+            TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back), color = Palette.Text) }
             Spacer(Modifier.weight(1f))
         }
         Text(stringResource(R.string.pair_title), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
