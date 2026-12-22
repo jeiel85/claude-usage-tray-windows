@@ -19,6 +19,12 @@ public static class DiagnosticLog
     private static readonly HashSet<string> Written = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// 부를 때마다 한 줄 쓴다. 상태가 바뀔 때만 부르는 곳에 쓴다(<see cref="ClaudeApiBlockLog"/>) — 주기마다 되풀이되는 실패는
+    /// <see cref="Once"/> 를 쓴다.
+    /// </summary>
+    public static void Write(string line) => UpdateService.AppendDebugLog(LogPath, line, MaxBytes);
+
+    /// <summary>
     /// <paramref name="key"/> 로 처음 부를 때만 한 줄 쓴다 — 2분마다 같은 실패가 반복돼도 로그가 그 줄로 차지 않게.
     /// 이번에 썼으면 true.
     /// </summary>
@@ -29,7 +35,7 @@ public static class DiagnosticLog
             if (Written.Count >= MaxKeys) Written.Clear();
             if (!Written.Add(key)) return false;
         }
-        UpdateService.AppendDebugLog(LogPath, line, MaxBytes);
+        Write(line);
         return true;
     }
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using ClaudeUsageTray.Models;
 using ClaudeUsageTray.Services;
 
@@ -52,16 +53,51 @@ public partial class ConsoleKeyCostWindow : Window
         };
     }
 
-    /// <summary>창을 팝업 왼쪽에 붙여 연다(자리가 없으면 팝업 위 가운데). 닫힐 때까지 기다린다.</summary>
+    /// <summary>창을 팝업과 같은 모니터에서 팝업 왼쪽에 붙여 연다(자리가 없으면 오른쪽, 그것도 없으면 팝업 위 가운데). 닫힐 때까지 기다린다.</summary>
     public static void ShowNextTo(Window owner, Func<Task<ConsoleKeyCostResult>> load)
     {
         var window = new ConsoleKeyCostWindow(load) { Owner = owner };
         window.WindowStartupLocation = WindowStartupLocation.Manual;
-        window.Left = owner.Left - window.Width + 6 >= SystemParameters.VirtualScreenLeft
-            ? owner.Left - window.Width + 6
-            : owner.Left + Math.Max(0, (owner.ActualWidth - window.Width) / 2);
+        window.Left = owner.Left;
         window.Top = owner.Top;
+
+        // 팝업이 놓인 모니터 안에서만 자리를 잡는다(#384). 전체 화면 폭(VirtualScreen)으로 보면 왼쪽 모니터로 넘어가 걸친다.
+        // 창 좌표는 DIP, 작업 영역은 픽셀이라 픽셀로 맞춰 계산한다.
+        var dpi = VisualTreeHelper.GetDpi(owner);
+        var ownerRect = new PixelRect(
+            (int)Math.Round(owner.Left * dpi.DpiScaleX),
+            (int)Math.Round(owner.Top * dpi.DpiScaleY),
+            (int)Math.Round((owner.Left + owner.ActualWidth) * dpi.DpiScaleX),
+            (int)Math.Round((owner.Top + owner.ActualHeight) * dpi.DpiScaleY));
+        if (WindowEdgeSnapper.TryGetWorkArea(ownerRect, out var area))
+        {
+            var left = PlaceLeft(ownerRect, (int)Math.Round(window.Width * dpi.DpiScaleX), area,
+                (int)Math.Round(OwnerOverlapDip * dpi.DpiScaleX));
+            window.Left = left / dpi.DpiScaleX;
+            window.MaxHeight = Math.Min(window.MaxHeight, (area.Bottom - area.Top) / dpi.DpiScaleY);
+        }
+
+        // 목록을 읽고 나면 창이 아래로 길어진다 — 작업 영역 밖으로 나간 만큼 올린다.
+        using var snapper = new WindowEdgeSnapper(window, edgeGapDip: 0);
+        window.SizeChanged += (_, e) => snapper.KeepInWorkAreaAfterResize(e.PreviousSize, e.NewSize);
         window.ShowDialog();
+    }
+
+    /// <summary>창 그림자 여백만큼 팝업과 겹쳐, 눈에는 바로 옆에 붙어 보이게 한다.</summary>
+    private const double OwnerOverlapDip = 6;
+
+    /// <summary>
+    /// Input : 팝업 사각형, 창 폭, 팝업이 놓인 모니터의 작업 영역, 겹칠 폭(모두 픽셀)
+    /// Output: 창 왼쪽 좌표 — 팝업 왼쪽, 자리가 없으면 오른쪽, 그것도 없으면 팝업 위 가운데(작업 영역 안으로 들임)
+    /// </summary>
+    internal static int PlaceLeft(PixelRect owner, int width, PixelRect area, int overlap)
+    {
+        var left = owner.Left - width + overlap;
+        if (left >= area.Left) return left;
+        var right = owner.Right - overlap;
+        if (right + width <= area.Right) return right;
+        var centered = owner.Left + (owner.Right - owner.Left - width) / 2;
+        return Math.Max(area.Left, Math.Min(centered, area.Right - width));
     }
 
     internal async Task LoadAsync()
@@ -99,7 +135,7 @@ public partial class ConsoleKeyCostWindow : Window
 
         var rows = BuildRows(report);
         KeyRows.ItemsSource = rows;
-        SetStatus(rows.Count == 0 ? Loc.ConsoleKeyCostsEmpty : null);
+        SetStatus(report.Incomplete ? Loc.ConsoleKeyCostsIncomplete : rows.Count == 0 ? Loc.ConsoleKeyCostsEmpty : null);
         TotalRow.Visibility = Visibility.Visible;
         TotalText.Text = Money(report.TotalMinor, report.Currency);
         UpdatedText.Text = report.RefreshedAt is { } at

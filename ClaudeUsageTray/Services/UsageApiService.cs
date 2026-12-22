@@ -26,9 +26,16 @@ public class UsageApiService
     private int _consecutiveFailures;
     private DateTimeOffset _failureRetryAt = DateTimeOffset.MinValue;
     private string? _failedToken;
+    // "currently not allowed" 403 이 이어진 횟수와 그 토큰(#375) — 간격만 늘리고, 쉬는 것은 호출부가 LastRetryAfterSeconds 로 한다.
+    private int _consecutiveNotAllowed;
+    private string? _notAllowedToken;
 
     public string? LastRawResponse { get; private set; }
     public string? LastError { get; private set; }
+    /// <summary>
+    /// 마지막 요청이 429·403 으로 막혔을 때 쉬어야 할 초. 그 밖의 결과(성공·다른 오류)면 0 — 호출부는 0 보다 크면 쿨다운을 새로
+    /// 건다. 성공 뒤에도 남아 있으면 성공할 때마다 같은 쿨다운이 다시 걸린다(#375).
+    /// </summary>
     public int LastRetryAfterSeconds { get; private set; } = 0;
 
     public UsageApiService(CredentialService credentials)
@@ -51,6 +58,7 @@ public class UsageApiService
 
     public async Task<UsageResponse?> FetchUsageAsync()
     {
+        LastRetryAfterSeconds = 0;
         var token = await _tokenProvider();
         // 빈 문자열도 "토큰 없음"이다 — 그대로 보내면 인증 없는 요청이 되어 429 로 돌아오고,
         // 호출부가 이를 일시적 rate limit 으로 오진한다.
@@ -64,7 +72,6 @@ public class UsageApiService
         // 토큰이 바뀌면(Claude Code 가 갱신·재로그인) 기다리지 않는다 — 실패 원인이 그 토큰이었을 수 있다.
         if (token == _failedToken && _clock() < _failureRetryAt)
         {
-            LastRetryAfterSeconds = 0;
             return null;
         }
 
@@ -79,7 +86,6 @@ public class UsageApiService
 
             if (!response.IsSuccessStatusCode)
             {
-                LastRetryAfterSeconds = 0;
                 int statusCode = (int)response.StatusCode;
                 if (statusCode == 429)
                 {
@@ -96,8 +102,11 @@ public class UsageApiService
                 }
                 else if (statusCode == 403 && (LastRawResponse?.Contains("permission_error") ?? false))
                 {
-                    // 403 permission_error: 토큰 스코프 문제이므로 같은 결과를 반복 두드리지 않도록 긴 backoff
-                    LastRetryAfterSeconds = AppConstants.PermissionDeniedBackoffSeconds;
+                    // "currently not allowed" 는 결제·계정 검증처럼 풀릴 수 있는 상태라 짧게 시작해 늘린다(#375).
+                    // 그 밖의 permission_error 는 토큰 스코프 문제이므로 같은 결과를 반복 두드리지 않도록 긴 backoff.
+                    LastRetryAfterSeconds = IsOAuthNotAllowed(LastRawResponse)
+                        ? NextNotAllowedBackoffSeconds(token)
+                        : AppConstants.PermissionDeniedBackoffSeconds;
                 }
                 else if (statusCode == 401 || statusCode >= 500)
                 {
@@ -124,6 +133,18 @@ public class UsageApiService
         }
     }
 
+    /// <summary>403 본문이 "currently not allowed"(구독 결제 실패·신규 계정 검증)인가 — 영구적인 권한 부족과 가른다.</summary>
+    internal static bool IsOAuthNotAllowed(string? error) =>
+        error?.Contains("currently not allowed", StringComparison.Ordinal) == true;
+
+    private int NextNotAllowedBackoffSeconds(string token)
+    {
+        if (token != _notAllowedToken) _consecutiveNotAllowed = 0;
+        _notAllowedToken = token;
+        var steps = AppConstants.OAuthNotAllowedBackoffSeconds;
+        return steps[Math.Min(_consecutiveNotAllowed++, steps.Length - 1)];
+    }
+
     /// <summary>401·5xx 가 이어진 횟수만큼 다음 요청을 미룬다. 429·403 은 서버가 정한 쿨다운을 따로 쓴다.</summary>
     private void RecordFailure(string token)
     {
@@ -143,5 +164,7 @@ public class UsageApiService
         _consecutiveFailures = 0;
         _failureRetryAt = DateTimeOffset.MinValue;
         _failedToken = null;
+        _consecutiveNotAllowed = 0;
+        _notAllowedToken = null;
     }
 }

@@ -53,6 +53,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     private int _consecutiveUnavailable;
     private string? _orgId;
     private static readonly TimeSpan KeyCostCacheDuration = TimeSpan.FromMinutes(5);
+    /// <summary>한 번에 따라갈 비용 페이지 수(#384). 한 페이지가 5,000줄이라 실제로는 거의 한 페이지다.</summary>
+    internal const int MaxKeyCostPages = 10;
     private ConsoleKeyCostResult? _keyCosts;
     private DateTimeOffset _keyCostsExpiresAt;
 
@@ -189,7 +191,8 @@ public sealed class ClaudeConsoleCreditService : IDisposable
             if (dispatcher == null) return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("no dispatcher"));
 
             var result = await dispatcher.InvokeAsync(() => ReadKeyCostsAsync(orgId)).Task.Unwrap();
-            if (result.State == ClaudeConsoleSessionState.Ok)
+            // 일부만 읽은 결과는 들고 있지 않는다 — 창을 다시 열면 다시 읽는다.
+            if (result is { State: ClaudeConsoleSessionState.Ok, Report.Incomplete: false })
             {
                 _keyCosts = result;
                 _keyCostsExpiresAt = DateTimeOffset.Now.Add(KeyCostCacheDuration);
@@ -219,15 +222,10 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         {
             if (await OpenDocumentAsync(OrganizationsUri, cts.Token) is { } openError)
                 return ConsoleKeyCostResult.Failed(openError);
-            var now = DateTimeOffset.UtcNow;
-            var response = await FetchAsync(KeyCostsPath(now), cts.Token, KeyCostHeaders(orgId));
-            if (response.Status is 401 or 403)
-            {
-                // 이 API 는 세션이 풀려도 "Credential is invalid." 로만 답한다 — 조직 목록으로 로그아웃인지 가른다.
-                var orgs = await FetchAsync(OrganizationsPath, cts.Token);
-                if (IsSessionInvalid(orgs)) return ConsoleKeyCostResult.SignedOut;
-            }
-            return InterpretKeyCosts(response);
+            return await ReadKeyCostPagesAsync(
+                path => FetchAsync(path, cts.Token, KeyCostHeaders(orgId)),
+                () => FetchAsync(OrganizationsPath, cts.Token),
+                KeyCostsPath(DateTimeOffset.UtcNow));
         }
         catch (OperationCanceledException)
         {
@@ -241,15 +239,107 @@ public sealed class ClaudeConsoleCreditService : IDisposable
         }
     }
 
-    internal static ConsoleKeyCostResult InterpretKeyCosts(ConsoleResponse response)
+    /// <summary>
+    /// Input : 비용 경로를 부르는 함수, 조직 목록을 부르는 함수, 첫 페이지 경로
+    /// Output: 모든 페이지를 합친 키별 비용, 또는 로그아웃·실패
+    /// 핵심 로직: 첫 페이지가 거절되면 조직 목록으로 로그아웃인지 가른다 — 이 API 는 세션이 풀려도 "Credential is invalid." 로만
+    ///           답한다. 세션이 유효하면 Console 이 요청 형식을 바꾼 것으로 보고 따로 안내한다(#384).
+    ///           뒤 페이지(<c>next_page</c> → <c>page</c>)를 다 읽지 못하면 읽은 만큼 보이되 <see cref="ConsoleKeyCostReport.Incomplete"/> 로 알린다.
+    /// </summary>
+    internal static async Task<ConsoleKeyCostResult> ReadKeyCostPagesAsync(
+        Func<string, Task<ConsoleResponse>> fetchCosts, Func<Task<ConsoleResponse>> fetchOrganizations, string firstPath)
     {
-        if (response.Status != 200)
+        var first = await fetchCosts(firstPath);
+        if (first.Status is 401 or 403)
+        {
+            var orgs = await fetchOrganizations();
+            if (IsSessionInvalid(orgs)) return ConsoleKeyCostResult.SignedOut;
+            // 403 은 비용을 볼 권한이 없는 것일 수 있어 형식 변화로 단정하지 않는다.
+            if (first.Status == 401 && orgs.Status == 200) return RequestOutdated(first);
+        }
+        // 모르는 버전·베타 값은 400 으로 거절된다.
+        if (first.Status == 400) return RequestOutdated(first);
+        if (first.Status != 200)
             return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed(
-                response.Status == 0 ? "no response" : $"HTTP {response.Status}"));
-        if (TryParseKeyCosts(response.Body, out var report)) return ConsoleKeyCostResult.Ok(report!);
-        DiagnosticLog.Once("console-key-costs-format",
-            $"Console analytics/cost: 키별 비용을 읽지 못함 — 최상위 키: {TopLevelKeys(response.Body)} (#382).");
-        return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("unexpected format"));
+                first.Status == 0 ? "no response" : $"HTTP {first.Status}"));
+
+        var bodies = new List<string> { first.Body };
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        string? stopped = null;
+        var next = ReadNextPage(first.Body);
+        while (next.HasMore)
+        {
+            if (next.Cursor is not { } cursor) stopped = "next_page 없음";
+            else if (!seen.Add(cursor)) stopped = "같은 next_page 가 되풀이됨";
+            else if (bodies.Count >= MaxKeyCostPages) stopped = $"{MaxKeyCostPages}페이지를 넘음";
+            if (stopped != null) break;
+
+            var response = await fetchCosts($"{firstPath}&page={Uri.EscapeDataString(next.Cursor!)}");
+            if (response.Status != 200 || !TryParseKeyCosts(response.Body, out _))
+            {
+                stopped = response.Status == 200 ? "읽을 수 없는 응답" : $"HTTP {response.Status}";
+                break;
+            }
+            bodies.Add(response.Body);
+            next = ReadNextPage(response.Body);
+        }
+
+        if (!TryParseKeyCosts(bodies, out var report))
+        {
+            DiagnosticLog.Once("console-key-costs-format",
+                $"Console analytics/cost: 키별 비용을 읽지 못함 — 최상위 키: {TopLevelKeys(first.Body)} (#382).");
+            return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsReadFailed("unexpected format"));
+        }
+        if (stopped != null)
+            DiagnosticLog.Once("console-key-costs-pages:" + stopped,
+                $"Console analytics/cost: {bodies.Count}페이지까지만 읽음 — {stopped} (#384).");
+        return ConsoleKeyCostResult.Ok(report! with { Incomplete = stopped != null });
+    }
+
+    private static ConsoleKeyCostResult RequestOutdated(ConsoleResponse response)
+    {
+        DiagnosticLog.Once("console-key-costs-request",
+            $"Console analytics/cost: 로그인은 유효한데 HTTP {response.Status}({ErrorType(response.Body)}) — 요청 형식이 바뀐 것으로 보임. " +
+            $"보낸 값 anthropic-version {KeyCostVersion}, anthropic-beta {KeyCostBeta} (#384).");
+        return ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsRequestOutdated);
+    }
+
+    /// <summary>오류 응답의 <c>error.type</c> — 진단 로그용. 본문 문구는 남기지 않는다.</summary>
+    private static string ErrorType(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "본문 없음";
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                   && document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+                ? ReadString(error, "type") ?? "종류 없음"
+                : "종류 없음";
+        }
+        catch (JsonException)
+        {
+            return "JSON 아님";
+        }
+    }
+
+    /// <summary>다음 페이지 표시. <c>has_more</c> 가 참이 아니면 마지막 페이지다.</summary>
+    private static (bool HasMore, string? Cursor) ReadNextPage(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return (false, null);
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("has_more", out var more) || more.ValueKind != JsonValueKind.True)
+                return (false, null);
+            var cursor = ReadString(root, "next_page");
+            return (true, string.IsNullOrWhiteSpace(cursor) ? null : cursor);
+        }
+        catch (JsonException)
+        {
+            return (false, null);
+        }
     }
 
     /// <summary>이번 달 키별 비용 경로 — Console 비용 화면이 부르는 것과 같은 범위(월초 0시 ~ 내일 0시, UTC).</summary>
@@ -267,10 +357,13 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     /// 이 API 가 요구하는 헤더(2026-12-10 실측) — 하나라도 빠지면 401 <c>Credential is invalid.</c>.
     /// 버전·베타 값은 Console 웹이 보내는 값 그대로다. 바뀌면 이 두 줄만 고친다.
     /// </summary>
+    private const string KeyCostVersion = "2026-10-21";
+    private const string KeyCostBeta = "analytics-usage-cost-2026-08-24";
+
     internal static IReadOnlyDictionary<string, string> KeyCostHeaders(string orgId) => new Dictionary<string, string>
     {
-        ["anthropic-version"] = "2026-10-21",
-        ["anthropic-beta"] = "analytics-usage-cost-2026-08-24",
+        ["anthropic-version"] = KeyCostVersion,
+        ["anthropic-beta"] = KeyCostBeta,
         ["x-organization-uuid"] = orgId,
     };
 
@@ -278,42 +371,51 @@ public sealed class ClaudeConsoleCreditService : IDisposable
     /// <c>analytics/cost</c> 응답을 키별로 합친다. <c>cost.amount</c> 는 센트 단위 소수 문자열("2762.493600" = $27.62).
     /// 키에 묶이지 않은 비용(<c>api_key_id</c> null)은 0 이 아닐 때만 한 줄로 남긴다. 다른 통화 행은 넣지 않는다.
     /// </summary>
-    internal static bool TryParseKeyCosts(string? json, out ConsoleKeyCostReport? report)
+    internal static bool TryParseKeyCosts(string? json, out ConsoleKeyCostReport? report) =>
+        TryParseKeyCosts([json], out report);
+
+    /// <summary>여러 페이지를 한 번에 합친다(#384) — 같은 키가 두 페이지에 걸치면 더한다. 한 페이지라도 읽을 수 없으면 false.</summary>
+    internal static bool TryParseKeyCosts(IReadOnlyList<string?> pages, out ConsoleKeyCostReport? report)
     {
         report = null;
-        if (string.IsNullOrWhiteSpace(json)) return false;
         try
         {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
-                return false;
-
             string? currency = null;
+            DateTimeOffset? refreshedAt = null;
             var keys = new Dictionary<string, (string? Id, string? Name, decimal Amount, long? Requests)>(StringComparer.Ordinal);
-            foreach (var row in data.EnumerateArray())
+            foreach (var json in pages)
             {
-                if (row.ValueKind != JsonValueKind.Object
-                    || !row.TryGetProperty("cost", out var cost) || cost.ValueKind != JsonValueKind.Object
-                    || ReadDecimal(cost, "amount") is not { } amount)
-                    continue;
-                var rowCurrency = ReadString(cost, "currency")?.Trim().ToUpperInvariant();
-                if (string.IsNullOrEmpty(rowCurrency)) continue;
-                if (currency != null && currency != rowCurrency) continue;
-                currency = rowCurrency;
+                if (string.IsNullOrWhiteSpace(json)) return false;
+                using var document = JsonDocument.Parse(json);
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object
+                    || !root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+                    return false;
+                refreshedAt ??= ReadDate(root, "data_refreshed_at");
 
-                string? id = null, name = null;
-                if (row.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.Object)
+                foreach (var row in data.EnumerateArray())
                 {
-                    id = ReadString(group, "api_key_id");
-                    name = ReadString(group, "api_key_name");
+                    if (row.ValueKind != JsonValueKind.Object
+                        || !row.TryGetProperty("cost", out var cost) || cost.ValueKind != JsonValueKind.Object
+                        || ReadDecimal(cost, "amount") is not { } amount)
+                        continue;
+                    var rowCurrency = ReadString(cost, "currency")?.Trim().ToUpperInvariant();
+                    if (string.IsNullOrEmpty(rowCurrency)) continue;
+                    if (currency != null && currency != rowCurrency) continue;
+                    currency = rowCurrency;
+
+                    string? id = null, name = null;
+                    if (row.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.Object)
+                    {
+                        id = ReadString(group, "api_key_id");
+                        name = ReadString(group, "api_key_name");
+                    }
+                    var requests = ReadLong(cost, "requests");
+                    var slot = id ?? "";
+                    keys[slot] = keys.TryGetValue(slot, out var seen)
+                        ? (id, seen.Name ?? name, seen.Amount + amount, Add(seen.Requests, requests))
+                        : (id, name, amount, requests);
                 }
-                var requests = ReadLong(cost, "requests");
-                var slot = id ?? "";
-                keys[slot] = keys.TryGetValue(slot, out var seen)
-                    ? (id, seen.Name ?? name, seen.Amount + amount, Add(seen.Requests, requests))
-                    : (id, name, amount, requests);
             }
 
             var list = keys.Values
@@ -322,7 +424,7 @@ public sealed class ClaudeConsoleCreditService : IDisposable
                 .OrderByDescending(k => k.AmountMinor)
                 .ThenBy(k => k.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
-            report = new ConsoleKeyCostReport(list, currency ?? "USD", ReadDate(root, "data_refreshed_at"));
+            report = new ConsoleKeyCostReport(list, currency ?? "USD", refreshedAt);
             return true;
         }
         catch (JsonException)

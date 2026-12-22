@@ -81,10 +81,10 @@ data class PairingOffer(
         private fun JSONArray?.arrays(): List<JSONArray> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONArray(it) }
 
-        private val COMPACT_TRANSPORTS = mapOf(
+        /** Letters in [Endpoint.RESERVED_TRANSPORTS] stay out of this map, so old offers skip those rows. */
+        internal val COMPACT_TRANSPORTS = mapOf(
             "l" to Triple(Endpoint.LAN, DEFAULT_PORT, true),
             "t" to Triple(Endpoint.TAILSCALE, DEFAULT_PORT, false),
-            // "c" was Cloudflare Tunnel (#379 removed it) — left out so old offers skip that row; never reuse it.
             "o" to Triple(Endpoint.LOOPBACK, DEFAULT_PORT, false),
         )
         private const val DEFAULT_PORT = 47830

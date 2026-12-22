@@ -712,6 +712,11 @@ internal fun PcRow(s: PcStatus, now: Long, onRemove: (String) -> Unit, onRename:
                     s.snapshot?.appVersion?.takeIf { it.isNotBlank() }?.let { add("v$it") }
                 }
                 if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = Palette.TextDim, fontSize = 12.sp)
+                // #381: a PC paired only through the removed Cloudflare Tunnel (#379) has no path left. Retrying can't help,
+                // so say what does.
+                if (s.pc.endpoints.isEmpty() && s.connection != PcConnection.UNAUTHORIZED) {
+                    Text(stringResource(R.string.pc_no_path), color = Palette.Warn, fontSize = 12.sp)
+                }
                 // #299, #363: an old PC behaves differently no matter what this app does — only updating the PC helps.
                 // The line says what the update changes for that PC.
                 s.snapshot?.appVersion?.let { version ->

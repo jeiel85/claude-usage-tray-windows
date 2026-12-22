@@ -395,12 +395,12 @@ public class UsageSyncService
     {
         if (candidate?.Quota is not { HasData: true } quota)
             return false;
-        if (quota.ShortResetAt is { } shortResetAt && shortResetAt <= now)
-            return false;
-        if (quota.LongResetAt is { } longResetAt && longResetAt <= now)
+        if (UsageCalculator.IsWindowEnded(quota.ShortResetAt, now) || UsageCalculator.IsWindowEnded(quota.LongResetAt, now))
             return false;
         if (quota.OpenCode is { } openCode &&
-            (openCode.Rolling.ResetAt <= now || openCode.Weekly.ResetAt <= now || openCode.Monthly.ResetAt <= now))
+            (UsageCalculator.IsWindowEnded(openCode.Rolling.ResetAt, now) ||
+             UsageCalculator.IsWindowEnded(openCode.Weekly.ResetAt, now) ||
+             UsageCalculator.IsWindowEnded(openCode.Monthly.ResetAt, now)))
             return false;
         if (quota.Models is { Length: > 0 } models &&
             !models.Any(model =>

@@ -3,6 +3,39 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.81.1] - 2026-12-22
+
+<!-- ko -->
+Claude API 가 잠시 막혔다 풀린 뒤 사용량이 드물게만 갱신되던 문제를 고쳤습니다.
+
+### 수정
+- **막힘이 풀려도 쿨다운이 반복되던 문제**: Claude API 가 429(요청 제한)나 403(권한 오류)을 한 번 돌려주면, 그 뒤 조회가 성공해도 쿨다운이 매번 다시 걸렸습니다. 403 이었다면 앱을 다시 켤 때까지 90분에 한 번만 갱신됐습니다. 이제 성공하면 바로 평소 간격으로 돌아갑니다.
+- 구독 결제 실패 등으로 받은 403("currently not allowed")은 고정 90분 대신 5분부터 시작해 10·20·30분으로 늘려 다시 확인합니다. 결제를 고치면 더 빨리 돌아옵니다 (#375).
+- 5시간 창이 끝나 게이지가 0% 인데 "추가 사용 소진" 문구가 남을 수 있던 문제를 고쳤습니다 (#375).
+- 다중 모니터에서 API 키별 비용 창이 옆 화면에 걸치지 않고 팝업과 같은 화면에 열립니다 (#384).
+
+### 개선
+- API 키별 비용: 키가 많아 응답이 나뉘어도 끝까지 읽어 합칩니다. 다 읽지 못하면 합계가 적을 수 있다고 알리고, Console 의 조회 방식이 바뀐 경우를 로그아웃과 구분해 안내합니다 (#384).
+- v1.80.0 에서 없앤 Cloudflare Tunnel 설정(저장된 터널 토큰 포함)을 설정 파일과 백업에서 바로 지웁니다 (#381).
+- 휴대폰 앱: Cloudflare Tunnel 로만 연결했던 PC 에 다시 연결하는 방법을 안내합니다 (#381).
+- Claude API 가 막힌 시각·이유와 풀린 시각을 진단 로그에 남깁니다(상태 코드만, #375).
+<!-- /ko -->
+
+<!-- en -->
+Fixes usage updating only rarely after the Claude API had briefly refused requests.
+
+### Fixed
+- **Cooldown that kept coming back**: after a single 429 (rate limit) or 403 (permission error) from the Claude API, every later successful check started the cooldown again. After a 403, usage updated only once every 90 minutes until the app was restarted. A successful check now returns to the normal interval right away.
+- A 403 "currently not allowed" (for example after a failed subscription payment) is checked again after 5, then 10, 20 and 30 minutes instead of a fixed 90, so usage comes back sooner once the payment is fixed (#375).
+- "Extra usage exhausted" could stay on screen after the 5-hour window had ended and the gauge was back at 0% (#375).
+- With several monitors, the API cost window opens on the same screen as the popup instead of straddling the next one (#384).
+
+### Improved
+- API cost per key: all pages are read and added up when there are many keys. If some could not be read, the window says the total may be low, and a change in how Console serves costs is told apart from being signed out (#384).
+- Settings of the Cloudflare Tunnel path removed in v1.80.0, including the stored tunnel token, are now deleted from the settings file and its backup right away (#381).
+- Phone app: a PC that was connected only through Cloudflare Tunnel now explains how to connect again (#381).
+- The diagnostic log records when and why the Claude API was blocked and when it recovered (status codes only, #375).
+<!-- /en -->
 ## [1.81.0] - 2026-12-10
 
 <!-- ko -->

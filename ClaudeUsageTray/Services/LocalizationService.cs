@@ -1903,6 +1903,24 @@ public static class Loc
         _ => $"Could not read per-key costs ({reason})."
     };
 
+    /// <summary>로그인은 유효한데 비용 요청만 거절됨(#384) — Console 이 요청 형식(버전 헤더)을 바꾼 것으로 본다.</summary>
+    public static string ConsoleKeyCostsRequestOutdated => Lang switch
+    {
+        "ko" => "Console 의 비용 조회 방식이 바뀐 것 같습니다. 이 앱에 새 버전이 있는지 확인하고, 그동안은 'Console 에서 보기'를 이용하세요.",
+        "zh" => "Console 的费用查询方式似乎已更改。请检查本应用是否有新版本，在此之前请使用“在 Console 中查看”。",
+        "ja" => "Console の費用取得方法が変わったようです。このアプリの新しいバージョンを確認し、それまでは「Console で見る」をご利用ください。",
+        _ => "Console seems to have changed how costs are requested. Check for a new version of this app; until then, use \"Open in Console\"."
+    };
+
+    /// <summary>키가 많아 나뉜 응답의 뒤쪽을 다 읽지 못함(#384).</summary>
+    public static string ConsoleKeyCostsIncomplete => Lang switch
+    {
+        "ko" => "일부 키의 비용을 불러오지 못했습니다. 합계가 실제보다 적을 수 있습니다.",
+        "zh" => "部分密钥的费用未能加载，合计可能低于实际金额。",
+        "ja" => "一部のキーの費用を読み込めませんでした。合計は実際より少ない場合があります。",
+        _ => "Some keys' costs could not be loaded. The total may be lower than the actual amount."
+    };
+
     public static string ConsoleCreditsSection => Lang switch
     {
         "ko" => "Claude Console 크레딧",

@@ -44,6 +44,7 @@
     <string name="pc_outdated_cards">电脑应用 v%1$s 版本过旧 — 在该电脑上更新到 %2$s 或更高版本后，同一 Antigravity 账号将合并为一张卡片，而不是每台电脑各一张</string>
     <string name="auth_failed_note">%1$s：密钥被拒绝 — 请在该电脑的设置中重新输入密钥</string>
     <string name="pc_offline">未连接</string>
+    <string name="pc_no_path">没有可连接此电脑的路径：Cloudflare Tunnel 路径已移除。请将电脑应用更新到 1.80.0 或更高版本，然后通过同一 Wi-Fi 或 Tailscale 重新配对。</string>
     <string name="pc_last_received">最后接收 %1$s</string>
     <string name="pc_providers">%1$d 项服务</string>
     <string name="remove_pc">删除</string>

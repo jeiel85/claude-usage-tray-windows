@@ -646,7 +646,7 @@ public class CodexUsageMonitor
     /// </summary>
     private static void DropExpiredWindows(ProviderUsageSnapshot snapshot, DateTimeOffset now)
     {
-        if (snapshot.ShortResetAt is { } shortReset && shortReset <= now)
+        if (UsageCalculator.IsWindowEnded(snapshot.ShortResetAt, now))
         {
             snapshot.ShortUsagePercent = 0;
             snapshot.ShortResetAt = null;
@@ -654,14 +654,14 @@ public class CodexUsageMonitor
             snapshot.IsShortResetEstimated = false;
         }
 
-        if (snapshot.LongResetAt is { } longReset && longReset <= now)
+        if (UsageCalculator.IsWindowEnded(snapshot.LongResetAt, now))
         {
             snapshot.LongUsagePercent = 0;
             snapshot.LongResetAt = null;
             snapshot.LongWindowMinutes = null;
         }
 
-        snapshot.AdditionalQuotas.RemoveAll(window => window.ResetAt is { } reset && reset <= now);
+        snapshot.AdditionalQuotas.RemoveAll(window => UsageCalculator.IsWindowEnded(window.ResetAt, now));
     }
 
     /// <summary>

@@ -44,6 +44,7 @@
     <string name="pc_outdated_cards">PCアプリ v%1$s は古いバージョンです — そのPCで %2$s 以降に更新すると、同じAntigravityアカウントがPCごとに分かれず1枚のカードにまとまります</string>
     <string name="auth_failed_note">%1$s: キーが拒否されました — そのPCの設定でキーを入れ直してください</string>
     <string name="pc_offline">未接続</string>
+    <string name="pc_no_path">このPCに届く経路がありません。Cloudflare Tunnelの経路は廃止されました。PCアプリを1.80.0以降に更新し、同じWi-FiまたはTailscaleで接続し直してください。</string>
     <string name="pc_last_received">最終受信 %1$s</string>
     <string name="pc_providers">サービス %1$d件</string>
     <string name="remove_pc">削除</string>

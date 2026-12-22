@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.jeiel85.claudeusage.domain.AccountAggregator
 import io.github.jeiel85.claudeusage.domain.AccountCard
+import io.github.jeiel85.claudeusage.domain.PcConnection
+import io.github.jeiel85.claudeusage.domain.PcStatus
 import io.github.jeiel85.claudeusage.domain.SampleData
 import io.github.jeiel85.claudeusage.net.CodexCredits
 import io.github.jeiel85.claudeusage.net.ConsoleCredits
@@ -87,6 +89,15 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
         )
     }
 
+    /** A PC paired only through the removed Cloudflare Tunnel (#381): no path left, so it can only keep retrying. */
+    private fun pcWithoutPath(): PcStatus {
+        val sample = SampleData.status(now).values.first()
+        return sample.copy(
+            pc = sample.pc.copy(endpoints = emptyList()), connection = PcConnection.RETRYING, endpointLabel = null,
+            detail = "no endpoints", retryInSeconds = 30, snapshot = null, receivedAtMs = null,
+        )
+    }
+
     @Composable
     private fun Localized(content: @Composable () -> Unit) {
         val base = LocalContext.current
@@ -115,7 +126,9 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
                         when (screen) {
                             "accounts" -> sampleCards.forEach { AccountCardView(it, now) }
                             "credits" -> creditCards().forEach { AccountCardView(it, now) }
-                            "pcs" -> SampleData.status(now).values.forEach { PcRow(it, now, onRemove = {}, onRename = { _, _ -> }) }
+                            "pcs" -> (SampleData.status(now).values + pcWithoutPath()).forEach {
+                                PcRow(it, now, onRemove = {}, onRename = { _, _ -> })
+                            }
                             "settings" -> DisplaySettings()
                         }
                     }
@@ -134,6 +147,10 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
             layouts.forEach(::assertFits)
         }
 
+        if (screen == "pcs") {
+            // #381: only the PC without a path says that it has none.
+            compose.onAllNodesWithText("Cloudflare Tunnel", substring = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        }
         if (screen == "accounts" || screen == "credits") {
             // #246: the monogram is decoration — the card already says the provider's name.
             // The merged tree is what TalkBack walks; the unmerged one still holds the cleared Text node.

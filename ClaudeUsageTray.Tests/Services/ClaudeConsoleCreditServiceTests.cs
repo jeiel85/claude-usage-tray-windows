@@ -414,21 +414,116 @@ public class ClaudeConsoleCreditServiceTests
     public void KeyCosts_UnexpectedShapeIsNotRead(string json) =>
         Assert.False(ClaudeConsoleCreditService.TryParseKeyCosts(json, out _));
 
-    [Fact]
-    public void KeyCosts_ResponseStatesBecomeResults()
+    private const string CostPath = "/v1/organizations/analytics/cost?limit=5000";
+
+    /// <summary>비용 응답을 차례로 돌려주며 부른 경로를 적는다. 조직 목록은 <paramref name="organizations"/> 로 답한다.</summary>
+    private static async Task<(ConsoleKeyCostResult Result, List<string> Paths)> ReadKeyCosts(
+        ConsoleResponse organizations, params ConsoleResponse[] costs)
     {
-        var ok = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(200, KeyCostsJson));
+        var paths = new List<string>();
+        var result = await ClaudeConsoleCreditService.ReadKeyCostPagesAsync(
+            path =>
+            {
+                paths.Add(path);
+                return Task.FromResult(costs[Math.Min(paths.Count, costs.Length) - 1]);
+            },
+            () => Task.FromResult(organizations),
+            CostPath);
+        return (result, paths);
+    }
+
+    private static readonly ConsoleResponse SignedInOrganizations = new(200, "[]");
+
+    private static ConsoleResponse CostPage(string keyId, string amount, string? next, bool hasMore = true) => new(200,
+        $$$"""{"data":[{"group":{"api_key_id":"{{{keyId}}}","api_key_name":"{{{keyId}}}"},"cost":{"currency":"USD","amount":"{{{amount}}}","requests":1}}],"has_more":{{{(hasMore ? "true" : "false")}}},"next_page":{{{(next is null ? "null" : $"\"{next}\"")}}} }""");
+
+    [Fact]
+    public async Task KeyCosts_ResponseStatesBecomeResults()
+    {
+        var (ok, paths) = await ReadKeyCosts(SignedInOrganizations, new ConsoleResponse(200, KeyCostsJson));
         Assert.Equal(ClaudeConsoleSessionState.Ok, ok.State);
         Assert.Equal(3, ok.Report!.Keys.Count);
+        Assert.False(ok.Report.Incomplete);
+        Assert.Equal([CostPath], paths);
 
-        var denied = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(401, """{"type":"error"}"""));
-        Assert.Equal(ClaudeConsoleSessionState.Unavailable, denied.State);
-        Assert.Contains("HTTP 401", denied.Error);
+        var (failed, _) = await ReadKeyCosts(SignedInOrganizations, new ConsoleResponse(502, ""));
+        Assert.Equal(ClaudeConsoleSessionState.Unavailable, failed.State);
+        Assert.Contains("HTTP 502", failed.Error);
 
-        var odd = ClaudeConsoleCreditService.InterpretKeyCosts(new ConsoleResponse(200, "[]"));
+        var (odd, _) = await ReadKeyCosts(SignedInOrganizations, new ConsoleResponse(200, "[]"));
         Assert.Equal(ClaudeConsoleSessionState.Unavailable, odd.State);
         Assert.Null(odd.Report);
     }
+
+    // #384: 이 API 는 세션이 풀려도, 요구 헤더가 바뀌어도 같은 401 을 준다 — 조직 목록으로 가른다.
+    [Fact]
+    public async Task KeyCosts_RejectedRequest_TellsSignOutFromAChangedApi()
+    {
+        var rejected = new ConsoleResponse(401, """{"type":"error","error":{"type":"authentication_error","message":"Credential is invalid."}}""");
+
+        var (signedOut, _) = await ReadKeyCosts(
+            new ConsoleResponse(403, """{"error":{"details":{"error_code":"account_session_invalid"}}}"""), rejected);
+        Assert.Equal(ClaudeConsoleSessionState.SignedOut, signedOut.State);
+
+        var (outdated, _) = await ReadKeyCosts(SignedInOrganizations, rejected);
+        Assert.Equal(ClaudeConsoleSessionState.Unavailable, outdated.State);
+        Assert.Equal(Loc.ConsoleKeyCostsRequestOutdated, outdated.Error);
+
+        var (badHeader, _) = await ReadKeyCosts(SignedInOrganizations, new ConsoleResponse(400, "{}"));
+        Assert.Equal(Loc.ConsoleKeyCostsRequestOutdated, badHeader.Error);
+
+        // 403 은 권한 문제일 수 있고, 조직 목록도 못 읽었으면 세션을 알 수 없다 — 형식 변화로 단정하지 않는다.
+        var (forbidden, _) = await ReadKeyCosts(SignedInOrganizations, new ConsoleResponse(403, "{}"));
+        Assert.Contains("HTTP 403", forbidden.Error);
+        var (unknown, _) = await ReadKeyCosts(new ConsoleResponse(0, ""), rejected);
+        Assert.Contains("HTTP 401", unknown.Error);
+    }
+
+    // #384: 키가 많으면 응답이 나뉜다 — 뒤 페이지까지 합쳐야 합계가 맞다.
+    [Fact]
+    public async Task KeyCosts_FollowEveryPage()
+    {
+        var (result, paths) = await ReadKeyCosts(SignedInOrganizations,
+            CostPage("apikey_A", "100", "page_a+b="), CostPage("apikey_B", "50", "page_2"), CostPage("apikey_A", "25", null, hasMore: false));
+
+        Assert.Equal([CostPath, CostPath + "&page=page_a%2Bb%3D", CostPath + "&page=page_2"], paths);
+        Assert.Equal(175m, result.Report!.TotalMinor);
+        Assert.Equal(125m, result.Report.Keys[0].AmountMinor); // 두 페이지에 걸친 키는 더한다
+        Assert.False(result.Report.Incomplete);
+    }
+
+    // 뒤 페이지를 못 읽으면 읽은 만큼 보이되 빠진 키가 있을 수 있다고 알린다. 끝나지 않는 페이지는 상한에서 멈춘다.
+    [Fact]
+    public async Task KeyCosts_MissingPages_AreMarkedIncomplete()
+    {
+        var (failedPage, _) = await ReadKeyCosts(SignedInOrganizations, CostPage("apikey_A", "100", "p2"), new ConsoleResponse(500, ""));
+        Assert.Equal(100m, failedPage.Report!.TotalMinor);
+        Assert.True(failedPage.Report.Incomplete);
+
+        var (noCursor, _) = await ReadKeyCosts(SignedInOrganizations, CostPage("apikey_A", "100", null));
+        Assert.True(noCursor.Report!.Incomplete);
+
+        var (repeated, paths) = await ReadKeyCosts(SignedInOrganizations, CostPage("apikey_A", "100", "same"));
+        Assert.True(repeated.Report!.Incomplete);
+        Assert.Equal(2, paths.Count);
+
+        var endless = Enumerable.Range(0, 50).Select(i => CostPage($"apikey_{i}", "1", $"p{i}")).ToArray();
+        var (capped, cappedPaths) = await ReadKeyCosts(SignedInOrganizations, endless);
+        Assert.True(capped.Report!.Incomplete);
+        Assert.Equal(ClaudeConsoleCreditService.MaxKeyCostPages, cappedPaths.Count);
+    }
+
+    // #384: 비용 창은 팝업이 있는 모니터 안에 놓인다. 예전에는 전체 화면의 왼쪽 끝만 봐서 옆 모니터에 걸쳤다.
+    [Theory]
+    [InlineData(1500, 1900, 0, 1920, 1146)]        // 왼쪽에 자리가 있다
+    [InlineData(1940, 2340, 1920, 3840, 2334)]     // 둘째 모니터 왼쪽 끝 — 첫 모니터로 넘어가지 않고 오른쪽에
+    [InlineData(100, 500, 0, 640, 120)]            // 양쪽 다 없으면 팝업 위 가운데
+    [InlineData(-1900, -1500, -1920, 0, -1506)]    // 주 모니터 왼쪽의 모니터(음수 좌표)
+    [InlineData(10, 210, 0, 300, 0)]               // 모니터가 창보다 좁으면 왼쪽을 맞춘다
+    public void KeyCostWindow_StaysOnThePopupsMonitor(int ownerLeft, int ownerRight, int areaLeft, int areaRight, int expected) =>
+        Assert.Equal(expected, ClaudeUsageTray.Views.ConsoleKeyCostWindow.PlaceLeft(
+            new ClaudeUsageTray.Views.PixelRect(ownerLeft, 0, ownerRight, 600), 360,
+            new ClaudeUsageTray.Views.PixelRect(areaLeft, 0, areaRight, 1040), overlap: 6));
 
     [Fact]
     public void KeyCostsPath_CoversThisUtcMonthUpToTomorrow()

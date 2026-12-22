@@ -44,6 +44,7 @@
     <string name="pc_outdated_cards">PC 앱 v%1$s 는 오래된 버전입니다 — 그 PC 에서 %2$s 이상으로 업데이트하면 같은 Antigravity 계정이 PC마다 따로 보이지 않고 한 카드로 합쳐집니다</string>
     <string name="auth_failed_note">%1$s: 키가 거절됐습니다 — 그 PC 설정에서 키를 다시 넣어 주세요</string>
     <string name="pc_offline">연결 안 됨</string>
+    <string name="pc_no_path">이 PC에 닿을 수 있는 경로가 없습니다. Cloudflare Tunnel 경로가 없어졌습니다. PC 앱을 1.80.0 이상으로 업데이트한 뒤 같은 Wi-Fi나 Tailscale로 다시 연결하세요.</string>
     <string name="pc_last_received">마지막 수신 %1$s</string>
     <string name="pc_providers">서비스 %1$d개</string>
     <string name="remove_pc">삭제</string>

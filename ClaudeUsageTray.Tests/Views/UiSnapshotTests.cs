@@ -110,6 +110,14 @@ public class UiSnapshotTests : IDisposable
                 var costWindow = new ConsoleKeyCostWindow(() => Task.FromResult(ConsoleKeyCostResult.Ok(costs)));
                 Render(costWindow, "console-key-costs");
                 costWindow.Close();
+
+                // 뒤 페이지를 못 읽었을 때와 요청 형식이 바뀌었을 때의 안내(#384).
+                var partial = new ConsoleKeyCostWindow(() => Task.FromResult(ConsoleKeyCostResult.Ok(costs with { Incomplete = true })));
+                Render(partial, "console-key-costs-partial");
+                partial.Close();
+                var outdated = new ConsoleKeyCostWindow(() => Task.FromResult(ConsoleKeyCostResult.Failed(Loc.ConsoleKeyCostsRequestOutdated)));
+                Render(outdated, "console-key-costs-outdated");
+                outdated.Close();
             }
             finally
             {
