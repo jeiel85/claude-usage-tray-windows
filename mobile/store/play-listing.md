@@ -156,6 +156,8 @@ API 36.1 `google_apis` 에뮬레이터(37.3.10)에서는 게스트가 화면 버
 - 3버튼 내비게이션으로 두고 `adb emu screenrecord screenshot <폴더>` 로 찍습니다. 기기의 원래 크기(1080×2400)로 저장되므로 위아래 검은 여백 240px 씩을 잘라 1080×1920 으로 맞춥니다.
 - 한 화면을 찍을 때마다 `adb root` 뒤 `adb shell 'stop; start'` 로 화면 서비스를 새로 띄우고, 상태 표시줄이 다 그려질 때까지 기다립니다(약 10초).
 - 데모 모드는 통신 아이콘을 이상하게 그리므로 쓰지 않고, `date 122212002026.00`(12:00)·`cmd statusbar send-disable-flag notification-icons`·`dumpsys battery unplug` 로 맞춥니다.
+- 화면 서비스를 새로 띄우면 시계가 왼쪽 끝(12px)에 붙어 소개 페이지의 둥근 휴대폰 틀에 잘립니다(#397). 앱을 열기 전에 `cmd overlay enable --user 0 com.android.internal.emulation.pixel_7` 과 `com.android.systemui.emulation.pixel_7` 을 켜면 실제 휴대폰 여백(79px)이 됩니다. 이때 상태 표시줄에 검은 카메라 구멍이 그려지므로 바탕색으로 메웁니다(소개 페이지의 틀이 구멍을 따로 그립니다).
+- 바꾼 뒤에는 `docs/index.html` 을 열어 휴대폰 틀 안에서 잘리는 글자가 없는지 봅니다.
 
 ## 남은 일
 - 비공개 테스트 트랙: 국가 선택, 테스터 목록(12명 이상) → 검토 전송 → 14일.
