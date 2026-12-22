@@ -90,6 +90,13 @@ jobs:
         shell: pwsh
         run: ./tools/test-installer.ps1 -Setup ClaudeUsageTray-Setup.exe -Exe ClaudeUsageTray/bin/fd/ClaudeUsageTray.exe -Version $env:VERSION
 
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: installer-ui
+          path: ${{ runner.temp }}/installer-test/*.png
+
       - name: Upload installer
         uses: actions/upload-artifact@v6
         with:

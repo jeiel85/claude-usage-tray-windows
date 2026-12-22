@@ -24,10 +24,37 @@ $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\P
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 이 없습니다." }
 
+$csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" # Windows 에 들어 있는 .NET Framework 4 컴파일러
+
 $OutDir = (New-Item -ItemType Directory -Force -Path $OutDir).FullName
-$script = Join-Path (Split-Path -Parent $PSScriptRoot) 'installer\ClaudeUsageTray.iss'
-& $iscc /Qp "/DAppVersion=$Version" "/DAppExe=$Exe" "/O$OutDir" $script
+$installer = Join-Path (Split-Path -Parent $PSScriptRoot) 'installer'
+$work = (New-Item -ItemType Directory -Force -Path (Join-Path ([IO.Path]::GetTempPath()) "cut-installer-$PID")).FullName
+
+# 설치 엔진을 %TEMP% 밖에서 돌리는 실행기(installer/Launcher.cs). $Payload 가 있으면 그것을 품은 설치 파일, 없으면 제거용이다.
+function Build-Launcher([string]$Output, [string]$Title, [string]$Payload) {
+    $info = Join-Path $work 'AssemblyInfo.cs'
+    @"
+using System.Reflection;
+[assembly: AssemblyTitle("$Title")]
+[assembly: AssemblyProduct("Claude Usage Tray")]
+[assembly: AssemblyCompany("jeiel85")]
+[assembly: AssemblyVersion("$Version.0")]
+[assembly: AssemblyFileVersion("$Version.0")]
+"@ | Set-Content -LiteralPath $info -Encoding utf8BOM
+    $options = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/warnaserror+', '/codepage:65001', "/out:$Output",
+        "/win32icon:$(Join-Path $installer '..\ClaudeUsageTray\icon.ico')", "/win32manifest:$(Join-Path $installer 'Launcher.manifest')",
+        '/reference:System.dll', '/reference:System.Windows.Forms.dll')
+    if ($Payload) { $options += "/resource:$Payload,setup.exe" }
+    & $csc @options (Join-Path $installer 'Launcher.cs') $info
+    if ($LASTEXITCODE -ne 0) { throw "실행기를 만들지 못했습니다(csc $LASTEXITCODE)." }
+}
+
+$uninstaller = Join-Path $work 'uninstall.exe'
+Build-Launcher $uninstaller 'Claude Usage Tray Uninstall'
+& $iscc /Qp "/DAppVersion=$Version" "/DAppExe=$Exe" "/DUninstaller=$uninstaller" "/O$work" (Join-Path $installer 'ClaudeUsageTray.iss')
 if ($LASTEXITCODE -ne 0) { throw "설치 파일을 만들지 못했습니다(ISCC $LASTEXITCODE)." }
 
+Build-Launcher (Join-Path $OutDir 'ClaudeUsageTray-Setup.exe') 'Claude Usage Tray Setup' (Join-Path $work 'ClaudeUsageTray-Setup.exe')
+Remove-Item -LiteralPath $work -Recurse -Force
 $setup = Get-Item -LiteralPath (Join-Path $OutDir 'ClaudeUsageTray-Setup.exe')
 Write-Host "$($setup.FullName) — $([math]::Round($setup.Length / 1MB, 1)) MB"

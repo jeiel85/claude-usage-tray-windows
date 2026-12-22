@@ -3,6 +3,7 @@
 ;
 ; - 관리자 권한 없이 본인 프로필 아래에만 설치한다. 위치를 고르게 하지 않는다 — D:\ 아래처럼 다른 계정이 쓸 수 있는 폴더를 막는 것이 목적이다.
 ; - 업데이트에는 쓰지 않는다. 자동 업데이트는 앱이 서명을 확인한 exe 만 바꾼다(D-1).
+; - 사용자가 받는 파일은 이것을 품은 실행기(Launcher.cs)다. 설치·제거 엔진이 %TEMP% 가 아니라 본인 전용 폴더에서 돌게 한다.
 ; - PowerShell 을 부르지 않는다 — AhnLab V3 가 막는 PC 가 있다(#386).
 
 #ifndef AppVersion
@@ -10,6 +11,9 @@
 #endif
 #ifndef AppExe
   #error AppExe 가 필요합니다 (tools/build-installer.ps1 을 쓰세요)
+#endif
+#ifndef Uninstaller
+  #error Uninstaller 가 필요합니다 (tools/build-installer.ps1 을 쓰세요)
 #endif
 #define AppName "Claude Usage Tray"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -71,6 +75,7 @@ Name: "autostartoff"; Description: "{cm:AutoStartProgram,{#AppName}}"; Flags: un
 [Files]
 ; 자동 업데이트로 더 새 버전이 되어 있으면 그대로 둔다(기본 동작). 같은 버전인데 내용이 다르면 바로잡는다.
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "ClaudeUsageTray.exe"; Flags: replacesameversion
+Source: "{#Uninstaller}"; DestDir: "{app}"; DestName: "uninstall.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\ClaudeUsageTray.exe"
@@ -94,6 +99,29 @@ Type: dirifempty; Name: "{localappdata}\ClaudeUsageTray"
 [Code]
 var
   PreviousExe: String; { 설치 전에 자동 시작이 가리키던 exe. 없으면 빈 문자열 }
+
+function SetEnvironmentVariable(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall setuponly';
+
+{ 실행기(Launcher.cs)가 돌려 둔 임시 폴더를 되돌린다. 그대로 두면 설치 끝에 켜는 앱이 곧 지워질 폴더를 %TEMP% 로 쓴다. }
+procedure RestoreTemp;
+begin
+  if GetEnv('CUT_TMP') <> '' then SetEnvironmentVariable('TMP', GetEnv('CUT_TMP'));
+  if GetEnv('CUT_TEMP') <> '' then SetEnvironmentVariable('TEMP', GetEnv('CUT_TEMP'));
+end;
+
+{ 앱 목록의 제거도 실행기를 거치게 한다. }
+procedure UseSafeUninstaller;
+var
+  Key, Command: String;
+begin
+  if CompareText(ExtractFileName(ExpandConstant('{uninstallexe}')), 'unins000.exe') <> 0 then Exit;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#SetupSetting("AppId")}') + '_is1';
+  Command := '"' + ExpandConstant('{app}\uninstall.exe') + '"';
+  if not RegWriteStringValue(HKCU, Key, 'UninstallString', Command)
+    or not RegWriteStringValue(HKCU, Key, 'QuietUninstallString', Command + ' /SILENT') then
+    Log('install: could not set the uninstall command');
+end;
 
 function AutostartExe: String;
 begin
@@ -132,6 +160,8 @@ var
   ErrorCode: Integer;
 begin
   if CurStep <> ssPostInstall then Exit;
+  RestoreTemp;
+  UseSafeUninstaller;
 
   if (CompareText(ExtractFileName(PreviousExe), 'ClaudeUsageTray.exe') = 0)
     and (CompareText(PreviousExe, ExpandConstant('{app}\ClaudeUsageTray.exe')) <> 0)
