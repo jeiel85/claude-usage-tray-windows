@@ -414,7 +414,7 @@ public class UpdateVerificationTests
         $"## v{version}");
 
     private static HashSet<string> TempUpdateFiles() =>
-        Directory.GetFiles(Path.GetTempPath(), "ClaudeUsageTray_new_*.exe").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Directory.GetFiles(PrivateFolder.Ensure(UpdateService.StagingFolder), "ClaudeUsageTray_new_*.exe").ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static string Release(string tag, bool sig, string notes = "", bool draft = false, bool prerelease = false)
     {

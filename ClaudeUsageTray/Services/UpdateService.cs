@@ -62,6 +62,23 @@ public class UpdateService
     public static Version CurrentVersion =>
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
 
+    /// <summary>받은 exe 와 교체 스크립트를 두는 <see cref="PrivateFolder"/> 이름. 서명을 확인한 뒤 실행될 때까지 남이 바꿀 수 없어야 한다(#388).</summary>
+    internal const string StagingFolder = "update";
+
+    /// <summary>v1.81.2 이하의 업데이트가 %TEMP% 의 권한을 달고 옮겨 놓은 exe 를 설치 폴더의 권한으로 되돌린다(#388).</summary>
+    public static void RestoreExecutableAccess()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { } exe && PrivateFolder.RestoreInheritedAccess(exe))
+                DiagnosticLog.Write("update: restored the executable's permissions from its folder");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Principal.IdentityNotMappedException)
+        {
+            DiagnosticLog.Write($"update: could not restore the executable's permissions ({ex.GetType().Name})");
+        }
+    }
+
     /// <summary>업데이트 진단 로그. 교체 스크립트도 같은 파일에 쓴다.</summary>
     internal static readonly string DebugLogPath = Path.Combine(Path.GetTempPath(), "claude_update_debug.log");
 
@@ -333,7 +350,7 @@ public class UpdateService
     }
 
     /// <summary>
-    /// 새 exe 를 임시 폴더에 받고 업데이트 서명(<see cref="UpdateSignature"/>)을 확인한다. 서명이 맞지 않으면 받은 파일을 지우고 예외를 낸다.
+    /// 새 exe 를 본인 전용 폴더(<see cref="PrivateFolder"/>)에 받고 업데이트 서명(<see cref="UpdateSignature"/>)을 확인한다. 서명이 맞지 않으면 받은 파일을 지우고 예외를 낸다.
     /// 서명은 <c>버전 + SHA-256</c> 에 대한 것이라 SHA256.txt 는 쓰지 않는다(그 파일은 서명 이전 버전과 손으로 받는 사람을 위해 남겨 둔다).
     /// 검증 없이 설치하는 경로는 없다 — 사용자가 직접 누른 경우도 마찬가지다(#290).
     /// <paramref name="cancellationToken"/> 가 취소되면(대화상자의 취소·닫기, #89) 받던 파일을 지우고 <see cref="OperationCanceledException"/> 을 낸다.
@@ -349,7 +366,7 @@ public class UpdateService
         onProgress(0, Loc.CheckingUpdate);
         var signature = await ReadBoundedStringAsync(signatureUrl, MaxSignatureBytes, cancellationToken);
 
-        var tempExe = Path.Combine(Path.GetTempPath(), $"ClaudeUsageTray_new_{Guid.NewGuid():N}.exe");
+        var tempExe = Path.Combine(PrivateFolder.Ensure(StagingFolder), $"ClaudeUsageTray_new_{Guid.NewGuid():N}.exe");
         try
         {
             using (var response = await _http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
@@ -430,6 +447,7 @@ $log = '{LOG_PATH}'
 $oldExe  = '{OLD_EXE}'
 $newExe  = '{NEW_EXE}'
 $backup  = ""$oldExe.bak""
+$staged  = ""$oldExe.new""
 $procName = '{PROC_NAME}'
 
 function Log($msg) {
@@ -495,7 +513,9 @@ try {
             if (Test-Path -LiteralPath $oldExe) {
                 Move-Item -LiteralPath $oldExe -Destination $backup -Force -ErrorAction Stop
             }
-            Move-Item -LiteralPath $newExe -Destination $oldExe -Force -ErrorAction Stop
+            # 옮기지 않고 복사한다 — 같은 드라이브에서 옮기면 받은 폴더의 권한이 따라오지만, 복사본은 설치 폴더의 권한을 받는다.
+            Copy-Item -LiteralPath $newExe -Destination $staged -Force -ErrorAction Stop
+            Move-Item -LiteralPath $staged -Destination $oldExe -Force -ErrorAction Stop
             $success = $true
             Log ""Move successful.""
             break
@@ -511,6 +531,7 @@ try {
 
     # 4. Restart
     Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue
     Log ""Starting new version...""
     Start-App
     Log ""Update complete.""
@@ -520,6 +541,7 @@ catch {
 
     # 실패 경로: 원본을 되돌리고 그대로 다시 띄운다. 업데이트를 못 했을지언정 앱은 남아야 한다.
     Restore-Original
+    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $newExe -Force -ErrorAction SilentlyContinue
     Start-App
     Log ""Rolled back; the previous version is running.""
@@ -546,7 +568,7 @@ finally {
             ?? Environment.ProcessPath
             ?? Path.Combine(AppContext.BaseDirectory, "ClaudeUsageTray.exe");
 
-        var ps1Path = Path.Combine(Path.GetTempPath(), $"claude_swap_{Guid.NewGuid():N}.ps1");
+        var ps1Path = Path.Combine(PrivateFolder.Ensure(StagingFolder), $"claude_swap_{Guid.NewGuid():N}.ps1");
         var logPath = DebugLogPath;
 
         var psCommand = BuildSwapScript(currentExe, preparedExePath, logPath, ps1Path);

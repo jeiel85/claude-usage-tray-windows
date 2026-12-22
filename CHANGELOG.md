@@ -3,6 +3,26 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.81.3] - 2026-12-22
+
+<!-- ko -->
+이 PC 의 다른 계정이 앱 파일을 바꿔치기할 수 있던 틈을 막은 보안 버전입니다. 업데이트를 권합니다 (#388).
+
+### 보안
+- 앱이 불러오는 DLL(SQLite·WebView2)을 임시 폴더(`%TEMP%`) 대신 본인만 쓸 수 있는 폴더에 두고, 실행할 때마다 내용이 맞는지 확인합니다. 코드 샌드박스 같은 도구가 임시 폴더를 다른 계정에 열어 둔 PC 에서는 그 계정이 DLL 을 바꿔 내 권한으로 실행시킬 수 있었습니다.
+- 업데이트 파일과 교체 스크립트도 본인 전용 폴더에서 처리해, 서명을 확인한 뒤에 바뀔 수 없습니다.
+- 업데이트한 exe 가 임시 폴더의 권한을 달고 설치되던 문제를 고쳤습니다. 이미 그렇게 설치된 exe 의 권한은 이 버전이 처음 실행될 때 스스로 바로잡습니다.
+<!-- /ko -->
+
+<!-- en -->
+A security release: it closes a gap that let another account on the same PC replace files this app runs. Updating is recommended (#388).
+
+### Security
+- The DLLs the app loads (SQLite, WebView2) now live in a folder only you can write to instead of `%TEMP%`, and their contents are checked at every start. On PCs where a tool such as a code sandbox opens the temp folder to other accounts, those accounts could have replaced a DLL and had it run as you.
+- Update files and the script that installs them are handled in that private folder too, so they cannot be changed after the signature check.
+- An updated exe no longer keeps the temp folder's permissions. If yours already has them, this version corrects them the first time it runs.
+<!-- /en -->
+
 ## [1.81.2] - 2026-12-22
 
 <!-- ko -->
