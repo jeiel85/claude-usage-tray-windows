@@ -149,5 +149,13 @@ adb shell am broadcast -a com.android.systemui.demo -e command exit
 adb shell wm size reset && adb shell wm density reset
 ```
 
+`01-accounts`·`02-pcs`·`03-history` 는 소개 페이지의 `docs/assets/phone-accounts.png`·`phone-pcs.png`·`phone-alerts.png` 와 같은 그림이므로 함께 바꿉니다.
+
+API 36.1 `google_apis` 에뮬레이터(37.3.10)에서는 게스트가 화면 버퍼를 읽는 순간 시스템이 통째로 재시작합니다(`!rcEnc->featureInfo()->hasReadColorBufferDma`, #394). `screencap`·제스처 내비게이션·다른 화면으로 넘어갈 때의 작업 스냅샷이 모두 걸립니다. 이때는:
+
+- 3버튼 내비게이션으로 두고 `adb emu screenrecord screenshot <폴더>` 로 찍습니다. 기기의 원래 크기(1080×2400)로 저장되므로 위아래 검은 여백 240px 씩을 잘라 1080×1920 으로 맞춥니다.
+- 한 화면을 찍을 때마다 `adb root` 뒤 `adb shell 'stop; start'` 로 화면 서비스를 새로 띄우고, 상태 표시줄이 다 그려질 때까지 기다립니다(약 10초).
+- 데모 모드는 통신 아이콘을 이상하게 그리므로 쓰지 않고, `date 122212002026.00`(12:00)·`cmd statusbar send-disable-flag notification-icons`·`dumpsys battery unplug` 로 맞춥니다.
+
 ## 남은 일
 - 비공개 테스트 트랙: 국가 선택, 테스터 목록(12명 이상) → 검토 전송 → 14일.
