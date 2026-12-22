@@ -54,7 +54,10 @@ function Uninstall {
     Start-Process $command.Trim('"') "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$work\uninstall.log`""
     $engine = $null
     $until = (Get-Date).AddSeconds(20)
-    while (-not $engine -and (Get-Date) -lt $until) { $engine = (Get-Process '_unins*' -ErrorAction SilentlyContinue).Path | Select-Object -First 1 }
+    # 막 뜬 프로세스는 .Path 가 exe 가 아니라 먼저 올라온 ntdll.dll 일 수 있다(러너에서 한 번 실패) — 엔진 이름이 읽힐 때까지 본다.
+    while (-not $engine -and (Get-Date) -lt $until) {
+        $engine = (Get-Process '_unins*' -ErrorAction SilentlyContinue).Path | Where-Object { $_ -like '*\_unins*' } | Select-Object -First 1
+    }
     Check "제거 엔진이 본인 전용 폴더에서 돎($engine)" ("$engine" -like "$private\*")
     # 제거 프로그램은 자기 복사본으로 이어 돌기 때문에 폴더가 사라질 때까지 본다.
     Check '제거하면 설치 폴더와 앱 목록 항목이 사라짐' (WaitFor { -not (Test-Path $app) -and -not (Test-Path $uninstallKey) })
