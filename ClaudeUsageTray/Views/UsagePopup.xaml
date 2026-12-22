@@ -16,253 +16,44 @@
         ResizeMode="NoResize">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="BgBrush" Color="#0F1117"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#1A1D2E"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#2D2F45"/>
-        <SolidColorBrush x:Key="TextPrimary" Color="#F1F5F9"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#8B92B3"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#8B5CF6"/>
-        <SolidColorBrush x:Key="AccentLight" Color="#A78BFA"/>
-        <SolidColorBrush x:Key="WarningBrush" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="DangerBrush" Color="#EF4444"/>
-        <SolidColorBrush x:Key="SuccessBrush" Color="#10B981"/>
 
-        <!-- Claude 바 (보라 그라디언트) -->
-        <Style x:Key="UsageBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#8B5CF6" Offset="0"/>
-                                        <GradientStop Color="#6366F1" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <!-- 서비스별 막대 — 모양은 Theme.xaml 의 GaugeBar, 여기서는 색만 정한다 -->
+        <Style x:Key="UsageBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource ClaudeBrush}"/>
         </Style>
-
-        <!-- 페이스 오버레이 · 바닥 레이어: 사용량 전체를 주황으로. 위에 보라 레이어가 시간 이내 사용분을
-             덮으므로, 시간 마커를 앞지른 초과분만 최종적으로 주황으로 남는다. -->
-        <Style x:Key="PaceOverBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2" Background="#F59E0B"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <!-- 페이스 오버레이 · 바닥 레이어: 사용량 전체를 경고색으로. 위의 서비스 색 레이어가 시간 이내 사용분을
+             덮으므로, 시간 마커를 앞지른 초과분만 최종적으로 경고색으로 남는다. -->
+        <Style x:Key="PaceOverBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource WarningBrush}"/>
         </Style>
-
-        <!-- 페이스 오버레이 · 상단 레이어: 시간 이내 사용분(=min(사용량,시간))을 보라로 덮는다.
-             트랙은 투명이라 아래 주황 레이어를 가리지 않는다. -->
-        <Style x:Key="PaceUsageBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
+        <!-- 페이스 오버레이 · 상단 레이어: 시간 이내 사용분(=min(사용량,시간))을 서비스 색으로 덮는다.
+             트랙은 투명이라 아래 레이어를 가리지 않는다. -->
+        <Style x:Key="PaceUsageBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource UsageBarStyle}">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#8B5CF6" Offset="0"/>
-                                        <GradientStop Color="#6366F1" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
-
-        <!-- Codex 바 (초록 그라디언트) -->
-        <Style x:Key="CodexBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#6EE7B7" Offset="0"/>
-                                        <GradientStop Color="#10B981" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="CodexBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource CodexBrush}"/>
         </Style>
-
-        <!-- OpenCode 바 (오렌지 그라디언트) -->
-        <Style x:Key="OpenCodeBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#FB923C" Offset="0"/>
-                                        <GradientStop Color="#F97316" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="OpenCodeBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource OpenCodeBrush}"/>
         </Style>
-
-        <!-- Extra Usage 바 (황금) -->
-        <Style x:Key="ExtraBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2" Background="#F59E0B"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="AntigravityBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource AntigravityBrush}"/>
         </Style>
-
-        <!-- Antigravity 바 (인디고) -->
-        <Style x:Key="AntigravityBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#A5B4FC" Offset="0"/>
-                                        <GradientStop Color="#818CF8" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- DeepSeek(100milionseek) 바 (#311) — DeepSeek 파랑 -->
-        <Style x:Key="DeepSeekBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="4"/>
-            <Setter Property="Background" Value="#2D2F45"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-                            <Border x:Name="PART_Track" CornerRadius="2"/>
-                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#93C5FD" Offset="0"/>
-                                        <GradientStop Color="#4D6BFE" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Value" Value="0">
-                                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="DeepSeekBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+            <Setter Property="Foreground" Value="{StaticResource DeepSeekBrush}"/>
         </Style>
 
         <Style x:Key="SectionLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Foreground" Value="#A78BFA"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
         </Style>
 
         <Style x:Key="StatBox" TargetType="Border">
-            <Setter Property="Background" Value="#1A1D2E"/>
+            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="12,10"/>
         </Style>
@@ -275,7 +66,7 @@
 
         <Style x:Key="StatValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <!-- 투명 클릭 버튼 (버전 등) -->
@@ -304,12 +95,12 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1A1D2E"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -332,7 +123,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1E2035"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -347,7 +138,7 @@
                 <Setter Property="Margin" Value="8"/>
                 <Setter Property="Effect">
                     <Setter.Value>
-                        <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="#000000"/>
+                        <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="Black"/>
                     </Setter.Value>
                 </Setter>
                 <Style.Triggers>
@@ -363,12 +154,12 @@
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Background" Value="{StaticResource BgBrush}"/>
-                    <Setter Property="CornerRadius" Value="16"/>
-                    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+                    <Setter Property="CornerRadius" Value="10"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
                     <Setter Property="BorderThickness" Value="1"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding KeepPopupAboveTaskbar}" Value="True">
-                            <Setter Property="Background" Value="#151A27"/>
+                            <Setter Property="Background" Value="{StaticResource BgBrush}"/>
                             <Setter Property="CornerRadius" Value="10"/>
                             <Setter Property="BorderBrush" Value="Transparent"/>
                             <Setter Property="BorderThickness" Value="0"/>
@@ -385,7 +176,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Header -->
-                <Border x:Name="PopupHeader" Grid.Row="0" Background="#1A1D2E" CornerRadius="16,16,0,0" Padding="16,14,16,14">
+                <Border x:Name="PopupHeader" Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0" Padding="16,14,16,14">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Visible"/>
@@ -403,26 +194,21 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="24" Height="24" CornerRadius="6" Margin="0,0,8,0">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#8B5CF6" Offset="0"/>
-                                        <GradientStop Color="#6366F1" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <TextBlock Text="A" Foreground="White" FontWeight="Bold"
+                            <Border Width="24" Height="24" CornerRadius="6" Margin="0,0,8,0"
+                                    Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                <TextBlock Text="A" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold"
                                            FontSize="12" HorizontalAlignment="Center"
                                            VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding LblAppTitle}" Foreground="#F1F5F9"
+                                <TextBlock Text="{Binding LblAppTitle}" Foreground="{StaticResource TextPrimary}"
                                            FontSize="13" FontWeight="SemiBold"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding LastUpdatedLabel}"
-                                               Foreground="#5A5F7A" FontSize="10"/>
-                                    <TextBlock Text=" · " Foreground="#3D4266" FontSize="10"/>
+                                               Foreground="{StaticResource TextDim}" FontSize="10"/>
+                                    <TextBlock Text=" · " Foreground="{StaticResource TextDim}" FontSize="10"/>
                                     <TextBlock Text="{Binding NextRefreshLabel}"
-                                               Foreground="#3D4266" FontSize="10"/>
+                                               Foreground="{StaticResource TextDim}" FontSize="10"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -442,16 +228,16 @@
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
-                                                        <TextBlock x:Name="Icon" Text="↻" Foreground="#5A5F7A" FontSize="14"
+                                                        <TextBlock x:Name="Icon" Text="↻" Foreground="{StaticResource TextSecondary}" FontSize="14"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Background" Value="#2D2F45"/>
-                                                            <Setter TargetName="Icon" Property="Foreground" Value="#A78BFA"/>
+                                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource TextPrimary}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
-                                                            <Setter TargetName="Icon" Property="Foreground" Value="#8B5CF6"/>
+                                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource TextDim}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -476,16 +262,16 @@
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
-                                                        <TextBlock x:Name="Icon" Text="⚙" Foreground="#5A5F7A" FontSize="14"
+                                                        <TextBlock x:Name="Icon" Text="⚙" Foreground="{StaticResource TextSecondary}" FontSize="14"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Background" Value="#2D2F45"/>
-                                                            <Setter TargetName="Icon" Property="Foreground" Value="#A78BFA"/>
+                                                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource TextPrimary}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsPressed" Value="True">
-                                                            <Setter TargetName="Icon" Property="Foreground" Value="#8B5CF6"/>
+                                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource TextDim}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -519,7 +305,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Claude" Foreground="#A78BFA" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock Text="Claude" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
                                 <ProgressBar views:GaugeAnimation.Value="{Binding ClaudeVm.ShortPercent}" Maximum="1"
@@ -527,7 +313,7 @@
                                 <views:TimelineMarker Percent="{Binding ClaudeVm.ShortTimePercent}" Visibility="{Binding ClaudeVm.HasShortTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding ClaudeVm.ShortPercentLabel}"
-                                       Foreground="#A78BFA" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Grid>
 
@@ -538,7 +324,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Codex" Foreground="#6EE7B7" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock Text="Codex" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
                                 <ProgressBar views:GaugeAnimation.Value="{Binding CodexPercent}" Maximum="1"
@@ -546,7 +332,7 @@
                                 <views:TimelineMarker Percent="{Binding CodexShortTimePercent}" Visibility="{Binding HasCodexShortTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding CodexPercent, StringFormat={}{0:P0}}"
-                                       Foreground="#6EE7B7" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Grid>
 
@@ -557,7 +343,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="OpenCode" Foreground="#FB923C" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock Text="OpenCode" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center"
                                   Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}">
@@ -566,15 +352,15 @@
                                 <views:TimelineMarker Percent="{Binding OpenCodeVm.RollingTimePercent}" Visibility="{Binding OpenCodeVm.HasRollingTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="1" Text="{Binding OpenCodeVm.QuotaStatusLabel}"
-                                       Foreground="#8B92B3" FontSize="9" TextTrimming="CharacterEllipsis"
+                                       Foreground="{StaticResource TextSecondary}" FontSize="9" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" Margin="8,0,8,0"
                                        Visibility="{Binding OpenCodeVm.NeedsWebLogin, Converter={StaticResource BoolToVisibility}}"/>
                             <TextBlock Grid.Column="2" Text="{Binding OpenCodeVm.RollingPercent, StringFormat={}{0:P0}}"
-                                       Foreground="#FB923C" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}"/>
                             <TextBlock Grid.Column="2" Text="{Binding OpenCodeOutputLabel}"
-                                       Foreground="#FB923C" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Visibility="{Binding OpenCodeVm.NeedsWebLogin, Converter={StaticResource BoolToVisibility}}"/>
                         </Grid>
@@ -587,7 +373,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="DeepSeek" Foreground="#93C5FD" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock Text="DeepSeek" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
                                 <ProgressBar views:GaugeAnimation.Value="{Binding HmsVm.Percent, Mode=OneWay}" Maximum="1"
@@ -595,7 +381,7 @@
                                 <views:TimelineMarker Percent="{Binding HmsVm.MarkerRow.TimePercent}" Visibility="{Binding HmsVm.MarkerRow.HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding HmsVm.PercentLabel}"
-                                       Foreground="#93C5FD" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Grid>
 
@@ -605,7 +391,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Antigravity" Foreground="#A5B4FC" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock Text="Antigravity" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             <!-- 대표값을 낸 행(가장 많이 쓴 창)의 시간선 — 창 길이가 다른 행의 위치를 섞지 않는다(#359). -->
                             <Grid Grid.Column="1" Height="8" Margin="8,0,8,0" VerticalAlignment="Center">
@@ -614,7 +400,7 @@
                                 <views:TimelineMarker Percent="{Binding AntigravityVm.MarkerRow.TimePercent}" Visibility="{Binding AntigravityVm.MarkerRow.HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{Binding AntigravityPercent, StringFormat={}{0:P0}}"
-                                       Foreground="#A5B4FC" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Grid>
                     </StackPanel>
@@ -639,9 +425,9 @@
 
                 <!-- Error panel — 메시지가 비어 있으면 숨겨서 빈 박스가 보이지 않도록 함 (Windows 10 렌더링 대응) -->
                 <Border Padding="12,8" Margin="16,4"
-                        Background="#2D1515" CornerRadius="8"
+                        Background="{StaticResource DangerSoftBrush}" CornerRadius="8"
                         Visibility="{Binding ErrorMessage, Converter={StaticResource StringToVisibility}}">
-                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#EF4444"
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}"
                                FontSize="10" TextWrapping="Wrap"/>
                 </Border>
 
@@ -669,23 +455,23 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="28" Height="28" CornerRadius="6"
-                                    Background="#2D2F45" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    Background="{StaticResource RaisedBrush}" Margin="0,0,10,0" VerticalAlignment="Center">
                                 <!-- Segoe UI Symbol: monochrome BMP symbol font that WPF renders reliably
                                      (Segoe UI Emoji's COLR color glyphs aren't supported by WPF) -->
                                 <TextBlock Text="{Binding WeatherIcon}" FontSize="15"
                                            FontFamily="Segoe UI Symbol"
-                                           Foreground="#F1F5F9"
+                                           Foreground="{StaticResource TextPrimary}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding WeatherShortLocation}"
-                                           Foreground="#F1F5F9" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding WeatherConditionLabel}"
-                                           Foreground="#8B92B3" FontSize="10" Margin="0,2,0,0"/>
+                                           Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,2,0,0"/>
                             </StackPanel>
                             <TextBlock Grid.Column="2" Text="{Binding WeatherTemperatureLabel}"
-                                       Foreground="#6EE7B7" FontSize="16" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimary}" FontSize="16" FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Visibility="{Binding WeatherHasCurrent, Converter={StaticResource BoolToVisibility}}"/>
                         </Grid>
@@ -706,11 +492,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2" Background="#8B5CF6" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="C" Foreground="White" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" Background="{StaticResource ClaudeBrush}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="C" Foreground="{StaticResource OnServiceBrush}" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="Claude" Foreground="#F1F5F9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding ClaudeVm.ShortPercentLabel}" Foreground="#A78BFA" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Claude" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding ClaudeVm.ShortPercentLabel}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </Grid>
                         </Button>
 
@@ -720,12 +506,12 @@
                                  #218: 뒤에 계정 이름·조직(" · 김민준 · Acme Corp")을 흐린 색으로 붙인다. 줄은 늘리지 않고
                                  넘치면 말줄임, 툴팁에 전체 문구. -->
                             <TextBlock x:Name="ClaudePlanBadge"
-                                       Foreground="#A78BFA" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
+                                       Foreground="{StaticResource TextBody}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding ClaudePlanBadgeToolTip}"
                                        Visibility="{Binding IsClaudePlanBadgeVisible, Converter={StaticResource BoolToVisibility}}">
                                 <Run Text="{Binding ClaudePlanBadgeText, Mode=OneWay}"/><Run
-                                     Text="{Binding ClaudeAccountBadgeText, Mode=OneWay}" Foreground="#8B92B3" FontWeight="Normal"/>
+                                     Text="{Binding ClaudeAccountBadgeText, Mode=OneWay}" Foreground="{StaticResource TextSecondary}" FontWeight="Normal"/>
                             </TextBlock>
                             <Grid Margin="0,0,0,10">
                                 <Grid.RowDefinitions>
@@ -738,14 +524,14 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ClaudeShortLabel" Grid.Column="0" Text="{Binding LblFiveHour}" Foreground="#F1F5F9" FontSize="11.5" ToolTip="{Binding ClaudeVm.ShortSummary}"/>
+                                    <TextBlock x:Name="ClaudeShortLabel" Grid.Column="0" Text="{Binding LblFiveHour}" Foreground="{StaticResource TextPrimary}" FontSize="11.5" ToolTip="{Binding ClaudeVm.ShortSummary}"/>
                                     <!-- 라벨은 Auto 열이라 눌리지 않는다. 남는 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈 — 겹치거나 시각이 잘리지 않게(#234) -->
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                        <TextBlock x:Name="ClaudeShortPercent" DockPanel.Dock="Left" Text="{Binding ClaudeVm.ShortPercentLabel}" Foreground="#A78BFA" FontSize="11" FontWeight="Bold"/>
-                                        <TextBlock x:Name="ClaudeShortReset" Text="{Binding ClaudeVm.ShortReset}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                        <TextBlock x:Name="ClaudeShortPercent" DockPanel.Dock="Left" Text="{Binding ClaudeVm.ShortPercentLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="ClaudeShortReset" Text="{Binding ClaudeVm.ShortReset}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                     </DockPanel>
                                 </Grid>
-                                <TextBlock Grid.Row="1" Text="{Binding ClaudeVm.ShortDepletion}" Foreground="#F59E0B" FontSize="10" Margin="0,2,0,0" Visibility="{Binding ClaudeVm.ShortDepletion, Converter={StaticResource StringToVisibility}}"/>
+                                <TextBlock Grid.Row="1" Text="{Binding ClaudeVm.ShortDepletion}" Foreground="{StaticResource WarningBrush}" FontSize="10" Margin="0,2,0,0" Visibility="{Binding ClaudeVm.ShortDepletion, Converter={StaticResource StringToVisibility}}"/>
                                 <!-- 페이스 마커 오버레이: 주황(사용 전체) → 보라(시간 이내) → 시간 마커 세로선 순으로 겹친다 -->
                                 <Grid Grid.Row="2" Height="8" Margin="0,4,0,0"
                                       ToolTip="{Binding ClaudeVm.ShortPaceTip}">
@@ -768,11 +554,11 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ClaudeLongLabel" Grid.Column="0" Text="{Binding LblSevenDay}" Foreground="#F1F5F9" FontSize="11.5" ToolTip="{Binding ClaudeVm.LongSummary}"/>
+                                    <TextBlock x:Name="ClaudeLongLabel" Grid.Column="0" Text="{Binding LblSevenDay}" Foreground="{StaticResource TextPrimary}" FontSize="11.5" ToolTip="{Binding ClaudeVm.LongSummary}"/>
                                     <!-- 라벨은 Auto 열이라 눌리지 않는다. 남는 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈 — 겹치거나 시각이 잘리지 않게(#234) -->
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                        <TextBlock x:Name="ClaudeLongPercent" DockPanel.Dock="Left" Text="{Binding ClaudeVm.LongPercentLabel}" Foreground="#A78BFA" FontSize="11" FontWeight="Bold"/>
-                                        <TextBlock x:Name="ClaudeLongReset" Text="{Binding ClaudeVm.LongReset}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                        <TextBlock x:Name="ClaudeLongPercent" DockPanel.Dock="Left" Text="{Binding ClaudeVm.LongPercentLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="ClaudeLongReset" Text="{Binding ClaudeVm.LongReset}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                     </DockPanel>
                                 </Grid>
                                 <!-- 페이스 마커 오버레이 (7일) — 5시간과 동일 구조 -->
@@ -797,19 +583,19 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="#F1F5F9" FontSize="10.5"
+                                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                            ToolTip="{Binding DisplayName}"/>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0">
-                                                    <TextBlock Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="#A78BFA" FontSize="11" FontWeight="Bold"/>
-                                                    <TextBlock Text="{Binding ResetAtLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0"/>
+                                                    <TextBlock Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding ResetAtLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0"/>
                                                 </StackPanel>
                                             </Grid>
                                             <Grid Height="8" Margin="0,4,0,0" ToolTip="{Binding PaceTip}">
                                                 <ProgressBar views:GaugeAnimation.Key="{Binding AnimationKey, StringFormat='claude:{0}'}" views:GaugeAnimation.Value="{Binding UsagePercent}" Maximum="1" Style="{StaticResource UsageBarStyle}" VerticalAlignment="Center"/>
                                                 <views:TimelineMarker Percent="{Binding TimePercent}" Visibility="{Binding HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                                             </Grid>
-                                            <TextBlock Text="{Binding Summary}" Foreground="#8B92B3" FontSize="10" Margin="0,3,0,0"/>
+                                            <TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,3,0,0"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -844,9 +630,9 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding LblExtraCredits}" Foreground="#F1F5F9" FontSize="10.5"/>
+                                    <TextBlock Grid.Column="0" Text="{Binding LblExtraCredits}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"/>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <TextBlock Text="{Binding ClaudeVm.ExtraUsagePercent, StringFormat={}{0:P0}}" Foreground="#F59E0B" FontSize="11" FontWeight="Bold">
+                                        <TextBlock Text="{Binding ClaudeVm.ExtraUsagePercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Visibility" Value="Visible"/>
@@ -858,11 +644,11 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock x:Name="ClaudeExtraCreditsText" Text="{Binding ClaudeVm.ExtraCreditsLabel}" Foreground="#8B92B3" FontSize="10" Margin="6,0,0,0"/>
+                                        <TextBlock x:Name="ClaudeExtraCreditsText" Text="{Binding ClaudeVm.ExtraCreditsLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="6,0,0,0"/>
                                     </StackPanel>
                                 </Grid>
                                 <!-- 시간선 없음(#359): extra_usage·spend 응답에 기간·초기화 시각이 없다(2026-11-30 실측) — 위치를 지어내지 않는다. -->
-                                <ProgressBar x:Name="ClaudeExtraUsageBar" Grid.Row="1" views:GaugeAnimation.Value="{Binding ClaudeVm.ExtraUsagePercent}" Maximum="1" Style="{StaticResource ExtraBarStyle}" Margin="0,4,0,0"/>
+                                <ProgressBar x:Name="ClaudeExtraUsageBar" Grid.Row="1" views:GaugeAnimation.Value="{Binding ClaudeVm.ExtraUsagePercent}" Maximum="1" Style="{StaticResource UsageBarStyle}" Margin="0,4,0,0"/>
                             </Grid>
 
                             <!-- Console 프로모션 크레딧(#354) — Max 구독에 딸린 API 크레딧 등. claude.ai 추가 사용과 다른 돈이다.
@@ -892,15 +678,15 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding LblConsoleCredits}" Foreground="#F1F5F9" FontSize="10.5" VerticalAlignment="Top"/>
+                                    <TextBlock Grid.Column="0" Text="{Binding LblConsoleCredits}" Foreground="{StaticResource TextPrimary}" FontSize="10.5" VerticalAlignment="Top"/>
                                     <!-- 금액·만료일은 말줄임 없이 오른쪽 정렬로 줄바꿈한다(UI_GUIDELINES 주 게이지 규칙). -->
                                     <TextBlock x:Name="ClaudeConsoleCreditsText" Grid.Column="1" Text="{Binding ClaudeVm.ConsoleCreditsLabel}"
-                                               Foreground="#8B92B3" FontSize="10" Margin="8,0,0,0" TextWrapping="Wrap" TextAlignment="Right"
+                                               Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="8,0,0,0" TextWrapping="Wrap" TextAlignment="Right"
                                                HorizontalAlignment="Right" VerticalAlignment="Top"/>
                                 </Grid>
                                 <!-- 시간선(#359) = 지급(granted_at)부터 만료까지 지난 비율 — 막대(쓴 비율)가 앞서면 만료 전에 바닥난다. -->
                                 <Grid Grid.Row="1" Height="8" Margin="0,4,0,0">
-                                    <ProgressBar x:Name="ClaudeConsoleCreditsBar" views:GaugeAnimation.Value="{Binding ClaudeVm.ConsoleCreditsPercent}" Maximum="1" Style="{StaticResource ExtraBarStyle}" VerticalAlignment="Center"/>
+                                    <ProgressBar x:Name="ClaudeConsoleCreditsBar" views:GaugeAnimation.Value="{Binding ClaudeVm.ConsoleCreditsPercent}" Maximum="1" Style="{StaticResource UsageBarStyle}" VerticalAlignment="Center"/>
                                     <views:TimelineMarker x:Name="ClaudeConsoleCreditsTimelineMarker" Percent="{Binding ClaudeVm.ConsoleCreditsTimePercent}" Visibility="{Binding ClaudeVm.HasConsoleCreditsTimeline, Converter={StaticResource BoolToVisibility}}"/>
                                 </Grid>
                             </Grid>
@@ -920,37 +706,36 @@
                                         </Style.Triggers>
                                     </Style>
                                 </WrapPanel.Style>
-                                <TextBlock Text="{Binding LblConsoleCreditsSignedOut}" Foreground="#8B92B3" FontSize="10" FontStyle="Italic"
+                                <TextBlock Text="{Binding LblConsoleCreditsSignedOut}" Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic"
                                            VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <Button Click="ConsoleCreditsReconnect_Click" Content="{Binding LblConsoleCreditsReconnect}"
-                                        Padding="8,2" FontSize="10" Cursor="Hand" Background="#2D2F45" Foreground="#E2E8F0"
-                                        BorderBrush="#3A3D58"/>
+                                        Padding="8,2" FontSize="10" Style="{StaticResource SecondaryButton}"/>
                             </WrapPanel>
                             <!-- 다시 연결이 실패·취소되면 이유를 보인다(#356) — 예전에는 아무 표시 없이 원래 안내로 돌아갔다. -->
                             <TextBlock x:Name="ClaudeConsoleReconnectError" Text="{Binding ClaudeVm.ConsoleReconnectError}"
-                                       Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{StaticResource DangerBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Visibility="{Binding ClaudeVm.ConsoleReconnectError, Converter={StaticResource StringToVisibility}}"/>
 
                             <!-- Usage Empty Placeholder (Claude) -->
-                            <TextBlock Text="{Binding LblClaudeNoUsage}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"
+                            <TextBlock Text="{Binding LblClaudeNoUsage}" Foreground="{StaticResource TextDim}" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"
                                        Visibility="{Binding ClaudeVm.IsUsageEmpty, Converter={StaticResource BoolToVisibility}}"/>
 
-                            <TextBlock Text="{Binding ClaudeVm.ErrorMessage}" Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ClaudeVm.HasError, Converter={StaticResource BoolToVisibility}}"/>
+                            <TextBlock Text="{Binding ClaudeVm.ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ClaudeVm.HasError, Converter={StaticResource BoolToVisibility}}"/>
 
                             <!-- 재로그인이 필요할 때 새 터미널에서 claude auth login 실행 (CLI 가 없으면 설치 후 로그인) — #180 -->
                             <StackPanel x:Name="ClaudeLoginAction" Margin="0,6,0,0"
                                         Visibility="{Binding ClaudeVm.ShowLoginAction, Converter={StaticResource BoolToVisibility}}">
-                                <Button Command="{Binding LaunchClaudeLoginCommand}" HorizontalAlignment="Left" Padding="10,5" Cursor="Hand"
-                                        Background="#5B21B6" Foreground="#EDE9FE" BorderBrush="#7C3AED" BorderThickness="1"
+                                <Button Command="{Binding LaunchClaudeLoginCommand}" HorizontalAlignment="Left" Padding="10,5"
+                                        Style="{StaticResource PrimaryButton}"
                                         Content="{Binding ClaudeVm.LoginActionLabel}"
                                         ToolTip="{Binding ClaudeVm.LoginActionTooltip}"/>
-                                <TextBlock Text="{Binding ClaudeVm.LoginLaunchError}" Foreground="#EF4444" FontSize="9"
+                                <TextBlock Text="{Binding ClaudeVm.LoginLaunchError}" Foreground="{StaticResource DangerBrush}" FontSize="9"
                                            TextWrapping="Wrap" Margin="0,4,0,0"
                                            Visibility="{Binding ClaudeVm.LoginLaunchError, Converter={StaticResource StringToVisibility}}"/>
                             </StackPanel>
 
                             <!-- API 쿨다운 안내(에러 아님) — 회색 톤으로 자동 재시도 시점만 표시 -->
-                            <TextBlock Text="{Binding ClaudeVm.ApiNote}" Foreground="#8B92B3" FontSize="10" FontStyle="Italic" TextWrapping="Wrap" Margin="0,4,0,0"
+                            <TextBlock Text="{Binding ClaudeVm.ApiNote}" Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Visibility="{Binding ClaudeVm.ApiNote, Converter={StaticResource StringToVisibility}}"/>
 
                             <!-- History Chart (Claude 기준) -->
@@ -969,12 +754,12 @@
                                 <Grid Margin="0,0,0,10">
                                     <TextBlock x:Name="ChartTitleLabel" Text="{Binding ClaudeVm.HistoryChartTitle}" Style="{StaticResource SectionLabel}"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Border CornerRadius="4" BorderBrush="#2D2F45" BorderThickness="1">
+                                        <Border CornerRadius="4" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                                             <StackPanel Orientation="Horizontal">
                                                 <Button x:Name="Toggle7DayBtn" Click="Toggle7DayBtn_Click" Padding="6,2" BorderThickness="0">
                                                     <Button.Style>
                                                         <Style TargetType="Button">
-                                                            <Setter Property="Background" Value="#2D2F45"/>
+                                                            <Setter Property="Background" Value="{StaticResource RaisedBrush}"/>
                                                             <Setter Property="Template">
                                                                 <Setter.Value>
                                                                     <ControlTemplate TargetType="Button">
@@ -983,7 +768,7 @@
                                                                         </Border>
                                                                         <ControlTemplate.Triggers>
                                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                                <Setter TargetName="Bd" Property="Background" Value="#3D4060"/>
+                                                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
                                                                             </Trigger>
                                                                         </ControlTemplate.Triggers>
                                                                     </ControlTemplate>
@@ -991,7 +776,7 @@
                                                             </Setter>
                                                         </Style>
                                                     </Button.Style>
-                                                    <TextBlock x:Name="Toggle7DayText" FontSize="10" Foreground="#F1F5F9"/>
+                                                    <TextBlock x:Name="Toggle7DayText" FontSize="10" Foreground="{StaticResource TextPrimary}"/>
                                                 </Button>
                                                 <Button x:Name="ToggleHourlyBtn" Click="ToggleHourlyBtn_Click" Padding="6,2" BorderThickness="0">
                                                     <Button.Style>
@@ -1005,7 +790,7 @@
                                                                         </Border>
                                                                         <ControlTemplate.Triggers>
                                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                                <Setter TargetName="Bd" Property="Background" Value="#1E2035"/>
+                                                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
                                                                             </Trigger>
                                                                         </ControlTemplate.Triggers>
                                                                     </ControlTemplate>
@@ -1013,7 +798,7 @@
                                                             </Setter>
                                                         </Style>
                                                     </Button.Style>
-                                                    <TextBlock x:Name="ToggleHourlyText" FontSize="10" Foreground="#8B92B3"/>
+                                                    <TextBlock x:Name="ToggleHourlyText" FontSize="10" Foreground="{StaticResource TextSecondary}"/>
                                                 </Button>
                                             </StackPanel>
                                         </Border>
@@ -1028,7 +813,7 @@
                             <Border x:Name="ClaudeTodayTokensDivider" Height="1" Margin="0,14,0,14">
                                 <Border.Style>
                                     <Style TargetType="Border">
-                                        <Setter Property="Background" Value="#2D2F45"/>
+                                        <Setter Property="Background" Value="{StaticResource LineBrush}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding KeepPopupAboveTaskbar}" Value="True">
                                                 <Setter Property="Background" Value="Transparent"/>
@@ -1042,8 +827,8 @@
                                 <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-2,-5,-2"
                                         Command="{Binding ToggleSessionListCommand}" Style="{StaticResource SessionToggleBtn}">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding SessionsLabel}" Foreground="#8B92B3" FontSize="10" VerticalAlignment="Center"/>
-                                        <TextBlock Foreground="#8B92B3" FontSize="8" Margin="4,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SessionsLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" VerticalAlignment="Center"/>
+                                        <TextBlock Foreground="{StaticResource TextSecondary}" FontSize="8" Margin="4,0,0,0" VerticalAlignment="Center">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Text" Value="&#x25BE;"/>
@@ -1064,7 +849,7 @@
                             <Border Style="{StaticResource StatBox}" Padding="10,8" Margin="0,0,0,12"
                                     Visibility="{Binding IsSessionListExpanded, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblSessionListEmpty}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic"
+                                    <TextBlock Text="{Binding LblSessionListEmpty}" Foreground="{StaticResource TextDim}" FontSize="10" FontStyle="Italic"
                                                TextWrapping="Wrap"
                                                Visibility="{Binding IsSessionListEmpty, Converter={StaticResource BoolToVisibility}}"/>
                                     <ItemsControl ItemsSource="{Binding TodaySessions}">
@@ -1079,65 +864,65 @@
                                                     <Ellipse Grid.Column="0" Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
                                                         <Ellipse.Style>
                                                             <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="#3D4060"/>
+                                                                <Setter Property="Fill" Value="{StaticResource LineStrongBrush}"/>
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding IsRecent}" Value="True">
-                                                                        <Setter Property="Fill" Value="#10B981"/>
+                                                                        <Setter Property="Fill" Value="{StaticResource SuccessBrush}"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </Ellipse.Style>
                                                     </Ellipse>
                                                     <StackPanel Grid.Column="1">
-                                                        <TextBlock Text="{Binding DisplayName}" Foreground="#F1F5F9" FontSize="10.5"
+                                                        <TextBlock Text="{Binding DisplayName}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"
                                                                    TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding ContextLabel}" Foreground="#8B92B3" FontSize="9"
+                                                        <TextBlock Text="{Binding ContextLabel}" Foreground="{StaticResource TextSecondary}" FontSize="9"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Visibility="{Binding ContextLabel, Converter={StaticResource StringToVisibility}}"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="2" Margin="6,0,0,0">
-                                                        <TextBlock Text="{Binding TokenLabel}" Foreground="#A78BFA" FontSize="10.5" HorizontalAlignment="Right"/>
-                                                        <TextBlock Text="{Binding TimeLabel}" Foreground="#8B92B3" FontSize="9" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding TokenLabel}" Foreground="{StaticResource TextPrimary}" FontSize="10.5" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding TimeLabel}" Foreground="{StaticResource TextSecondary}" FontSize="9" HorizontalAlignment="Right"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <!-- 잘린 세션은 툴팁으로 한 줄씩 보인다(#145). 목록만 따로 스크롤시키면 팝업 스크롤과 휠이 부딪힌다. -->
-                                    <TextBlock Text="{Binding SessionListMoreLabel}" Foreground="#8B92B3" FontSize="9" Margin="13,4,0,0"
+                                    <TextBlock Text="{Binding SessionListMoreLabel}" Foreground="{StaticResource TextSecondary}" FontSize="9" Margin="13,4,0,0"
                                                Background="Transparent" ToolTip="{Binding SessionListMoreTooltip}"
                                                Visibility="{Binding SessionListMoreLabel, Converter={StaticResource StringToVisibility}}"/>
-                                    <TextBlock Text="{Binding SessionListNote}" Foreground="#5A5F7A" FontSize="9" Margin="13,4,0,0" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding SessionListNote}" Foreground="{StaticResource TextDim}" FontSize="9" Margin="13,4,0,0" TextWrapping="Wrap"
                                                Visibility="{Binding SessionListNote, Converter={StaticResource StringToVisibility}}"/>
                                 </StackPanel>
                             </Border>
                             <UniformGrid Columns="2" Rows="2">
                                 <Border Style="{StaticResource StatBox}" Margin="0,0,4,4">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                        <TextBlock Text="{Binding TodayInputTokens, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayInputTokens, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="#A78BFA"/>
+                                        <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                        <TextBlock Text="{Binding TodayInputTokens, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayInputTokens, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource StatBox}" Margin="4,0,0,4">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                        <TextBlock Text="{Binding TodayOutputTokens, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayOutputTokens, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="#60A5FA"/>
+                                        <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                        <TextBlock Text="{Binding TodayOutputTokens, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayOutputTokens, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource StatBox}" Margin="0,4,4,0">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                        <TextBlock Text="{Binding TodayCacheRead, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayCacheRead, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="#34D399"/>
+                                        <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                        <TextBlock Text="{Binding TodayCacheRead, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayCacheRead, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource StatBox}" Margin="4,4,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding LblCacheWrite}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                        <TextBlock Text="{Binding TodayCacheWrite, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayCacheWrite, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="#FBBF24"/>
+                                        <TextBlock Text="{Binding LblCacheWrite}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                        <TextBlock Text="{Binding TodayCacheWrite, Converter={StaticResource CompactNumber}}" ToolTip="{Binding TodayCacheWrite, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
-                            <TextBlock Text="{Binding TodayCostLabel}" Foreground="#8B92B3" FontSize="10" HorizontalAlignment="Right" Margin="0,10,0,0"/>
+                            <TextBlock Text="{Binding TodayCostLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" HorizontalAlignment="Right" Margin="0,10,0,0"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -1151,11 +936,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2" Background="#10B981" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="X" Foreground="White" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" Background="{StaticResource CodexBrush}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="X" Foreground="{StaticResource OnServiceBrush}" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="Codex" Foreground="#F1F5F9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding CodexPercent, StringFormat={}{0:P0}}" Foreground="#6EE7B7" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Codex" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding CodexPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </Grid>
                         </Button>
 
@@ -1164,7 +949,7 @@
 
                         <!-- v1.26.0: PlanType 라벨 ("ChatGPT Plus" 등) — v1.27.0: 표시 토글, v1.41.0: 요금제를 모르면 숨김 -->
                         <TextBlock x:Name="CodexPlanBadge" Text="{Binding CodexPlanLabel}"
-                                   Foreground="#6EE7B7" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
+                                   Foreground="{StaticResource TextBody}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
                                    TextWrapping="Wrap"
                                    Visibility="{Binding IsCodexPlanBadgeVisible, Converter={StaticResource BoolToVisibility}}"/>
 
@@ -1174,11 +959,11 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="CodexShortLabel" Grid.Column="0" Text="{Binding CodexShortWindowLabel}" Foreground="#F1F5F9" FontSize="11.5" ToolTip="{Binding CodexSummary}"/>
+                            <TextBlock x:Name="CodexShortLabel" Grid.Column="0" Text="{Binding CodexShortWindowLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11.5" ToolTip="{Binding CodexSummary}"/>
                             <!-- 라벨은 Auto 열이라 눌리지 않는다. 남는 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈 — 겹치거나 시각이 잘리지 않게(#234) -->
                             <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                <TextBlock x:Name="CodexShortPercent" DockPanel.Dock="Left" Text="{Binding CodexPercent, StringFormat={}{0:P0}}" Foreground="#6EE7B7" FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="CodexShortReset" Text="{Binding CodexReset}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                <TextBlock x:Name="CodexShortPercent" DockPanel.Dock="Left" Text="{Binding CodexPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="CodexShortReset" Text="{Binding CodexReset}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                             </DockPanel>
                         </Grid>
                         <!-- 시간선 마커: 창 진행률 위치에 세로선. 창 길이는 응답의 window_minutes 기준. -->
@@ -1195,11 +980,11 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="CodexLongLabel" Grid.Column="0" Text="{Binding CodexLongWindowLabel}" Foreground="#F1F5F9" FontSize="11.5" ToolTip="{Binding CodexLongSummary}"/>
+                                <TextBlock x:Name="CodexLongLabel" Grid.Column="0" Text="{Binding CodexLongWindowLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11.5" ToolTip="{Binding CodexLongSummary}"/>
                                 <!-- 라벨은 Auto 열이라 눌리지 않는다. 남는 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈 — 겹치거나 시각이 잘리지 않게(#234) -->
                                 <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                    <TextBlock x:Name="CodexLongPercent" DockPanel.Dock="Left" Text="{Binding CodexLongPercent, StringFormat={}{0:P0}}" Foreground="#6EE7B7" FontSize="11" FontWeight="Bold"/>
-                                    <TextBlock x:Name="CodexLongReset" Text="{Binding CodexLongReset}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                    <TextBlock x:Name="CodexLongPercent" DockPanel.Dock="Left" Text="{Binding CodexLongPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CodexLongReset" Text="{Binding CodexLongReset}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                 </DockPanel>
                             </Grid>
                             <Grid Height="8" Margin="0,4,0,0" ToolTip="{Binding CodexLongPaceTip}">
@@ -1219,19 +1004,19 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="#F1F5F9" FontSize="10.5"
+                                            <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                        ToolTip="{Binding DisplayName}"/>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0">
-                                                <TextBlock Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="#6EE7B7" FontSize="11" FontWeight="Bold"/>
-                                                <TextBlock Text="{Binding ResetAtLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0"/>
+                                                <TextBlock Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding ResetAtLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0"/>
                                             </StackPanel>
                                         </Grid>
                                         <Grid Height="8" Margin="0,4,0,0" ToolTip="{Binding PaceTip}">
                                             <ProgressBar views:GaugeAnimation.Key="{Binding AnimationKey, StringFormat='codex:{0}'}" views:GaugeAnimation.Value="{Binding UsagePercent}" Maximum="1" Style="{StaticResource CodexBarStyle}" VerticalAlignment="Center"/>
                                             <views:TimelineMarker Percent="{Binding TimePercent}" Visibility="{Binding HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                                         </Grid>
-                                        <TextBlock Text="{Binding Summary}" Foreground="#8B92B3" FontSize="10" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -1257,26 +1042,26 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{Binding LblCodexCredits}" Foreground="#F1F5F9" FontSize="10.5"
+                            <TextBlock Grid.Column="0" Text="{Binding LblCodexCredits}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="CodexCreditsText" Grid.Column="1" Text="{Binding CodexVm.CreditsLabel}" Foreground="#6EE7B7"
-                                       FontSize="11" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CodexCreditsText" Grid.Column="1" Text="{Binding CodexVm.CreditsLabel}" Foreground="{StaticResource TextPrimary}"
+                                       FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </Grid>
 
                         <!-- 로그인이 서버에서 거부돼 로컬 로그로 표시 중(#198) — 추가 한도가 왜 안 보이는지 알린다.
                              오류가 아니라 안내라 OpenCode 의 확인 실패 안내와 같은 회색 이탤릭으로 둔다. -->
                         <TextBlock x:Name="CodexSignInNotice" Text="{Binding LblCodexSignInExpired}"
-                                   Foreground="#8B92B3" FontSize="10" FontStyle="Italic"
+                                   Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic"
                                    TextWrapping="Wrap" Margin="0,10,0,0"
                                    Visibility="{Binding CodexNeedsSignIn, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- Usage Empty Placeholder (Codex) -->
-                        <TextBlock Text="{Binding LblCodexNoUsage}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"
+                        <TextBlock Text="{Binding LblCodexNoUsage}" Foreground="{StaticResource TextDim}" FontSize="10" FontStyle="Italic" Margin="0,10,0,0"
                                    Visibility="{Binding IsCodexUsageEmpty, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- 조회 실패 사유(세션 폴더 없음·읽기 예외 등, #86) — 예전에는 트레이 "사용 불가" 와 ⚠ 시각만 보이고 팝업은
                              "사용 기록 없음" 처럼 보였다. Claude·OpenCode 섹션과 같은 오류 줄. -->
-                        <TextBlock x:Name="CodexErrorText" Text="{Binding CodexErrorMessage}" Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
+                        <TextBlock x:Name="CodexErrorText" Text="{Binding CodexErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Visibility="{Binding CodexHasError, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- 오늘의 토큰 3타일 — Codex 는 cache write 개념이 없어 항상 "—" 이므로 표시하지 않는다(빈 타일이 스크롤만 늘리는 것을 방지).
@@ -1286,29 +1071,29 @@
                             <Border Style="{StaticResource StatBox}" Margin="0,0,4,0"
                                     Visibility="{Binding CodexInputLabel, Converter={StaticResource StringToVisibility}, ConverterParameter=dash}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding CodexInputLabel}" Style="{StaticResource StatValue}" Foreground="#6EE7B7" FontSize="13"/>
+                                    <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding CodexInputLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}" FontSize="13"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource StatBox}" Margin="0,0,4,0"
                                     Visibility="{Binding CodexOutputLabel, Converter={StaticResource StringToVisibility}, ConverterParameter=dash}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding CodexOutputLabel}" Style="{StaticResource StatValue}" Foreground="#34D399"/>
+                                    <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding CodexOutputLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource StatBox}" Margin="0,0,0,0"
                                     Visibility="{Binding CodexCacheReadLabel, Converter={StaticResource StringToVisibility}, ConverterParameter=dash}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding CodexCacheReadLabel}" Style="{StaticResource StatValue}" Foreground="#A7F3D0" FontSize="13"/>
+                                    <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding CodexCacheReadLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}" FontSize="13"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
                         <Grid Margin="0,8,0,0">
-                            <TextBlock Text="{Binding CodexNote}" Foreground="#5A5F7A" FontSize="10" HorizontalAlignment="Left"/>
-                            <TextBlock Text="{Binding CodexDataSource}" Foreground="#3D4266" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                            <TextBlock Text="{Binding CodexNote}" Foreground="{StaticResource TextDim}" FontSize="10" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{Binding CodexDataSource}" Foreground="{StaticResource TextDim}" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                         </Grid>
                         </StackPanel>
                     </StackPanel>
@@ -1323,13 +1108,13 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2" Background="#F97316" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="O" Foreground="White" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" Background="{StaticResource OpenCodeBrush}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="O" Foreground="{StaticResource OnServiceBrush}" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="OpenCode" Foreground="#F1F5F9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding OpenCodeVm.RollingPercent, StringFormat={}{0:P0}}" Foreground="#FB923C" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="1" Text="OpenCode" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding OpenCodeVm.RollingPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}"/>
-                                <TextBlock Grid.Column="2" Text="{Binding OpenCodeRequestCountLabel}" Foreground="#FB923C" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="2" Text="{Binding OpenCodeRequestCountLabel}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                                            Visibility="{Binding OpenCodeVm.NeedsWebLogin, Converter={StaticResource BoolToVisibility}}"/>
                             </Grid>
                         </Button>
@@ -1338,7 +1123,7 @@
                         <StackPanel Margin="10,6,10,0" Visibility="{Binding IsOpenCodeFocused, Converter={StaticResource BoolToVisibility}}">
                         <!-- 구독 등급 배지 ("OpenCode Go") — 로그인된 OpenCode 상품 -->
                         <TextBlock x:Name="OpenCodePlanBadge" Text="{Binding OpenCodePlanLabel}"
-                                   Foreground="#FB923C" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
+                                   Foreground="{StaticResource TextBody}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
                                    TextWrapping="Wrap"
                                    Visibility="{Binding IsOpenCodePlanBadgeVisible, Converter={StaticResource BoolToVisibility}}"/>
                         <!-- OpenCode Go official quota — Claude·Codex와 같은 라벨/리셋/게이지 구조 -->
@@ -1348,10 +1133,10 @@
                                 <!-- 라벨은 Auto 열이라 눌리지 않는다. 남는 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈(#234, #237) -->
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="OpenCodeRollingLabel" Text="{Binding OpenCodeVm.RollingTitle}" Foreground="#F1F5F9" FontSize="10.5"/>
+                                    <TextBlock x:Name="OpenCodeRollingLabel" Text="{Binding OpenCodeVm.RollingTitle}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"/>
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                        <TextBlock x:Name="OpenCodeRollingPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.RollingPercent, StringFormat={}{0:P0}}" Foreground="#FB923C" FontSize="11" FontWeight="Bold"/>
-                                        <TextBlock x:Name="OpenCodeRollingReset" Text="{Binding OpenCodeVm.RollingResetLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                        <TextBlock x:Name="OpenCodeRollingPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.RollingPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="OpenCodeRollingReset" Text="{Binding OpenCodeVm.RollingResetLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                     </DockPanel>
                                 </Grid>
                                 <Grid Height="8" Margin="0,4,0,0">
@@ -1363,10 +1148,10 @@
                             <StackPanel x:Name="OpenCodeWeeklyGauge" Margin="0,0,0,10">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="OpenCodeWeeklyLabel" Text="{Binding OpenCodeVm.WeeklyTitle}" Foreground="#F1F5F9" FontSize="10.5"/>
+                                    <TextBlock x:Name="OpenCodeWeeklyLabel" Text="{Binding OpenCodeVm.WeeklyTitle}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"/>
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                        <TextBlock x:Name="OpenCodeWeeklyPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.WeeklyPercent, StringFormat={}{0:P0}}" Foreground="#FB923C" FontSize="11" FontWeight="Bold"/>
-                                        <TextBlock x:Name="OpenCodeWeeklyReset" Text="{Binding OpenCodeVm.WeeklyResetLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                        <TextBlock x:Name="OpenCodeWeeklyPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.WeeklyPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="OpenCodeWeeklyReset" Text="{Binding OpenCodeVm.WeeklyResetLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                     </DockPanel>
                                 </Grid>
                                 <Grid Height="8" Margin="0,4,0,0">
@@ -1378,10 +1163,10 @@
                             <StackPanel x:Name="OpenCodeMonthlyGauge">
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="OpenCodeMonthlyLabel" Text="{Binding OpenCodeVm.MonthlyTitle}" Foreground="#F1F5F9" FontSize="10.5"/>
+                                    <TextBlock x:Name="OpenCodeMonthlyLabel" Text="{Binding OpenCodeVm.MonthlyTitle}" Foreground="{StaticResource TextPrimary}" FontSize="10.5"/>
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                        <TextBlock x:Name="OpenCodeMonthlyPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.MonthlyPercent, StringFormat={}{0:P0}}" Foreground="#FB923C" FontSize="11" FontWeight="Bold"/>
-                                        <TextBlock x:Name="OpenCodeMonthlyReset" Text="{Binding OpenCodeVm.MonthlyResetLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                        <TextBlock x:Name="OpenCodeMonthlyPercent" DockPanel.Dock="Left" Text="{Binding OpenCodeVm.MonthlyPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="OpenCodeMonthlyReset" Text="{Binding OpenCodeVm.MonthlyResetLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                     </DockPanel>
                                 </Grid>
                                 <Grid Height="8" Margin="0,4,0,0">
@@ -1396,7 +1181,7 @@
                                     Visibility="{Binding OpenCodeVm.HasWebQuota, Converter={StaticResource BoolToVisibility}}">
                             <!-- 한도 도달 — 콘솔 배너와 같이 가장 늦게 풀리는 창 기준 -->
                             <TextBlock x:Name="OpenCodeLimitReachedNotice" Text="{Binding OpenCodeVm.LimitReachedLabel}"
-                                       Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{StaticResource WarningBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Visibility="{Binding OpenCodeVm.LimitReachedLabel, Converter={StaticResource StringToVisibility}}"/>
                             <!-- 구독 상태 — 결제 실패·조치 필요는 경고색, 해지·전환 예정은 안내색 -->
                             <TextBlock x:Name="OpenCodeSubscriptionStatus" Text="{Binding OpenCodeVm.SubscriptionStatusLabel}"
@@ -1404,10 +1189,10 @@
                                        Visibility="{Binding OpenCodeVm.SubscriptionStatusLabel, Converter={StaticResource StringToVisibility}}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#8B92B3"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding OpenCodeVm.IsSubscriptionStatusUrgent}" Value="True">
-                                                <Setter Property="Foreground" Value="#F87171"/>
+                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -1415,33 +1200,33 @@
                             </TextBlock>
                             <!-- 추가 사용·크레딧 — 한도를 넘기면 작업공간 크레딧으로 이어 쓰는지, 남은 크레딧 -->
                             <TextBlock x:Name="OpenCodeBillingLine" Text="{Binding OpenCodeVm.BillingLabel}"
-                                       Foreground="#8B92B3" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{StaticResource TextSecondary}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Visibility="{Binding OpenCodeVm.BillingLabel, Converter={StaticResource StringToVisibility}}"/>
                         </StackPanel>
 
                         <StackPanel Margin="0,0,0,10" Visibility="{Binding OpenCodeVm.ShowWebLoginButton, Converter={StaticResource BoolToVisibility}}">
                             <Button Click="OpenCodeWebLogin_Click" HorizontalAlignment="Left" Padding="10,5"
-                                    Background="#9A3412" Foreground="#FFEDD5" BorderBrush="#C2410C" BorderThickness="1"
+                                    Style="{StaticResource PrimaryButton}"
                                     Content="{Binding OpenCodeVm.WebLoginLabel}"/>
-                            <TextBlock Text="{Binding OpenCodeVm.WebLoginError}" Foreground="#EF4444" FontSize="9"
+                            <TextBlock Text="{Binding OpenCodeVm.WebLoginError}" Foreground="{StaticResource DangerBrush}" FontSize="9"
                                        TextWrapping="Wrap" Margin="0,4,0,0"
                                        Visibility="{Binding OpenCodeVm.WebLoginError, Converter={StaticResource StringToVisibility}}"/>
                         </StackPanel>
 
                         <!-- 다른 PC 관측값이 시효만 지난 상태 — 로그인이 풀린 게 아니므로 버튼 대신 안내 -->
                         <TextBlock x:Name="OpenCodeSyncedQuotaNotice" Text="{Binding OpenCodeVm.SyncedQuotaNoticeLabel}"
-                                   Foreground="#8B92B3" FontSize="10" FontStyle="Italic"
+                                   Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic"
                                    TextWrapping="Wrap" Margin="0,0,0,10"
                                    Visibility="{Binding OpenCodeVm.HasStaleSyncedQuota, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- 세션은 살아 있는데 이번 확인만 실패(부팅 직후 네트워크 미준비 등) — 버튼 대신 안내 -->
                         <TextBlock x:Name="OpenCodeQuotaUnavailableNotice" Text="{Binding OpenCodeVm.WebQuotaUnavailableLabel}"
-                                   Foreground="#8B92B3" FontSize="10" FontStyle="Italic"
+                                   Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic"
                                    TextWrapping="Wrap" Margin="0,0,0,10"
                                    Visibility="{Binding OpenCodeVm.ShowWebQuotaUnavailableNotice, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- Usage Empty Placeholder (OpenCode) -->
-                        <TextBlock Text="{Binding LblOpenCodeNoUsage}" Foreground="#5A5F7A" FontSize="10" FontStyle="Italic" Margin="0,0,0,10"
+                        <TextBlock Text="{Binding LblOpenCodeNoUsage}" Foreground="{StaticResource TextDim}" FontSize="10" FontStyle="Italic" Margin="0,0,0,10"
                                    Visibility="{Binding IsOpenCodeUsageEmpty, Converter={StaticResource BoolToVisibility}}"/>
 
                         <!-- 오늘의 토큰 4타일 (Claude와 동일 레이아웃) — 게이지 영역과는 선 없이 여백으로 나눈다(#354, UI_GUIDELINES 구분선 규칙). -->
@@ -1449,32 +1234,32 @@
                                      Visibility="{Binding IsOpenCodeUsageEmpty, Converter={StaticResource BoolToVisibilityInverse}}">
                             <Border Style="{StaticResource StatBox}" Margin="0,0,4,4">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding OpenCodeInputLabel}" Style="{StaticResource StatValue}" Foreground="#FB923C" FontSize="13"/>
+                                    <TextBlock Text="{Binding LblInput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding OpenCodeInputLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}" FontSize="13"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource StatBox}" Margin="4,0,0,4">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding OpenCodeOutputLabel}" Style="{StaticResource StatValue}" Foreground="#FDBA74" FontSize="13"/>
+                                    <TextBlock Text="{Binding LblOutput}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding OpenCodeOutputLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}" FontSize="13"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource StatBox}" Margin="0,4,4,0">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding OpenCodeCacheReadLabel}" Style="{StaticResource StatValue}" Foreground="#FED7AA" FontSize="13"/>
+                                    <TextBlock Text="{Binding LblCacheRead}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding OpenCodeCacheReadLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}" FontSize="13"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource StatBox}" Margin="4,4,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding LblCacheWrite}" Style="{StaticResource StatLabel}" Foreground="#8B92B3"/>
-                                    <TextBlock Text="{Binding OpenCodeCacheWriteLabel}" Style="{StaticResource StatValue}" Foreground="#FBBF24"/>
+                                    <TextBlock Text="{Binding LblCacheWrite}" Style="{StaticResource StatLabel}" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding OpenCodeCacheWriteLabel}" Style="{StaticResource StatValue}" Foreground="{StaticResource TextPrimary}"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
-                        <TextBlock Text="{Binding OpenCodeNote}" Foreground="#5A5F7A" FontSize="10" Margin="0,8,0,0"/>
-                        <TextBlock Text="{Binding OpenCodeErrorMessage}" Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding OpenCodeHasError, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="{Binding OpenCodeNote}" Foreground="{StaticResource TextDim}" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <TextBlock Text="{Binding OpenCodeErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding OpenCodeHasError, Converter={StaticResource BoolToVisibility}}"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -1488,11 +1273,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2" Background="#4D6BFE" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="D" Foreground="White" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" Background="{StaticResource DeepSeekBrush}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="D" Foreground="{StaticResource OnServiceBrush}" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="{Binding LblHmsSection}" Foreground="#F1F5F9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding HmsVm.PercentLabel}" Foreground="#93C5FD" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding LblHmsSection}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding HmsVm.PercentLabel}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </Grid>
                         </Button>
 
@@ -1508,25 +1293,25 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock x:Name="HmsGaugeLabel" Grid.Column="0" Text="{Binding DisplayName}" Foreground="#F1F5F9" FontSize="11.5"/>
+                                                <TextBlock x:Name="HmsGaugeLabel" Grid.Column="0" Text="{Binding DisplayName}" Foreground="{StaticResource TextPrimary}" FontSize="11.5"/>
                                                 <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                                    <TextBlock x:Name="HmsGaugePercent" DockPanel.Dock="Left" Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="#93C5FD" FontSize="11" FontWeight="Bold"/>
-                                                    <TextBlock x:Name="HmsGaugeReset" Text="{Binding ResetAtLabel}" Foreground="#8B92B3" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
+                                                    <TextBlock x:Name="HmsGaugePercent" DockPanel.Dock="Left" Text="{Binding UsagePercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
+                                                    <TextBlock x:Name="HmsGaugeReset" Text="{Binding ResetAtLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                                 </DockPanel>
                                             </Grid>
                                             <Grid Height="8" Margin="0,4,0,0" ToolTip="{Binding PaceTip}">
                                                 <ProgressBar views:GaugeAnimation.Key="{Binding AnimationKey, StringFormat='hms:{0}'}" views:GaugeAnimation.Value="{Binding UsagePercent, Mode=OneWay}" Maximum="1" Style="{StaticResource DeepSeekBarStyle}" VerticalAlignment="Center"/>
                                                 <views:TimelineMarker Percent="{Binding TimePercent}" Visibility="{Binding HasTimeline, Converter={StaticResource BoolToVisibility}}"/>
                                             </Grid>
-                                            <TextBlock Text="{Binding Summary}" Foreground="#8B92B3" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock x:Name="HmsNoticeLine" Text="{Binding HmsVm.Notice}"
-                                       Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{StaticResource WarningBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Visibility="{Binding HmsVm.Notice, Converter={StaticResource StringToVisibility}}"/>
-                            <TextBlock Text="{Binding HmsVm.SourceNote}" Foreground="#5A5F7A" FontSize="10" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding HmsVm.SourceNote}" Foreground="{StaticResource TextDim}" FontSize="10" TextWrapping="Wrap"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -1540,11 +1325,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2" Background="#6366F1" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="A" Foreground="White" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="3" Background="{StaticResource AntigravityBrush}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="A" Foreground="{StaticResource OnServiceBrush}" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="Antigravity" Foreground="#F1F5F9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding AntigravityPercent, StringFormat={}{0:P0}}" Foreground="#A5B4FC" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Antigravity" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding AntigravityPercent, StringFormat={}{0:P0}}" Foreground="{StaticResource TextPrimary}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </Grid>
                         </Button>
 
@@ -1553,7 +1338,7 @@
                         <StackPanel Margin="10,6,10,0" Visibility="{Binding IsAntigravityFocused, Converter={StaticResource BoolToVisibility}}">
                             <!-- 플랜 배지 — Codex 의 플랜 라벨과 같은 자리·같은 톤 -->
                             <TextBlock x:Name="AntigravityPlanBadge"
-                                       Text="{Binding AntigravityPlanLabel}" Foreground="#A5B4FC" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
+                                       Text="{Binding AntigravityPlanLabel}" Foreground="{StaticResource TextBody}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"
                                        TextWrapping="Wrap"
                                        Visibility="{Binding IsAntigravityPlanBadgeVisible, Converter={StaticResource BoolToVisibility}}"/>
 
@@ -1570,10 +1355,10 @@
                                             <StackPanel Margin="0,0,0,6"
                                                         Visibility="{Binding GroupHeader, Converter={StaticResource StringToVisibility}}">
                                                 <TextBlock x:Name="AntigravityGroupHeader" Text="{Binding GroupHeader}"
-                                                           Foreground="#F1F5F9" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource TextPrimary}" FontSize="10.5" FontWeight="SemiBold"
                                                            TextWrapping="Wrap"/>
                                                 <TextBlock x:Name="AntigravityGroupModels" Text="{Binding GroupModelsSummary}"
-                                                           Foreground="#5A5F7A" FontSize="9.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                           Foreground="{StaticResource TextDim}" FontSize="9.5" TextWrapping="Wrap" Margin="0,2,0,0"
                                                            Visibility="{Binding GroupModelsSummary, Converter={StaticResource StringToVisibility}}"/>
                                             </StackPanel>
 
@@ -1584,14 +1369,14 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock x:Name="AntigravityGaugeLabel" Grid.Column="0"
-                                                           Text="{Binding EffectiveRowLabel}" Foreground="#F1F5F9" FontSize="11.5"
+                                                           Text="{Binding EffectiveRowLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11.5"
                                                            VerticalAlignment="Top" ToolTip="{Binding Summary}"/>
                                                 <DockPanel Grid.Column="1" HorizontalAlignment="Right" Margin="8,0,0,0">
                                                     <TextBlock x:Name="AntigravityGaugePercent" DockPanel.Dock="Left"
                                                                Text="{Binding UsagePercent, StringFormat={}{0:P0}}"
-                                                               Foreground="#A5B4FC" FontSize="11" FontWeight="Bold"/>
+                                                               Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold"/>
                                                     <TextBlock x:Name="AntigravityGaugeReset"
-                                                               Text="{Binding ResetAtLabel}" Foreground="#8B92B3" FontSize="10"
+                                                               Text="{Binding ResetAtLabel}" Foreground="{StaticResource TextSecondary}" FontSize="10"
                                                                Margin="4,0,0,0" TextWrapping="Wrap" TextAlignment="Right"/>
                                                 </DockPanel>
                                             </Grid>
@@ -1635,21 +1420,21 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding LblAntigravityAiCredits}" Foreground="#F1F5F9" FontSize="10.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding AntigravityAiCreditsText}" Foreground="#A5B4FC" FontSize="11" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="0" Text="{Binding LblAntigravityAiCredits}" Foreground="{StaticResource TextPrimary}" FontSize="10.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding AntigravityAiCreditsText}" Foreground="{StaticResource TextPrimary}" FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                 </Grid>
                                 <TextBlock x:Name="AntigravityAiCreditsNotice" Grid.Row="1" Text="{Binding AntigravityAiCreditsNotice}"
-                                           Foreground="#8B92B3" FontSize="9.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{StaticResource TextSecondary}" FontSize="9.5" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Visibility="{Binding AntigravityAiCreditsNotice, Converter={StaticResource StringToVisibility}}"/>
                             </Grid>
 
-                            <TextBlock Text="{Binding AntigravityErrorMessage}" Foreground="#EF4444" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,4"
+                            <TextBlock Text="{Binding AntigravityErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,4"
                                        Visibility="{Binding AntigravityHasError, Converter={StaticResource BoolToVisibility}}"/>
 
                             <!-- 하단 안내 + 출처(세로 배치로 긴 안내와 출처가 겹치지 않게 한다) -->
                             <StackPanel Margin="0,0,0,0">
-                                <TextBlock x:Name="AntigravityNoteText" Text="{Binding AntigravityNote}" Foreground="#5A5F7A" FontSize="10" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="AntigravityDataSourceText" Text="{Binding AntigravityDataSource}" Foreground="#3D4266" FontSize="9" HorizontalAlignment="Right" Margin="0,2,0,0"
+                                <TextBlock x:Name="AntigravityNoteText" Text="{Binding AntigravityNote}" Foreground="{StaticResource TextDim}" FontSize="10" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="AntigravityDataSourceText" Text="{Binding AntigravityDataSource}" Foreground="{StaticResource TextDim}" FontSize="9" HorizontalAlignment="Right" Margin="0,2,0,0"
                                            Visibility="{Binding AntigravityDataSource, Converter={StaticResource StringToVisibility}}"/>
                             </StackPanel>
                         </StackPanel>
@@ -1660,7 +1445,7 @@
                 </Grid>
 
                 <!-- Footer -->
-                <Border x:Name="PopupFooter" Grid.Row="2" Padding="16,12" Background="#1A1D2E" CornerRadius="0,0,16,16">
+                <Border x:Name="PopupFooter" Grid.Row="2" Padding="16,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Visible"/>
@@ -1681,10 +1466,10 @@
                         <Button Grid.Column="0" Command="{Binding ManualCheckForUpdateCommand}"
                                 Style="{StaticResource GhostBtn}" VerticalAlignment="Center"
                                 ToolTip="{Binding UpdateCheckTooltip}">
-                            <TextBlock Text="{Binding CurrentVersionLabel}" Foreground="#5A5F7A" FontSize="9"/>
+                            <TextBlock Text="{Binding CurrentVersionLabel}" Foreground="{StaticResource TextDim}" FontSize="9"/>
                         </Button>
                         <!-- 중앙: 업데이트 체크 메시지 — 길어지면 줄바꿈으로 처리해 우측 버튼을 침범하지 않음 -->
-                        <TextBlock Grid.Column="1" Text="{Binding UpdateCheckLabel}" Foreground="#A78BFA" FontSize="9"
+                        <TextBlock Grid.Column="1" Text="{Binding UpdateCheckLabel}" Foreground="{StaticResource TextPrimary}" FontSize="9"
                                    Margin="6,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Visibility="{Binding UpdateCheckLabel, Converter={StaticResource StringToVisibility}}"/>
                         <!-- 우측: 종료 -->
@@ -1699,11 +1484,11 @@
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="4,2">
-                                                        <TextBlock x:Name="Lbl" Text="{Binding LblQuit}" Foreground="#B87171" FontSize="10" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="Lbl" Text="{Binding LblQuit}" Foreground="{StaticResource TextSecondary}" FontSize="10" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Lbl" Property="Foreground" Value="#EF4444"/>
+                                                            <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource DangerBrush}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>

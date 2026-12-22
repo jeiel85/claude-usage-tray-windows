@@ -226,7 +226,7 @@ private fun TimeMarkerHelp() {
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.settings_time_marker), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         // A picture only: TalkBack would read a made-up "62% used" as if it were someone's usage.
-        Box(Modifier.clearAndSetSemantics {}) { UsageBar(usage = 0.62, timeProgress = 0.45) }
+        Box(Modifier.clearAndSetSemantics {}) { UsageBar(usage = 0.62, timeProgress = 0.45, color = Palette.forProvider("claude")) }
         Text(stringResource(R.string.settings_time_marker_desc), color = Palette.TextSoft, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }

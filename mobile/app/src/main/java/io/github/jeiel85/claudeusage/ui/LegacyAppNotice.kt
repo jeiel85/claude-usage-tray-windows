@@ -46,7 +46,7 @@ fun LegacyAppNotice(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Palette.Accent.copy(alpha = 0.25f))
+            .background(Palette.Raised)
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
     ) {
         Text(stringResource(R.string.legacy_app_title), color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)

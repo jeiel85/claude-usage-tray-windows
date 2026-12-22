@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val CardShape = RoundedCornerShape(18.dp)
+internal val CardShape = RoundedCornerShape(10.dp)
 
 /** The one card style every screen uses: a dark fill with a hairline border, so cards read as layers, not slabs. */
 @Composable
@@ -77,7 +77,7 @@ internal fun Chip(text: String, color: Color, background: Color = color.copy(alp
 @Composable
 internal fun Monogram(letter: String, color: Color) {
     Box(
-        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.16f)).clearAndSetSemantics {},
+        Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.16f)).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         // Sized in dp, not sp: the box is fixed, and at the largest font size a scaled letter was cut off at the bottom
@@ -149,7 +149,7 @@ internal fun AppDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, co
 @Composable
 internal fun SectionHeader(text: String, trailing: String? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Palette.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, color = Palette.TextSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing?.let { Text(it, color = Palette.TextDim, fontSize = 12.sp) }
     }
 }
@@ -163,7 +163,8 @@ internal fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, ena
         enabled = enabled,
         modifier = Modifier.scale(0.85f),
         colors = SwitchDefaults.colors(
-            checkedTrackColor = Palette.Accent,
+            checkedTrackColor = Palette.Primary,
+            checkedThumbColor = Palette.OnPrimary,
             uncheckedTrackColor = Palette.Track,
             uncheckedBorderColor = Palette.Line,
             uncheckedThumbColor = Palette.TextSoft,

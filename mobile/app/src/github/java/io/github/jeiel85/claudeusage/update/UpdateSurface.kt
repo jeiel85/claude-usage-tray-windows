@@ -143,7 +143,7 @@ internal object UpdateSurface {
             modifier = modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Palette.Accent.copy(alpha = 0.25f))
+                .background(Palette.Raised)
                 .clickable { dialogOpen = true }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
@@ -221,7 +221,7 @@ internal object UpdateSurface {
                         .padding(top = 12.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Palette.Accent.copy(alpha = 0.18f))
+                        .background(Palette.Raised)
                         .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -248,8 +248,8 @@ internal object UpdateSurface {
                                 if (outcome.offer) dialogOpen = true
                             }
                         },
-                    ) { Text(stringResource(R.string.update_check_now), color = Palette.AccentLight) }
-                    if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Palette.AccentLight)
+                    ) { Text(stringResource(R.string.update_check_now), color = Palette.Text) }
+                    if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Palette.Text)
                 }
                 result?.let { Text(it, color = Palette.TextSoft, fontSize = 12.sp) }
                 if (!canNotify) {

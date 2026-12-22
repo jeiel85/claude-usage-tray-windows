@@ -5,12 +5,8 @@ using System.Windows.Input;
 using System.Windows.Shapes;
 using ClaudeUsageTray.Services;
 using ClaudeUsageTray.ViewModels;
-using WColor  = System.Windows.Media.Color;
-using WPoint  = System.Windows.Point;
 using WRect   = System.Windows.Shapes.Rectangle;
-using LGBB    = System.Windows.Media.LinearGradientBrush;
 using GSB     = System.Windows.Media.GradientStop;
-using SCB     = System.Windows.Media.SolidColorBrush;
 
 namespace ClaudeUsageTray.Views;
 
@@ -169,10 +165,10 @@ public partial class UsagePopup : Window, IDisposable
 
     private void UpdateToggleStyle()
     {
-        var activeBg   = new SCB(WColor.FromRgb(45, 47, 69));
-        var inactiveBg = new SCB(WColor.FromArgb(0, 0, 0, 0));
-        var activeFg   = new SCB(WColor.FromRgb(167, 139, 250));
-        var inactiveFg = new SCB(WColor.FromRgb(61, 66, 102));
+        var activeBg   = Theme.Brush("RaisedBrush");
+        var inactiveBg = System.Windows.Media.Brushes.Transparent;
+        var activeFg   = Theme.Brush("TextPrimary");
+        var inactiveFg = Theme.Brush("TextDim");
 
         Toggle7DayBtn.Background   = _showHourly ? inactiveBg : activeBg;
         Toggle7DayText.Foreground  = _showHourly ? inactiveFg : activeFg;
@@ -223,10 +219,9 @@ public partial class UsagePopup : Window, IDisposable
         double gap  = Math.Max(1, slot * 0.12);
         double barW = slot - gap;
 
-        var grad = new LGBB(
-            WColor.FromRgb(139, 92, 246),
-            WColor.FromRgb(99, 102, 241),
-            new WPoint(0, 0), new WPoint(0, 1));
+        var track = Theme.Brush("TrackBrush");
+        var current = Theme.Brush("ClaudeBrush");
+        var past = Theme.Brush("ClaudeDimBrush");
 
         for (int h = 0; h <= currentHour; h++)
         {
@@ -239,7 +234,7 @@ public partial class UsagePopup : Window, IDisposable
             var bg = new WRect
             {
                 Width = barW, Height = barAreaH,
-                Fill = new SCB(WColor.FromRgb(45, 47, 69)),
+                Fill = track,
                 RadiusX = 2, RadiusY = 2
             };
             Canvas.SetLeft(bg, x); Canvas.SetTop(bg, 0);
@@ -251,9 +246,7 @@ public partial class UsagePopup : Window, IDisposable
                 var fill = new WRect
                 {
                     Width = barW, Height = barH,
-                    Fill = isNow
-                        ? (System.Windows.Media.Brush)grad
-                        : new SCB(WColor.FromArgb(160, 99, 102, 241)),
+                    Fill = isNow ? current : past,
                     RadiusX = 2, RadiusY = 2
                 };
                 Canvas.SetLeft(fill, x); Canvas.SetTop(fill, barAreaH - barH);
@@ -269,8 +262,8 @@ public partial class UsagePopup : Window, IDisposable
                     Text = $"{h}",
                     FontSize = 9,
                     Foreground = isNow
-                        ? new SCB(WColor.FromRgb(167, 139, 250))
-                        : new SCB(WColor.FromRgb(61, 66, 102)),
+                        ? Theme.Brush("TextPrimary")
+                        : Theme.Brush("TextDim"),
                     Width = slot,
                     TextAlignment = TextAlignment.Center
                 };
@@ -303,10 +296,9 @@ public partial class UsagePopup : Window, IDisposable
         long maxTotal = data.Max(s => s.InputTokens + s.OutputTokens + s.CacheReadTokens + s.CacheWriteTokens);
         if (maxTotal == 0) maxTotal = 1;
 
-        var grad = new LGBB(
-            WColor.FromRgb(139, 92, 246),
-            WColor.FromRgb(99, 102, 241),
-            new WPoint(0, 0), new WPoint(0, 1));
+        var track = Theme.Brush("TrackBrush");
+        var current = Theme.Brush("ClaudeBrush");
+        var past = Theme.Brush("ClaudeDimBrush");
 
         var todayKey = DateTime.Now.ToString("yyyy-MM-dd");
 
@@ -322,7 +314,7 @@ public partial class UsagePopup : Window, IDisposable
             var bg = new WRect
             {
                 Width = barW, Height = barAreaH,
-                Fill = new SCB(WColor.FromRgb(45, 47, 69)),
+                Fill = track,
                 RadiusX = 3, RadiusY = 3
             };
             Canvas.SetLeft(bg, x);
@@ -333,9 +325,7 @@ public partial class UsagePopup : Window, IDisposable
             var fill = new WRect
             {
                 Width = barW, Height = barH,
-                Fill = s.Date == todayKey
-                    ? (System.Windows.Media.Brush)grad
-                    : new SCB(WColor.FromArgb(180, 99, 102, 241)),
+                Fill = s.Date == todayKey ? current : past,
                 RadiusX = 3, RadiusY = 3
             };
             Canvas.SetLeft(fill, x);
@@ -348,8 +338,8 @@ public partial class UsagePopup : Window, IDisposable
                 Text = s.Date.Length >= 10 ? s.Date[5..] : s.Date,
                 FontSize = 9,
                 Foreground = s.Date == todayKey
-                    ? new SCB(WColor.FromRgb(167, 139, 250))
-                    : new SCB(WColor.FromRgb(61, 66, 102)),
+                    ? Theme.Brush("TextPrimary")
+                    : Theme.Brush("TextDim"),
                 Width = slot,
                 TextAlignment = TextAlignment.Center
             };

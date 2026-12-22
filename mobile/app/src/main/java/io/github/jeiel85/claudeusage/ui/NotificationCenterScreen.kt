@@ -142,7 +142,7 @@ private fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
     val dot = when (entry.priority) {
         "critical" -> Palette.Danger
         "warning" -> Palette.Warn
-        else -> Palette.AccentLight
+        else -> Palette.TextSoft
     }
     val url = entry.clickUrl
     Card(onClick = url?.let { { context.openLink(it) } }) {
@@ -153,7 +153,7 @@ private fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
                 val meta = listOf(stringResource(NotificationGroups.label(entry.category)), entry.source).filter { it.isNotBlank() }
                 Text(meta.joinToString(" · "), color = Palette.TextSoft, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
                 if (unread) {
-                    Chip(stringResource(R.string.history_new), Palette.AccentLight)
+                    Chip(stringResource(R.string.history_new), Palette.OnPrimary, Palette.Primary)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(eventTime(context, entry.atMs), color = Palette.TextDim, fontSize = 11.sp)
@@ -161,7 +161,7 @@ private fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
             Spacer(Modifier.height(2.dp))
             Text(entry.title, color = Palette.Text, fontSize = 15.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium)
             entry.body?.let { Text(it, color = Palette.TextSoft, fontSize = 13.sp, lineHeight = 18.sp) }
-            if (url != null) Text(stringResource(R.string.history_open_link), color = Palette.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (url != null) Text(stringResource(R.string.history_open_link), color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

@@ -7,48 +7,49 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import io.github.jeiel85.claudeusage.R
 
-/** Same palette as the PC tray popup, so the phone reads as the same product. */
+/** The tokens of `DESIGN.md` — the same values as the PC's `Views/Theme.xaml`, so the phone reads as the same product. */
 object Palette {
-    val Bg = Color(0xFF0F1117)
-    val Card = Color(0xFF181B29)
+    val Bg = Color(0xFF07080A)
+    val Card = Color(0xFF0D0D0D)
     /** Hairline around cards and between rows — lifts a card off the background without a heavy fill. */
-    val CardBorder = Color(0xFF242839)
+    val CardBorder = Color(0xFF242728)
     /** Raised elements inside a card (chips, the selected tab pill). */
-    val Raised = Color(0xFF242839)
-    val Line = Color(0xFF2D2F45)
-    val Track = Color(0xFF262A3C)
-    val Text = Color(0xFFF1F5F9)
-    val TextSoft = Color(0xFF8B92B3)
+    val Raised = Color(0xFF242728)
+    val Line = Color(0xFF434345)
+    val Track = Color(0xFF242728)
+    val Text = Color(0xFFF4F4F6)
+    val TextSoft = Color(0xFF9C9C9D)
     /**
      * Secondary details (reset times, "from PC", hints). At least 4.5:1 on [Card] and [Bg] (WCAG AA for body text,
      * #246) — the old #5A5F7A was 2.7:1 and hard to read in daylight. Still a step below [TextSoft]. `PaletteContrastTest`.
      */
-    val TextDim = Color(0xFF7E84A2)
-    val Accent = Color(0xFF8B5CF6)
-    val AccentLight = Color(0xFFA78BFA)
-    val Ok = Color(0xFF10B981)
-    val Warn = Color(0xFFF59E0B)
-    val Danger = Color(0xFFEF4444)
+    val TextDim = Color(0xFF838486)
+    /** Primary actions and switches: white with [OnPrimary] on it. The frame itself carries no colour. */
+    val Primary = Color(0xFFFFFFFF)
+    val OnPrimary = Color(0xFF000000)
+    val Ok = Color(0xFF59D499)
+    val Warn = Color(0xFFFFC533)
+    val Danger = Color(0xFFFF6161)
 
-    /** Bar colour by how much of the window is used — the same thresholds the tray gauge uses visually. */
-    fun forUsage(usage: Double): Color = when {
+    /** Bar colour: the service's own ([normal]) until the window runs short, then amber and red. */
+    fun forUsage(usage: Double, normal: Color): Color = when {
         usage >= 0.9 -> Danger
         usage >= 0.7 -> Warn
-        else -> Accent
+        else -> normal
     }
 
     /** The number next to a bar: plain until the bar turns amber or red, then the bar's colour. */
-    fun usageText(usage: Double): Color = if (usage >= 0.7) forUsage(usage) else Text
+    fun usageText(usage: Double): Color = forUsage(usage, normal = Text)
 
-    /** One colour per service for its monogram, so cards are told apart at a glance. */
+    /** One colour per service for its monogram and bars — the same table as the PC popup (`DESIGN.md`). */
     fun forProvider(provider: String): Color = when (provider) {
-        "claude" -> Color(0xFFE08A6A)
-        "codex" -> Color(0xFF34D399)
-        "opencode" -> Color(0xFFF472B6)
+        "claude" -> Color(0xFFA78BFA)
+        "codex" -> Color(0xFF59D499)
+        "opencode" -> Color(0xFFFB923C)
         // DeepSeek 무료 API(100milionseek, #318) — PC 팝업과 같은 DeepSeek 파랑.
-        "100milionseek" -> Color(0xFF7C93FF)
-        "antigravity" -> Color(0xFF60A5FA)
-        else -> AccentLight
+        "100milionseek" -> Color(0xFF57C1FF)
+        "antigravity" -> Color(0xFF8FA8FF)
+        else -> TextSoft
     }
 }
 
@@ -56,8 +57,8 @@ object Palette {
 fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Palette.Accent,
-            onPrimary = Color.White,
+            primary = Palette.Primary,
+            onPrimary = Palette.OnPrimary,
             background = Palette.Bg,
             onBackground = Palette.Text,
             surface = Palette.Bg,

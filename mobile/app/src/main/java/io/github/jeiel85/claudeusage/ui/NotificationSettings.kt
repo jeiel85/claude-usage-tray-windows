@@ -166,14 +166,14 @@ fun NotificationSettings(store: PcStore, api: UsageApi) {
                     TextButton(onClick = {
                         openUri(context, "market://details?id=${UnifiedPush.NTFY_PACKAGE}",
                             "https://play.google.com/store/apps/details?id=${UnifiedPush.NTFY_PACKAGE}")
-                    }) { Text(stringResource(R.string.push_get_ntfy), color = Palette.AccentLight) }
+                    }) { Text(stringResource(R.string.push_get_ntfy), color = Palette.Text) }
                 }
                 if (on && !view.canNotify) {
                     Text(stringResource(R.string.push_permission_needed), color = Palette.Warn, fontSize = 12.sp)
                     TextButton(onClick = {
                         if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else openNotificationSettings(context)
-                    }) { Text(stringResource(R.string.push_allow), color = Palette.AccentLight) }
+                    }) { Text(stringResource(R.string.push_allow), color = Palette.Text) }
                 }
                 if (on && view.distributorOptimized) {
                     Text(stringResource(R.string.push_battery_hint), color = Palette.TextDim, fontSize = 11.sp)
@@ -208,7 +208,7 @@ fun NotificationSettings(store: PcStore, api: UsageApi) {
                         PushNotifier.ensureChannels(context)
                         openNotificationSettings(context)
                     }, contentPadding = PaddingValues(0.dp)) {
-                        Text(stringResource(R.string.push_sound_settings), color = Palette.AccentLight)
+                        Text(stringResource(R.string.push_sound_settings), color = Palette.Text)
                     }
                 }
             }

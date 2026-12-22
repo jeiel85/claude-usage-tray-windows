@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -209,7 +210,7 @@ private fun NotificationBell(onClick: () -> Unit) {
     val description = if (unread > 0) pluralStringResource(R.plurals.history_unread, unread, unread) else stringResource(R.string.history_title)
     IconButton(onClick = onClick) {
         BadgedBox(badge = {
-            if (unread > 0) Badge(containerColor = Palette.Accent) { Text(if (unread > 99) "99+" else unread.toString()) }
+            if (unread > 0) Badge(containerColor = Palette.Primary, contentColor = Palette.OnPrimary) { Text(if (unread > 99) "99+" else unread.toString()) }
         }) {
             Icon(Icons.Filled.Notifications, contentDescription = description, tint = Palette.TextSoft)
         }
@@ -264,10 +265,10 @@ private fun SampleBanner(onEnd: () -> Unit, modifier: Modifier = Modifier) {
 private fun EmptyState(onAdd: () -> Unit, onTrySample: (() -> Unit)?) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Accent.copy(alpha = 0.16f)),
+            Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Raised),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.AccentLight, modifier = Modifier.size(32.dp))
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(32.dp))
         }
         Spacer(Modifier.height(20.dp))
         Text(stringResource(R.string.empty_title), color = Palette.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -296,10 +297,11 @@ private fun Hint(text: String) {
 internal fun AccountCardView(card: AccountCard, now: Long) {
     val context = LocalContext.current
     val name = providerName(card.provider)
+    val color = Palette.forProvider(card.provider)
     Card {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Monogram(name.take(1), Palette.forProvider(card.provider))
+                Monogram(name.take(1), color)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     if (card.planType.isNotBlank()) {
@@ -309,7 +311,7 @@ internal fun AccountCardView(card: AccountCard, now: Long) {
                             centered = true,
                             belowAtEnd = false,
                             start = { Text(name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
-                            end = { Chip(card.planType.uppercase(), Palette.AccentLight) },
+                            end = { Chip(card.planType.uppercase(), Palette.TextSoft, Palette.Raised) },
                         )
                     } else {
                         Text(name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -351,17 +353,17 @@ internal fun AccountCardView(card: AccountCard, now: Long) {
                                         Text(desc, color = Palette.TextDim, fontSize = 11.sp, lineHeight = 15.sp)
                                     }
                                 }
-                                section.gauges.forEach { GaugeRow(it, now, compactLabel = true) }
+                                section.gauges.forEach { GaugeRow(it, now, color, compactLabel = true) }
                             }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                section.gauges.forEach { GaugeRow(it, now) }
+                                section.gauges.forEach { GaugeRow(it, now, color) }
                             }
                         }
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { card.gauges.forEach { GaugeRow(it, now) } }
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { card.gauges.forEach { GaugeRow(it, now, color) } }
             }
             if (authFailed.isNotEmpty()) {
                 Text(
@@ -465,7 +467,7 @@ private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
                 )
             },
         )
-        UsageBar(credits.usedFraction, credits.timeProgress(now))
+        UsageBar(credits.usedFraction, credits.timeProgress(now), Palette.forProvider("claude"))
     }
 }
 
@@ -582,13 +584,13 @@ private fun localizedAntigravityGroup(gauge: Gauge): String {
 }
 
 /**
- * Input : 게이지 1개, 지금(epoch ms)
+ * Input : 게이지 1개, 지금(epoch ms), 서비스 색
  * Output: 두 줄 — 위는 (창 이름 + 초기화 시각 | 퍼센트), 아래는 막대
  * 핵심 로직: 초기화 문구를 이름과 같은 줄에 붙여 세 줄을 두 줄로 줄인다. 긴 문구(날짜가 붙은 시각, 긴 모델 이름)는 말줄임 없이
  *           줄바꿈한다 — 시각이 잘리면 언제 초기화되는지 알 수 없다. 퍼센트는 70% 부터 막대와 같은 색으로 바뀐다.
  */
 @Composable
-private fun GaugeRow(g: Gauge, now: Long, compactLabel: Boolean = false) {
+private fun GaugeRow(g: Gauge, now: Long, color: Color, compactLabel: Boolean = false) {
     val label = if (compactLabel) {
         windowLabel(g.windowMinutes) ?: g.name.substringAfter(" · ", g.name)
     } else {
@@ -620,19 +622,19 @@ private fun GaugeRow(g: Gauge, now: Long, compactLabel: Boolean = false) {
                 style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
-        UsageBar(g.usage, g.timeProgress(now))
+        UsageBar(g.usage, g.timeProgress(now), color)
     }
 }
 
 /**
- * Input : 사용률(0..1), 창 경과율(0..1, 모르면 null)
+ * Input : 사용률(0..1), 창 경과율(0..1, 모르면 null), 서비스 색(70% 미만일 때의 막대색)
  * Output: 막대와 그 위의 시간선 — PC 팝업과 같은 뜻의 세로 마커(#269). 막대가 마커보다 앞서면 이번 창을 평소보다 빨리 쓰는 중.
  * 핵심 로직: 마커는 막대 위아래로 3dp 넘치게 그려 채워진 부분 위에서도 보이게 하고, 카드색 테두리로 막대색과 떼어 놓는다.
  *           바깥 Box 는 자르지 않고(넘친 부분이 보이도록) 막대 Box 만 둥글게 자른다 — 줄 높이는 그대로 8dp.
  *           TalkBack 에는 진행 막대로 알리고 "42% 사용, 기간의 60% 지남" 처럼 두 값을 읽힌다(#272) — 마커는 눈으로만 보인다.
  */
 @Composable
-internal fun UsageBar(usage: Double, timeProgress: Double?) {
+internal fun UsageBar(usage: Double, timeProgress: Double?, color: Color) {
     val fraction = usage.toFloat().coerceIn(0f, 1f)
     val marker = timeProgress?.toFloat()?.coerceIn(0f, 1f)
     val usedPercent = (fraction * 100).toInt()
@@ -670,7 +672,7 @@ internal fun UsageBar(usage: Double, timeProgress: Double?) {
                         .widthIn(min = 8.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .background(Palette.forUsage(usage)),
+                        .background(Palette.forUsage(usage, normal = color)),
                 )
             }
         }
@@ -821,9 +823,9 @@ private fun AddPcRow(onAdd: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.AccentLight, modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.Text, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.add_pc), color = Palette.AccentLight, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.add_pc), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

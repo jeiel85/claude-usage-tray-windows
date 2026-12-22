@@ -13,18 +13,15 @@
         ResizeMode="NoResize">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="BgBrush"     Color="#0F1117"/>
-        <SolidColorBrush x:Key="CardBrush"   Color="#1A1D2E"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#2D2F45"/>
 
         <Style x:Key="SectionLabel" TargetType="TextBlock">
             <Setter Property="FontSize"   Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#8B92B3"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
 
         <Style x:Key="CheckStyle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#C4C9E0"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBody}"/>
             <Setter Property="FontSize"   Value="12"/>
             <Setter Property="Margin"     Value="0,0,0,6"/>
             <Setter Property="Cursor"     Value="Hand"/>
@@ -34,10 +31,10 @@
                     <ControlTemplate TargetType="CheckBox">
                         <StackPanel Orientation="Horizontal">
                             <Border x:Name="Box" Width="16" Height="16" CornerRadius="4"
-                                    Background="#1A1D2E" BorderBrush="#2D2F45" BorderThickness="1"
+                                    Background="{StaticResource InputBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1"
                                     VerticalAlignment="Center" Margin="0,0,8,0">
                                 <Path x:Name="Check" Data="M3,8 L7,12 L13,4"
-                                      Stroke="#F1F5F9" StrokeThickness="2"
+                                      Stroke="{StaticResource OnPrimaryBrush}" StrokeThickness="2"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       StrokeLineJoin="Round" Visibility="Collapsed"/>
                             </Border>
@@ -46,15 +43,15 @@
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#5A5F7A"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Box" Property="Background" Value="#8B5CF6"/>
-                                <Setter TargetName="Box" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="#5A5F7A"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
                                 <Setter TargetName="Box" Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -65,31 +62,31 @@
 
         <!-- Dark TextBox -->
         <Style x:Key="DarkTextBox" TargetType="TextBox">
-            <Setter Property="Background"      Value="#1A1D2E"/>
-            <Setter Property="Foreground"      Value="#F1F5F9"/>
-            <Setter Property="BorderBrush"     Value="#2D2F45"/>
+            <Setter Property="Background"      Value="{StaticResource InputBrush}"/>
+            <Setter Property="Foreground"      Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderBrush"     Value="{StaticResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding"         Value="8,5"/>
             <Setter Property="FontSize"        Value="12"/>
-            <Setter Property="CaretBrush"      Value="#A78BFA"/>
-            <Setter Property="SelectionBrush"  Value="#8B5CF6"/>
+            <Setter Property="CaretBrush"      Value="{StaticResource TextPrimary}"/>
+            <Setter Property="SelectionBrush"  Value="{StaticResource TextSecondary}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6">
+                                CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#5A5F7A"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -106,15 +103,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
                         <Grid>
-                            <Ellipse x:Name="Outer" Width="14" Height="14" Fill="#A78BFA"/>
-                            <Ellipse x:Name="Inner" Width="6" Height="6" Fill="#0F1117"/>
+                            <Ellipse x:Name="Outer" Width="14" Height="14" Fill="{StaticResource PrimaryBrush}"/>
+                            <Ellipse x:Name="Inner" Width="6" Height="6" Fill="{StaticResource BgBrush}"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Outer" Property="Fill" Value="#C4B5FD"/>
+                                <Setter TargetName="Outer" Property="Fill" Value="{StaticResource PrimaryPressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="Outer" Property="Fill" Value="#8B5CF6"/>
+                                <Setter TargetName="Outer" Property="Fill" Value="{StaticResource TextSecondary}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -123,8 +120,8 @@
         </Style>
 
         <Style TargetType="Slider">
-            <Setter Property="Background"      Value="#2D2F45"/>
-            <Setter Property="Foreground"      Value="#8B5CF6"/>
+            <Setter Property="Background"      Value="{StaticResource TrackBrush}"/>
+            <Setter Property="Foreground"      Value="{StaticResource TextPrimary}"/>
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -137,7 +134,7 @@
                                     <RepeatButton Command="Slider.DecreaseLarge">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" Background="#8B5CF6"
+                                                <Border Height="4" Background="{StaticResource TextPrimary}"
                                                         CornerRadius="2" VerticalAlignment="Center"/>
                                             </ControlTemplate>
                                         </RepeatButton.Template>
@@ -163,9 +160,9 @@
         </Style>
 
         <Style x:Key="DarkCombo" TargetType="ComboBox">
-            <Setter Property="Background"         Value="#1A1D2E"/>
-            <Setter Property="Foreground"         Value="#F1F5F9"/>
-            <Setter Property="BorderBrush"        Value="#2D2F45"/>
+            <Setter Property="Background"         Value="{StaticResource InputBrush}"/>
+            <Setter Property="Foreground"         Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderBrush"        Value="{StaticResource LineBrush}"/>
             <Setter Property="BorderThickness"    Value="1"/>
             <Setter Property="FontSize"           Value="12"/>
             <Setter Property="Height"             Value="32"/>
@@ -190,18 +187,18 @@
                                                       Margin="{TemplateBinding Padding}"
                                                       VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="▾"
-                                               Foreground="#8B92B3" FontSize="11"
+                                               Foreground="{StaticResource TextSecondary}" FontSize="11"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                             <Popup x:Name="PART_Popup"
                                    Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
                                    AllowsTransparency="True" Focusable="False">
-                                <Border Background="#1A1D2E" BorderBrush="#2D2F45" BorderThickness="1"
+                                <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                                         CornerRadius="8" Margin="0,2,0,0"
                                         MinWidth="{TemplateBinding ActualWidth}">
                                     <Border.Effect>
-                                        <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.4" Color="#000000"/>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.4" Color="Black"/>
                                     </Border.Effect>
                                     <ScrollViewer MaxHeight="200">
                                         <ItemsPresenter/>
@@ -220,10 +217,10 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsDropDownOpen" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="#5A5F7A"/>
+                                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -232,7 +229,7 @@
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ComboBoxItem">
-                        <Setter Property="Foreground" Value="#C4C9E0"/>
+                        <Setter Property="Foreground" Value="{StaticResource TextBody}"/>
                         <Setter Property="FontSize"   Value="12"/>
                         <Setter Property="Padding"    Value="10,7"/>
                         <Setter Property="Template">
@@ -245,13 +242,13 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#2D2F45"/>
+                                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource HoverBrush}"/>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Foreground" Value="#A78BFA"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
-                                            <Setter Property="Foreground" Value="#5A5F7A"/>
+                                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
                                             <Setter Property="Opacity"    Value="0.5"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
@@ -265,31 +262,31 @@
 
         <!-- 비밀 입력(100milionseek 키, #306) — DarkTextBox 와 같은 모양 -->
         <Style x:Key="DarkPasswordBox" TargetType="PasswordBox">
-            <Setter Property="Background"      Value="#1A1D2E"/>
-            <Setter Property="Foreground"      Value="#F1F5F9"/>
-            <Setter Property="BorderBrush"     Value="#2D2F45"/>
+            <Setter Property="Background"      Value="{StaticResource InputBrush}"/>
+            <Setter Property="Foreground"      Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderBrush"     Value="{StaticResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding"         Value="10,7"/>
             <Setter Property="FontSize"        Value="12"/>
-            <Setter Property="CaretBrush"      Value="#A78BFA"/>
-            <Setter Property="SelectionBrush"  Value="#8B5CF6"/>
+            <Setter Property="CaretBrush"      Value="{StaticResource TextPrimary}"/>
+            <Setter Property="SelectionBrush"  Value="{StaticResource TextSecondary}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="PasswordBox">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6">
+                                CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#5A5F7A"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8B5CF6"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -298,40 +295,17 @@
         </Style>
 
         <!-- 웹 세션 연결 버튼 — Console 크레딧(#354)·OpenCode 웹 사용량(#118)이 같은 모양을 쓴다 -->
-        <Style x:Key="ConnectBtn" TargetType="Button">
+        <Style x:Key="ConnectBtn" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
             <Setter Property="Padding"    Value="14,4"/>
             <Setter Property="MinWidth"   Value="64"/>
             <Setter Property="Margin"     Value="0,0,10,0"/>
-            <Setter Property="FontSize"   Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor"     Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="#4D6BFE" BorderBrush="#6E86FF" BorderThickness="1"
-                                CornerRadius="6" Padding="{TemplateBinding Padding}" TextElement.Foreground="White">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#6E86FF"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bg" Property="Background" Value="#2D2F45"/>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#3A3D58"/>
-                                <Setter TargetName="Bg" Property="TextElement.Foreground" Value="#5A5F7A"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <Style x:Key="LinkBtn" TargetType="Button">
             <Setter Property="Background"       Value="Transparent"/>
             <Setter Property="BorderThickness"  Value="0"/>
             <Setter Property="Cursor"           Value="Hand"/>
-            <Setter Property="Foreground"       Value="#A78BFA"/>
+            <Setter Property="Foreground"       Value="{StaticResource TextPrimary}"/>
             <Setter Property="FontSize"         Value="11"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -343,10 +317,10 @@
                                    TextDecorations="Underline"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Lbl" Property="Foreground" Value="#C4B5FD"/>
+                                <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextSecondary}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Lbl" Property="Foreground" Value="#8B5CF6"/>
+                                <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextDim}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -356,7 +330,7 @@
 
         <!-- Footer 링크 (작은 회색 톤) -->
         <Style x:Key="FooterLinkBtn" TargetType="Button" BasedOn="{StaticResource LinkBtn}">
-            <Setter Property="Foreground" Value="#5A5F7A"/>
+            <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
             <Setter Property="FontSize"   Value="10"/>
         </Style>
 
@@ -382,24 +356,24 @@
         </Style>
 
         <Style x:Key="DarkTabItem" TargetType="TabItem">
-            <Setter Property="Foreground" Value="#8B92B3"/>
-            <Setter Property="Background" Value="#1A1D2E"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="MinWidth" Value="64"/>
-            <Setter Property="Margin" Value="0,0,6,2"/>
+            <Setter Property="MinWidth" Value="70"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <!-- 탭 사이 간격은 TabItem.Margin 이 아니라 여기에 둔다 — TabPanel 은 Margin 을 뺀 폭으로 배치해 오른쪽 모서리가 잘린다 -->
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Margin="0,0,6,2" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" ContentSource="Header"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#2D2F45"/>
-                                <Setter Property="Foreground" Value="#F1F5F9"/>
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#2A2D40"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -410,7 +384,7 @@
         <!-- 카드 (탭 내부) -->
         <Style x:Key="TabCard" TargetType="Border">
             <Setter Property="Background"      Value="{StaticResource CardBrush}"/>
-            <Setter Property="BorderBrush"     Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderBrush"     Value="{StaticResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius"    Value="10"/>
             <Setter Property="Padding"         Value="14,12"/>
@@ -419,11 +393,11 @@
 
     <Border Margin="8">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="#000000"/>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="Black"/>
         </Border.Effect>
         <Border Background="{StaticResource BgBrush}"
-                CornerRadius="16"
-                BorderBrush="{StaticResource BorderBrush}"
+                CornerRadius="10"
+                BorderBrush="{StaticResource LineBrush}"
                 BorderThickness="1">
             <Grid>
                 <Grid.RowDefinitions>
@@ -433,7 +407,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Header -->
-                <Border Grid.Row="0" Background="#1A1D2E" CornerRadius="16,16,0,0" Padding="16,14">
+                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0" Padding="16,14">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -441,19 +415,19 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="⚙  " Foreground="#A78BFA" FontSize="14"/>
-                            <TextBlock x:Name="TitleText" Foreground="#F1F5F9"
+                            <TextBlock Text="⚙  " Foreground="{StaticResource TextSecondary}" FontSize="14"/>
+                            <TextBlock x:Name="TitleText" Foreground="{StaticResource TextPrimary}"
                                        FontSize="14" FontWeight="SemiBold"/>
                         </StackPanel>
                         <!-- "저장됨 ✓" 인디케이터 — 변경 발생 시 잠깐 표시 -->
                         <TextBlock x:Name="LblSavedIndicator" Grid.Column="1"
-                                   Text="✓" Foreground="#10B981" FontSize="12" FontWeight="Bold"
+                                   Text="✓" Foreground="{StaticResource SuccessBrush}" FontSize="12" FontWeight="Bold"
                                    VerticalAlignment="Center" Margin="0,0,12,0"
                                    Opacity="0"/>
                         <Button Grid.Column="2" Width="28" Height="28"
                                 Background="Transparent" BorderThickness="0"
                                 Cursor="Hand" Click="CloseBtn_Click">
-                            <TextBlock Text="✕" Foreground="#8B92B3" FontSize="12"
+                            <TextBlock Text="✕" Foreground="{StaticResource TextSecondary}" FontSize="12"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <Button.Style>
                                 <Style TargetType="Button">
@@ -466,7 +440,7 @@
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#2D2F45"/>
+                                                        <Setter Property="Background" Value="{StaticResource HoverBrush}"/>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -493,11 +467,11 @@
                                 <CheckBox x:Name="ChkStartWithWindows" Style="{StaticResource CheckStyle}" Click="StartWithWindows_Changed"/>
                                 <!-- 설치 파일로 설치하지 않은 경우에만 (#390) -->
                                 <StackPanel x:Name="PanelPortable" Margin="2,2,0,0" Visibility="Collapsed">
-                                    <TextBlock x:Name="LblPortable" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="LblPortable" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap"/>
                                     <Button x:Name="BtnGetInstaller" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="0,2,0,0" Click="BtnGetInstaller_Click"/>
                                 </StackPanel>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
 
                                 <TextBlock x:Name="LblLanguageSection" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <ComboBox x:Name="CmbLanguage" Style="{StaticResource DarkCombo}" Margin="0,0,0,10" SelectionChanged="CmbLanguage_SelectionChanged">
@@ -509,8 +483,8 @@
                                 </ComboBox>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
-                                    <TextBlock x:Name="LblPollingInterval" Foreground="#C4C9E0" FontSize="12" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtPollingValue" Foreground="#A78BFA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    <TextBlock x:Name="LblPollingInterval" Foreground="{StaticResource TextBody}" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtPollingValue" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                 </StackPanel>
                                 <Grid Margin="0,0,0,2">
                                     <Grid.ColumnDefinitions>
@@ -518,21 +492,21 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="1" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="0" Text="1" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                     <Slider x:Name="SliderPolling" Grid.Column="1" Minimum="1" Maximum="10" Value="2" TickFrequency="1" IsSnapToTickEnabled="True" Margin="8,0" ValueChanged="SliderPolling_ValueChanged"/>
-                                    <TextBlock Grid.Column="2" Text="10" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="10" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                 </Grid>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,10,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,10,0,8"/>
 
                                 <!-- 자동 업데이트: 끄면 업데이트 창은 뜨되 직접 실행해야 한다 -->
                                 <TextBlock x:Name="LblAutoUpdateSection" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <CheckBox x:Name="ChkAutoUpdateEnabled" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblAutoUpdateHelp" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                                <TextBlock x:Name="LblAutoUpdateHelp" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4"
                                             IsEnabled="{Binding IsChecked, ElementName=ChkAutoUpdateEnabled}">
-                                    <TextBlock x:Name="LblAutoUpdateCountdown" Foreground="#C4C9E0" FontSize="12" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtAutoUpdateCountdownValue" Foreground="#A78BFA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    <TextBlock x:Name="LblAutoUpdateCountdown" Foreground="{StaticResource TextBody}" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtAutoUpdateCountdownValue" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                 </StackPanel>
                                 <Grid Margin="0,0,0,2" IsEnabled="{Binding IsChecked, ElementName=ChkAutoUpdateEnabled}">
                                     <Grid.ColumnDefinitions>
@@ -540,11 +514,11 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="10s" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="0" Text="10s" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                     <Slider x:Name="SliderAutoUpdateCountdown" Grid.Column="1" Minimum="10" Maximum="300" Value="60"
                                             TickFrequency="10" IsSnapToTickEnabled="True" Margin="8,0"
                                             ValueChanged="SliderAutoUpdateCountdown_ValueChanged"/>
-                                    <TextBlock Grid.Column="2" Text="300s" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="300s" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                 </Grid>
 
                             </StackPanel>
@@ -567,10 +541,10 @@
                                     <ComboBoxItem x:Name="TrayItemOpenCode" Content="OpenCode"   Tag="opencode"/>
                                     <ComboBoxItem x:Name="TrayItemAntigravity" Content="Antigravity" Tag="antigravity"/>
                                 </ComboBox>
-                                <TextBlock x:Name="LblTrayAutoHelp" Foreground="#5A5F7A" FontSize="11" Margin="4,0,0,8" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblTrayAutoHelp" Foreground="{StaticResource TextDim}" FontSize="11" Margin="4,0,0,8" TextWrapping="Wrap"/>
                                 <CheckBox x:Name="ChkHideInactive" Style="{StaticResource CheckStyle}" Margin="0,0,0,8" Click="Setting_Changed"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,4,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,8"/>
                                 <TextBlock x:Name="LblVisibleProviders" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
                                 <WrapPanel>
                                     <CheckBox x:Name="ChkVisibleClaude"   Style="{StaticResource CheckStyle}" Margin="0,0,14,4" Click="Setting_Changed"/>
@@ -580,9 +554,9 @@
                                 </WrapPanel>
 
                                 <!-- 100milionseek(DeepSeek 무료 API) 키 (#306) — 넣으면 OpenCode 상세에 일일 한도 게이지 -->
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <TextBlock x:Name="LblHmsKey" Style="{StaticResource SectionLabel}" Margin="0,0,0,4"/>
-                                <TextBlock x:Name="LblHmsKeyHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
+                                <TextBlock x:Name="LblHmsKeyHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -592,81 +566,61 @@
                                                  KeyDown="HmsKey_KeyDown" PasswordChanged="HmsKey_PasswordChanged"/>
                                     <!-- 명시적 저장(#311) — 칸을 떠나기만 해서는 저장하지 않는다. Enter 도 같은 동작. -->
                                     <Button x:Name="BtnHmsKeySave" Grid.Column="1" Margin="6,0,0,0" Padding="14,0" MinWidth="64"
-                                            FontSize="12" FontWeight="SemiBold" Cursor="Hand" IsEnabled="False"
-                                            Click="BtnHmsKeySave_Click">
-                                        <!-- 기본 템플릿은 비활성일 때 흰 상자로 그려져 다크 테마에서 튄다 -->
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Bg" Background="#4D6BFE" BorderBrush="#6E86FF" BorderThickness="1"
-                                                        CornerRadius="6" Padding="{TemplateBinding Padding}" TextElement.Foreground="White">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Bg" Property="Background" Value="#6E86FF"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsEnabled" Value="False">
-                                                        <Setter TargetName="Bg" Property="Background" Value="#2D2F45"/>
-                                                        <Setter TargetName="Bg" Property="BorderBrush" Value="#3A3D58"/>
-                                                        <Setter TargetName="Bg" Property="TextElement.Foreground" Value="#5A5F7A"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
+                                            Style="{StaticResource PrimaryButton}" IsEnabled="False"
+                                            Click="BtnHmsKeySave_Click"/>
                                 </Grid>
                                 <WrapPanel Margin="0,3,0,0">
-                                    <TextBlock x:Name="LblHmsKeySaved" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="LblHmsKeySaved" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Button x:Name="BtnHmsKeyClear" Style="{StaticResource LinkBtn}" VerticalAlignment="Center" Click="BtnHmsKeyClear_Click"/>
                                 </WrapPanel>
 
                                 <!-- Claude Console 프로모션 크레딧 (#354) — 앱 전용 WebView2 창에서 Console 에 로그인한다 -->
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <TextBlock x:Name="LblConsoleCredits" Style="{StaticResource SectionLabel}" Margin="0,0,0,4"/>
-                                <TextBlock x:Name="LblConsoleCreditsHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
+                                <TextBlock x:Name="LblConsoleCreditsHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
                                 <WrapPanel>
                                     <Button x:Name="BtnConsoleConnect" Style="{StaticResource ConnectBtn}" Click="BtnConsoleConnect_Click"/>
-                                    <TextBlock x:Name="LblConsoleStatus" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="LblConsoleStatus" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Button x:Name="BtnConsoleDisconnect" Style="{StaticResource LinkBtn}" VerticalAlignment="Center" Click="BtnConsoleDisconnect_Click"/>
                                 </WrapPanel>
 
                                 <!-- OpenCode 웹 사용량 연결(#118) — 다른 계정으로 바꾸려면 연결 해제 후 다시 로그인. 작업공간은 서비스가 자동으로 찾는다 -->
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <TextBlock x:Name="LblOpenCodeWeb" Style="{StaticResource SectionLabel}" Margin="0,0,0,4"/>
-                                <TextBlock x:Name="LblOpenCodeWebHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
+                                <TextBlock x:Name="LblOpenCodeWebHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
                                 <WrapPanel>
                                     <Button x:Name="BtnOpenCodeWebConnect" Style="{StaticResource ConnectBtn}" Click="BtnOpenCodeWebConnect_Click"/>
-                                    <TextBlock x:Name="LblOpenCodeWebStatus" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="LblOpenCodeWebStatus" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Button x:Name="BtnOpenCodeWebDisconnect" Style="{StaticResource LinkBtn}" VerticalAlignment="Center" Click="BtnOpenCodeWebDisconnect_Click"/>
                                 </WrapPanel>
 
                                 <!-- v1.27.0: 표시 옵션 토글 -->
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <TextBlock x:Name="LblDisplayOptions" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
                                 <CheckBox x:Name="ChkShowPlanBadge"        Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <!-- #218 Claude 등급 배지 줄 뒤의 계정 이름·조직 -->
                                 <CheckBox x:Name="ChkShowClaudeAccount"    Style="{StaticResource CheckStyle}" Margin="0,2,0,2" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblShowClaudeAccountHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,6" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblShowClaudeAccountHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,6" TextWrapping="Wrap"/>
                                 <!-- #145 세션 목록 툴팁의 세션 제목(첫 프롬프트) -->
                                 <CheckBox x:Name="ChkShowSessionTitles"    Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkShowAbsoluteResetTime" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblShowAbsoluteResetTimeHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblShowAbsoluteResetTimeHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                                 <!-- #354 크레딧 줄마다 표시 여부 -->
-                                <TextBlock x:Name="LblShowCredits" Foreground="#C8CCE0" FontSize="12" Margin="0,8,0,4"/>
+                                <TextBlock x:Name="LblShowCredits" Foreground="{StaticResource TextBody}" FontSize="12" Margin="0,8,0,4"/>
                                 <WrapPanel>
                                     <CheckBox x:Name="ChkShowClaudeExtraCredits" Style="{StaticResource CheckStyle}" Margin="0,0,14,4" Click="Setting_Changed"/>
                                     <CheckBox x:Name="ChkShowConsoleCredits"     Style="{StaticResource CheckStyle}" Margin="0,0,14,4" Click="Setting_Changed"/>
                                     <CheckBox x:Name="ChkShowCodexCredits"       Style="{StaticResource CheckStyle}" Margin="0,0,14,4" Click="Setting_Changed"/>
                                     <CheckBox x:Name="ChkShowAntigravityCredits" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 </WrapPanel>
-                                <TextBlock x:Name="LblShowCreditsHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblShowCreditsHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                                 <!-- Antigravity 는 기본으로 Gemini 한도만 보여준다 — 켜면 Claude·GPT 창도 행·트레이 숫자에 들어간다 -->
                                 <CheckBox x:Name="ChkShowAntigravityThirdPartyQuota" Style="{StaticResource CheckStyle}" Margin="0,6,0,2" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblShowAntigravityThirdPartyQuotaHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblShowAntigravityThirdPartyQuotaHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                                 <CheckBox x:Name="ChkKeepPopupAboveTaskbar" Style="{StaticResource CheckStyle}" Margin="0,6,0,2" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblKeepPopupAboveTaskbarHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblKeepPopupAboveTaskbarHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,10,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,10,0,8"/>
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -675,7 +629,7 @@
                                     <TextBlock x:Name="LblUsagePanelOpacity" Style="{StaticResource SectionLabel}" Margin="0,0,0,0"/>
                                     <TextBlock x:Name="TxtUsagePanelOpacityValue"
                                                Grid.Column="1"
-                                               Foreground="#8B92B3"
+                                               Foreground="{StaticResource TextSecondary}"
                                                FontSize="11"
                                                VerticalAlignment="Bottom"
                                                Text="{Binding ElementName=SliderUsagePanelOpacity, Path=Value, StringFormat={}{0:P0}}"/>
@@ -686,7 +640,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="50%" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text="50%" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                     <Slider x:Name="SliderUsagePanelOpacity"
                                             Grid.Column="1"
                                             Minimum="0.5"
@@ -696,9 +650,9 @@
                                             IsSnapToTickEnabled="True"
                                             Margin="8,0"
                                             ValueChanged="SliderUsagePanelOpacity_ValueChanged"/>
-                                    <TextBlock Grid.Column="2" Text="100%" Foreground="#5A5F7A" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="100%" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                                 </Grid>
-                                <TextBlock x:Name="LblUsagePanelOpacityHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblUsagePanelOpacityHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             </ScrollViewer>
                         </Border>
@@ -721,28 +675,28 @@
                                     <CheckBox x:Name="Chk100" Content="100%" Style="{StaticResource CheckStyle}" Margin="0,0,0,4"  Click="Setting_Changed"/>
                                 </WrapPanel>
                                 <Button x:Name="BtnTestNotification" Style="{StaticResource LinkBtn}" Margin="0,2,0,2" Click="BtnTestNotification_Click"/>
-                                <TextBlock x:Name="LblTestNotificationHint" Foreground="#5A5F7A" FontSize="11" Margin="0,0,0,0"/>
+                                <TextBlock x:Name="LblTestNotificationHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,0,0,0"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,12,0,10"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,12,0,10"/>
                                 <!-- 휴대폰 알림 (#222): 앱 푸시가 기본, ntfy 토픽은 앱 없이 받을 때의 대체 경로 -->
                                 <TextBlock x:Name="LblPhoneAlertsTitle" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="LblPhoneAlertsStatus" Foreground="#C4C9E0" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,10"/>
+                                <TextBlock x:Name="LblPhoneAlertsStatus" Foreground="{StaticResource TextBody}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,10"/>
 
                                 <Grid Margin="0,0,0,8">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="📱  " FontSize="13"/>
-                                        <TextBlock x:Name="LblNtfyTitle" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LblNtfyTitle" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <Button x:Name="BtnNtfyDownload" Style="{StaticResource LinkBtn}" Click="BtnNtfyDownload_Click" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
 
                                 <TextBlock x:Name="LblNtfyTopic" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <TextBox  x:Name="TxtNtfyTopic" Style="{StaticResource DarkTextBox}" Padding="10,7" LostFocus="TxtNtfyTopic_LostFocus" KeyDown="TxtNtfyTopic_KeyDown"/>
-                                <TextBlock x:Name="LblNtfySecurityWarning" Foreground="#FCD34D" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,2" Visibility="Collapsed"/>
-                                <TextBlock x:Name="LblNtfyHint" Foreground="#5A5F7A" FontSize="11" Margin="2,2,0,8"/>
+                                <TextBlock x:Name="LblNtfySecurityWarning" Foreground="{StaticResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,2" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LblNtfyHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,2,0,8"/>
 
                                 <CheckBox x:Name="ChkNtfySendFromThisPc" Style="{StaticResource CheckStyle}" Margin="0,0,0,2" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblNtfySendFromThisPcHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
+                                <TextBlock x:Name="LblNtfySendFromThisPcHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
 
                                 <!-- 압축에 따라 더 이상 마크업에서 사용되지 않는 라벨/링크들 — 호환성 위해 0 높이로 유지 (코드비하인드 ApplyLocalization 호출 안전) -->
                                 <TextBlock x:Name="LblNtfyDesc" Visibility="Collapsed"/>
@@ -762,27 +716,27 @@
                                 <!-- 이 PC 이름 (#271) — 휴대폰·다른 PC·공유 폴더·ntfy 알림에 보이는 이름 -->
                                 <TextBlock x:Name="LblPcAlias" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <TextBox x:Name="TxtPcAlias" Style="{StaticResource DarkTextBox}" Padding="10,7" MaxLength="32" LostFocus="PcAlias_LostFocus" KeyDown="PcAlias_KeyDown"/>
-                                <TextBlock x:Name="LblPcAliasHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,0"/>
+                                <TextBlock x:Name="LblPcAliasHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,0"/>
                                 <!-- Claude 계정 별명 (#307) — 지금 로그인한 계정에 붙는다. 휴대폰 앱 알림 제목 앞에 [별명] 으로 보인다 -->
                                 <TextBlock x:Name="LblClaudeAccountAlias" Style="{StaticResource SectionLabel}" Margin="0,12,0,6"/>
                                 <TextBox x:Name="TxtClaudeAccountAlias" Style="{StaticResource DarkTextBox}" Padding="10,7" MaxLength="20" LostFocus="ClaudeAccountAlias_LostFocus" KeyDown="ClaudeAccountAlias_KeyDown"/>
-                                <TextBlock x:Name="LblClaudeAccountAliasHint" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,0"/>
-                                <Border Height="1" Background="#2D2F45" Margin="0,12,0,10"/>
+                                <TextBlock x:Name="LblClaudeAccountAliasHint" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,4,0,0"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,12,0,10"/>
                                 <TextBlock x:Name="LblMobileTitle" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <CheckBox x:Name="ChkMobileEnabled" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblMobileDescription" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
+                                <TextBlock x:Name="LblMobileDescription" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"/>
                                 <CheckBox x:Name="ChkMobileLan" Style="{StaticResource CheckStyle}" Margin="18,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkMobileTailscale" Style="{StaticResource CheckStyle}" Margin="18,0,0,4" Click="Setting_Changed"/>
                                 <Button x:Name="BtnMobileConnect" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="2,0,0,4" Click="BtnMobileConnect_Click"/>
-                                <TextBlock x:Name="LblMobileStatus" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
+                                <TextBlock x:Name="LblMobileStatus" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,12,0,10"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,12,0,10"/>
                                 <!-- PC 동기화 (#223) -->
                                 <TextBlock x:Name="LblPeerSyncTitle" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="LblPeerSyncDescription" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                                <TextBlock x:Name="LblPeerSyncDescription" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
                                 <Button x:Name="BtnPeerSyncCopy" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="2,0,0,4" Click="BtnPeerSyncCopy_Click"/>
-                                <TextBlock x:Name="LblPeerSyncCopyResult" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
-                                <TextBlock x:Name="LblPeerSyncPaste" Foreground="#C4C9E0" FontSize="12" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblPeerSyncCopyResult" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LblPeerSyncPaste" Foreground="{StaticResource TextBody}" FontSize="12" Margin="0,0,0,4"/>
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -791,11 +745,11 @@
                                     <TextBox x:Name="TxtPeerSyncCode" Grid.Column="0" Style="{StaticResource DarkTextBox}" Padding="10,7"/>
                                     <Button x:Name="BtnPeerSyncJoin" Grid.Column="1" Style="{StaticResource LinkBtn}" Margin="8,0,0,0" VerticalAlignment="Center" Click="BtnPeerSyncJoin_Click"/>
                                 </Grid>
-                                <TextBlock x:Name="LblPeerSyncJoinResult" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LblPeerSyncJoinResult" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8" Visibility="Collapsed"/>
                                 <ItemsControl x:Name="PeerSyncList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#141625" CornerRadius="8" Padding="10,6" Margin="0,0,0,4">
+                                            <Border Background="{StaticResource InputBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,0,4">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto"/>
@@ -804,8 +758,8 @@
                                                     </Grid.ColumnDefinitions>
                                                     <Ellipse Width="7" Height="7" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                     <StackPanel Grid.Column="1">
-                                                        <TextBlock Text="{Binding Title}" Foreground="#F1F5F9" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding Detail}" Foreground="#7C83A4" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextPrimary}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextSecondary}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                     <Button Grid.Column="2" Style="{StaticResource LinkBtn}" Content="{Binding RemoveLabel}" Tag="{Binding Key}"
                                                             VerticalAlignment="Center" Click="BtnPeerSyncRemove_Click"
@@ -816,12 +770,12 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,12,0,10"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,12,0,10"/>
                                 <!-- 공유 폴더 동기화 — 같은 네트워크·Tailscale 로 닿지 않는 PC 끼리의 대안 -->
                                 <TextBlock x:Name="LblUsageSyncTitle" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <CheckBox x:Name="ChkUsageSyncEnabled" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblUsageSyncDescription" Foreground="#5A5F7A" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
-                                <TextBlock x:Name="LblUsageSyncFolder" Foreground="#C4C9E0" FontSize="12" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblUsageSyncDescription" Foreground="{StaticResource TextDim}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,8"/>
+                                <TextBlock x:Name="LblUsageSyncFolder" Foreground="{StaticResource TextBody}" FontSize="12" Margin="0,0,0,4"/>
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -830,7 +784,7 @@
                                     <TextBox x:Name="TxtUsageSyncFolder" Grid.Column="0" Style="{StaticResource DarkTextBox}" Padding="10,7" LostFocus="TxtUsageSyncFolder_LostFocus" KeyDown="TxtUsageSyncFolder_KeyDown"/>
                                     <Button x:Name="BtnUsageSyncBrowse" Grid.Column="1" Style="{StaticResource LinkBtn}" Margin="8,0,0,0" Click="BtnUsageSyncBrowse_Click"/>
                                 </Grid>
-                                <TextBlock x:Name="LblUsageSyncStatus" Foreground="#7C83A4" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
+                                <TextBlock x:Name="LblUsageSyncStatus" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,0"/>
                             </StackPanel>
                             </ScrollViewer>
                         </Border>
@@ -844,7 +798,7 @@
                                 <CheckBox x:Name="ChkWeatherEnabled" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <CheckBox x:Name="ChkWeatherShowInTray" Style="{StaticResource CheckStyle}" Margin="0,0,0,8" Click="Setting_Changed"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,4,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,8"/>
                                 <TextBlock x:Name="LblWeatherLocation" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
@@ -862,17 +816,17 @@
                                 </Grid>
                                 <ComboBox x:Name="CmbWeatherResults" Style="{StaticResource DarkCombo}" Margin="0,0,0,6"
                                           SelectionChanged="CmbWeatherResults_SelectionChanged" Visibility="Collapsed"/>
-                                <TextBlock x:Name="LblWeatherLocationSelected" Foreground="#A78BFA" FontSize="12"
+                                <TextBlock x:Name="LblWeatherLocationSelected" Foreground="{StaticResource TextPrimary}" FontSize="12"
                                            Margin="0,0,0,8" TextWrapping="Wrap"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,4,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,8"/>
                                 <TextBlock x:Name="LblWeatherSourceSection" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="LblWeatherForecastSource" Foreground="#C4C9E0" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LblWeatherForecastSource" Foreground="{StaticResource TextBody}" FontSize="12" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="CmbWeatherForecastSource" Grid.Column="1" Style="{StaticResource DarkCombo}"
                                               Margin="8,0,0,0" SelectionChanged="WeatherForecastSource_SelectionChanged"/>
                                 </Grid>
@@ -881,21 +835,21 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="LblWeatherForecastModel" Foreground="#C4C9E0" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LblWeatherForecastModel" Foreground="{StaticResource TextBody}" FontSize="12" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="CmbWeatherForecastModel" Grid.Column="1" Style="{StaticResource DarkCombo}"
                                               Margin="8,0,0,0" SelectionChanged="WeatherForecastModel_SelectionChanged"/>
                                 </Grid>
-                                <TextBlock x:Name="LblWeatherSourceHint" Foreground="#5A5F7A" FontSize="11"
+                                <TextBlock x:Name="LblWeatherSourceHint" Foreground="{StaticResource TextDim}" FontSize="11"
                                            Margin="2,0,0,0" TextWrapping="Wrap"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <CheckBox x:Name="ChkWeatherDailyForecast" Style="{StaticResource CheckStyle}" Margin="0,0,0,4" Click="Setting_Changed"/>
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="LblWeatherDailyTime" Foreground="#C4C9E0" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LblWeatherDailyTime" Foreground="{StaticResource TextBody}" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBox x:Name="TxtWeatherDailyTime" Grid.Column="1" Style="{StaticResource DarkTextBox}"
                                              Padding="8,5" Width="80" HorizontalAlignment="Left" Margin="8,0,0,0"
                                              LostFocus="WeatherDailyTime_LostFocus"/>
@@ -909,11 +863,11 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="40"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="LblWeatherRainThreshold" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LblWeatherRainThreshold" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                         <TextBox x:Name="TxtWeatherRainThreshold" Grid.Column="1" Style="{StaticResource DarkTextBox}"
                                                  Padding="6,4" Width="60" HorizontalAlignment="Left"
                                                  LostFocus="WeatherThreshold_LostFocus"/>
-                                        <TextBlock Grid.Column="2" Text="%" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="%" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                     </Grid>
                                     <Grid Margin="0,2">
                                         <Grid.ColumnDefinitions>
@@ -921,11 +875,11 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="40"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="LblWeatherHeatThreshold" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LblWeatherHeatThreshold" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                         <TextBox x:Name="TxtWeatherHeatThreshold" Grid.Column="1" Style="{StaticResource DarkTextBox}"
                                                  Padding="6,4" Width="60" HorizontalAlignment="Left"
                                                  LostFocus="WeatherThreshold_LostFocus"/>
-                                        <TextBlock Grid.Column="2" Text="°C" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="°C" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                     </Grid>
                                     <Grid Margin="0,2">
                                         <Grid.ColumnDefinitions>
@@ -933,11 +887,11 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="40"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="LblWeatherColdThreshold" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LblWeatherColdThreshold" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                         <TextBox x:Name="TxtWeatherColdThreshold" Grid.Column="1" Style="{StaticResource DarkTextBox}"
                                                  Padding="6,4" Width="60" HorizontalAlignment="Left"
                                                  LostFocus="WeatherThreshold_LostFocus"/>
-                                        <TextBlock Grid.Column="2" Text="°C" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="°C" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                     </Grid>
                                     <Grid Margin="0,2">
                                         <Grid.ColumnDefinitions>
@@ -945,23 +899,23 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="40"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="LblWeatherWindThreshold" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="LblWeatherWindThreshold" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                         <TextBox x:Name="TxtWeatherWindThreshold" Grid.Column="1" Style="{StaticResource DarkTextBox}"
                                                  Padding="6,4" Width="60" HorizontalAlignment="Left"
                                                  LostFocus="WeatherThreshold_LostFocus"/>
-                                        <TextBlock Grid.Column="2" Text="km/h" Foreground="#8B92B3" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="km/h" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center"/>
                                     </Grid>
                                 </StackPanel>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,4,0,6"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,4,0,6"/>
                                 <CheckBox x:Name="ChkWeatherOfficialAlerts" Style="{StaticResource CheckStyle}" Margin="0,0,0,2" Click="Setting_Changed"/>
-                                <TextBlock x:Name="LblWeatherOfficialAlertsHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblWeatherOfficialAlertsHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0" TextWrapping="Wrap"/>
 
-                                <Border Height="1" Background="#2D2F45" Margin="0,8,0,8"/>
+                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,8,0,8"/>
                                 <Button x:Name="BtnTestWeather" Style="{StaticResource LinkBtn}" Margin="0,2,0,2" Click="BtnTestWeather_Click"/>
-                                <TextBlock x:Name="LblTestWeatherHint" Foreground="#5A5F7A" FontSize="11" Margin="2,0,0,0"/>
+                                <TextBlock x:Name="LblTestWeatherHint" Foreground="{StaticResource TextDim}" FontSize="11" Margin="2,0,0,0"/>
 
-                                <TextBlock x:Name="LblWeatherSearchError" Foreground="#EF4444" FontSize="11" Margin="0,4,0,0" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LblWeatherSearchError" Foreground="{StaticResource DangerBrush}" FontSize="11" Margin="0,4,0,0" Visibility="Collapsed"/>
                             </StackPanel>
                             </ScrollViewer>
                         </Border>
@@ -969,9 +923,9 @@
                 </TabControl>
 
                 <!-- Footer -->
-                <Border Grid.Row="2" Background="#141622" CornerRadius="0,0,16,16" Padding="16,10">
+                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10" Padding="16,10">
                     <StackPanel>
-                        <TextBlock x:Name="LblDisclaimer" Foreground="#3D4266"
+                        <TextBlock x:Name="LblDisclaimer" Foreground="{StaticResource TextDim}"
                                    FontSize="9" TextWrapping="Wrap" Margin="0,0,0,8"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="BtnProjectPage"
