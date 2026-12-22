@@ -86,3 +86,13 @@
 
 **호환.** 전송 값 `cloudflare`·압축 약자 `c` 는 예약(재사용 금지). 옛 PC 가 보내거나 예전에 저장한 그 경로는 PC(`PeerSyncClient.Order`·`IsValidEndpoint`)와 휴대폰(`Endpoint.parse`) 모두 모르는 전송으로 건너뛴다. 설정의 터널 키 네 개(DPAPI 토큰 포함)는 `NotificationSettings.MigrateRemovedCloudflare` 가 읽을 때 지우고, LAN·Tailscale 을 모두 끈 채 터널만 쓰던 PC 는 Tailscale 을 켠다(인터넷보다 좁은 범위라 사용자가 연 범위를 넓히지 않음). PC 가 새 버전으로 다시 시작하면 경로 갱신 푸시가 알림을 켠 휴대폰에 현재 경로(LAN·Tailscale)를 한 번 보낸다.
 
+
+## D-5. Tailscale 경로는 tailnet 밖으로 나갈 수 없을 때만 쓴다 (2026-12-22, #386, v1.81.2)
+
+**문제.** `tailscale` 경로는 WireGuard 가 암호화한다는 전제로 평문 HTTP 에 Bearer 토큰을 싣는다. 그런데 연결하는 쪽은 그 전제를 확인하지 않았다. Tailscale 이 꺼져 있거나 상대가 이 tailnet 에 없으면 100.64.0.0/10 은 평범한 주소라 기본 게이트웨이(지금 붙은 Wi-Fi)로 나가고, `*.ts.net` 이름은 그 네트워크의 DNS 가 답한다. 시스템 프록시(WPAD 자동 검색 포함)도 네트워크가 정할 수 있다. 악의적인 Wi-Fi 는 토큰을 받아 사용량을 읽고 가짜 값을 넣을 수 있었다(PC 에서 코드를 실행하는 길은 아니다). 2026-12-22 실측: Tailscale 이 켜져 있어도 tailnet 에 없는 100.x 주소는 Wi-Fi 로 SYN 이 나갔고, Tailscale 주소에 묶으면 바로 `NetworkUnreachable` 이었다.
+
+**선택지.** A. 연결하는 쪽이 확인(채택) — 프로토콜·이미 연결한 기기는 그대로. B. Tailscale 경로에도 TLS 핀 — 가장 튼튼하지만 QR·저장된 경로 형식이 바뀌고 옛 앱과 호환되지 않는다. C. MagicDNS 이름만 빼기 — IP 로 가는 누출이 남는다.
+
+**결정.** A. PC 는 `TailnetConnection` 이 이름을 100.64.0.0/10 으로 풀릴 때만 받고 소켓을 자기 Tailscale 주소에 묶는다. 휴대폰은 Tailscale VPN 이 켜져 있을 때만 이 경로를 쓰고(`RouteSelector`) 이름은 `TailnetDns` 가 거른다. 두 쪽 모두 프록시·리다이렉트를 쓰지 않는다.
+
+**남은 위험.** 휴대폰은 소켓을 VPN 에 묶지 않는다. 앱을 Tailscale 의 앱별 분할 터널링에서 뺀 경우처럼 VPN 이 켜져 있어도 이 앱의 트래픽이 VPN 을 타지 않으면 같은 누출이 남는다. 이것까지 막으려면 B 로 간다.

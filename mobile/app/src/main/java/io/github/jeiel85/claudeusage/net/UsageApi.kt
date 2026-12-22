@@ -20,6 +20,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.io.IOException
+import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -100,12 +101,20 @@ class UsageApi(
 
     private val pinnedClients = ConcurrentHashMap<String, OkHttpClient>()
 
-    /** A pinned TLS client for LAN, the normal client otherwise. */
+    /** One instance, so Tailscale requests share pooled connections (OkHttp compares the Dns object). */
+    private val tailnetDns = TailnetDns()
+
+    /** A pinned TLS client for LAN, one that only accepts Tailscale addresses for Tailscale, the normal client otherwise. */
     private fun clientFor(e: Endpoint, base: OkHttpClient): OkHttpClient {
+        if (e.transport == Endpoint.TAILSCALE) return base.newBuilder().dns(tailnetDns).build()
         val pin = e.certSha256 ?: return base
         val key = "${System.identityHashCode(base)}|$pin|${e.host}"
         return pinnedClients.getOrPut(key) { PinnedTls.client(base, pin, e.host) }
     }
+
+    /** Why there is nothing to try: the PC is only reachable over Tailscale and its VPN is off. */
+    private fun noPath(endpoints: List<Endpoint>) =
+        IOException(if (endpoints.any { it.transport == Endpoint.TAILSCALE }) "Tailscale: VPN is off" else "no endpoints")
 
     /**
      * Tries each QR path until one answers; returns the pairing result and the path that worked.
@@ -134,7 +143,8 @@ class UsageApi(
                     throw PairException(errorCode(text), it.code)
                 }
             }
-            throw IOException(failures.joinToString("\n").ifBlank { "no endpoints" })
+            if (failures.isEmpty()) throw noPath(offer.endpoints)
+            throw IOException(failures.joinToString("\n"))
         }
 
     /**
@@ -162,7 +172,7 @@ class UsageApi(
 
     /** `DELETE /api/v1/pair` on the first path that answers. */
     private suspend fun unpair(pc: PcEntry): UnpairOutcome = withContext(Dispatchers.IO) {
-        var last: Exception = IOException("no endpoints")
+        var last: Exception = noPath(pc.endpoints)
         for (e in pc.orderedEndpoints(networks())) {
             val req = Request.Builder().url(e.url("/api/v1/pair")).delete()
                 .header("Authorization", "Bearer ${pc.token}").build()
@@ -180,7 +190,7 @@ class UsageApi(
     }
 
     private suspend fun pushCall(pc: PcEntry, builder: Request.Builder): PushSubscriptionResponse = withContext(Dispatchers.IO) {
-        var last: Exception = IOException("no endpoints")
+        var last: Exception = noPath(pc.endpoints)
         for (e in pc.orderedEndpoints(networks())) {
             val req = builder.url(e.url("/api/v1/push")).header("Authorization", "Bearer ${pc.token}").build()
             val res = try {
@@ -230,7 +240,7 @@ class UsageApi(
         while (true) {
             latest()?.let { current = it }
             emit(LiveState.Connecting)
-            var failure: Throwable? = null
+            var failure: Throwable = noPath(current.endpoints)
             for (e in current.orderedEndpoints(networks())) {
                 try {
                     var first = true
@@ -261,7 +271,7 @@ class UsageApi(
                 break // got frames from this path, then lost it → back off and re-pick
             }
             val wait = BACKOFF_SECONDS[minOf(attempt++, BACKOFF_SECONDS.lastIndex)]
-            emit(LiveState.Retrying(failure?.message ?: "failed", wait))
+            emit(LiveState.Retrying(failure.message ?: "failed", wait))
             delay(wait * 1000L)
         }
     }.flowOn(Dispatchers.IO)
@@ -307,6 +317,10 @@ class UsageApi(
         private const val CLOSE_REVOKED = 1008
 
         val defaultClient: OkHttpClient = OkHttpClient.Builder()
+            // Only ever talks to the user's own PCs. A proxy set by the current Wi-Fi would see the bearer token of the
+            // plain-HTTP Tailscale path, and the PC never redirects.
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
             .connectTimeout(5, TimeUnit.SECONDS)
             // The PC sends a frame at least every 60 s (heartbeat) and pings every 15 s; 90 s of silence = dead.
             .readTimeout(90, TimeUnit.SECONDS)

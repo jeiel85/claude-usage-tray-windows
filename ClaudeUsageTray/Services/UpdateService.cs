@@ -234,6 +234,8 @@ public class UpdateService
 
             var tag = rel.TryGetProperty("tag_name", out var tagEl) ? tagEl.GetString() ?? "" : "";
             if (!Version.TryParse(tag.TrimStart('v'), out var ver)) continue;
+            // 서명은 x.y.z 에만 묶인다(UpdateSignature.Message). v1.2.3.4 를 받으면 이미 서명된 1.2.3 을 "새 버전" 으로 끝없이 다시 설치시킬 수 있다.
+            if (ver.Build < 0 || ver.Revision >= 0) continue;
             if (ver <= current) continue;
 
             string? exe = null, sig = null;

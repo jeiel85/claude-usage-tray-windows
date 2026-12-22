@@ -3,6 +3,36 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.81.2] - 2026-12-22
+
+<!-- ko -->
+보안을 강화한 버전입니다. 낯선 네트워크에서 연결 정보가 새거나, 이 앱을 거쳐 PC 에 접근하는 길을 더 좁혔습니다. 업데이트를 권합니다 (#386).
+
+### 보안
+- **PC 동기화·휴대폰 연결의 토큰 보호**: Tailscale 이 꺼져 있거나 상대가 내 Tailscale 네트워크에 없으면 연결 토큰이 지금 붙은 Wi-Fi 로 암호화되지 않은 채 나갈 수 있었습니다. 이제 Tailscale 로만 나가고, 아니면 연결하지 않습니다. 네트워크가 정한 프록시도 쓰지 않습니다.
+- PC 동기화 코드로 연결할 때 답한 PC 가 코드의 PC 인지 확인하고, 연결을 해제한 PC 가 보내는 값은 바로 버립니다.
+- 앱 안의 로그인 창(Claude Console·OpenCode)에서 파일 다운로드·다른 프로그램 실행·위치 등 권한 요청·https 가 아닌 페이지를 막습니다.
+- 알려진 취약점(GHSA-2m69-gcr7-jv3q)이 있는 SQLite 구성 요소를 새 버전으로 바꿨습니다.
+- 자동 업데이트는 정확히 x.y.z 형식의 버전만 받고, 푸시 알림 주소 검사는 IPv6 안에 숨긴 사설 주소도 거릅니다.
+
+### 문서
+- 설치 폴더는 본인만 쓸 수 있는 곳이어야 한다는 안내와 확인 방법을 README 에 넣었습니다.
+<!-- /ko -->
+
+<!-- en -->
+A security release: it narrows the ways a hostile network could capture connection details or reach your PC through this app. Updating is recommended (#386).
+
+### Security
+- **Connection tokens for PC sync and the phone app**: when Tailscale was off, or the other PC was not in your tailnet, the token could leave unencrypted over whatever Wi-Fi you were on. These connections now go out over Tailscale only, or not at all, and never through a proxy chosen by the network.
+- Joining with a PC sync code now checks that the PC that answers is the one in the code, and data from a PC you have unlinked is dropped right away.
+- The in-app sign-in windows (Claude Console, OpenCode) block downloads, launching other programs, permission requests such as location, and pages that are not https.
+- Updated the bundled SQLite component, which had a known vulnerability (GHSA-2m69-gcr7-jv3q).
+- Automatic updates accept only exact x.y.z versions, and the push address check also catches private addresses hidden inside IPv6.
+
+### Documentation
+- The README now explains that the install folder should be writable only by you, and how to check.
+<!-- /en -->
+
 ## [1.81.1] - 2026-12-22
 
 <!-- ko -->

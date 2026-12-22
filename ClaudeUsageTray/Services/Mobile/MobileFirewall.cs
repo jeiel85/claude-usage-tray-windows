@@ -135,6 +135,8 @@ public static class MobileFirewall
         return Path.GetFileName(relativePath);
     }
 
+    // 여기에 $env:PSModulePath 를 Windows 폴더로 고정하는 앞머리를 넣지 않는다 — AhnLab V3 가 powershell.exe 실행 자체를 막아
+    // (액세스 거부) 규칙 추가 버튼이 실패한다(#386, 2026-12-22 실측). 막으려던 가짜 모듈은 이미 이 사용자로 실행되는 악성 코드가 있어야 한다.
     private static async Task<InstallResult> RunElevatedAsync(string script)
     {
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference='Stop';" + script));

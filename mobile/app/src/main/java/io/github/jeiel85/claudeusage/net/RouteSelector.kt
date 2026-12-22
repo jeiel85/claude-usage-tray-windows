@@ -17,16 +17,18 @@ data class LocalNetworks(val subnets: List<Subnet>, val tailnetUp: Boolean)
  *
  * 1. LAN address inside a subnet the phone is on — same Wi-Fi, fastest.
  * 2. Tailscale while the phone's Tailscale VPN is up — the only path from outside (#379).
- * 3. The rest (Tailscale with the VPN apparently down, LAN on another subnet, loopback) as a last try.
+ * 3. The rest (LAN on another subnet, loopback) as a last try.
  *
- * Every endpoint stays in the list: detection is a hint, not a filter (a wrong guess only costs one
- * timeout). Within a rank the path that worked last goes first, then the PC's own order. With no
- * network facts the order is LAN → Tailscale.
+ * Tailscale is dropped while its VPN is not up (docs/DECISIONS.md D-5): that path is plain HTTP inside
+ * WireGuard, so without the VPN the bearer token would cross whatever Wi-Fi the phone is on. For the
+ * other paths detection is only a hint (LAN is pinned TLS; a wrong guess costs one timeout). Within a
+ * rank the path that worked last goes first, then the PC's own order.
  */
 object RouteSelector {
 
     fun order(endpoints: List<Endpoint>, net: LocalNetworks?, lastGoodKey: String?): List<Endpoint> =
         endpoints.withIndex()
+            .filter { it.value.transport != Endpoint.TAILSCALE || net?.tailnetUp == true }
             .sortedWith(
                 compareBy<IndexedValue<Endpoint>> { rank(it.value, net) }
                     .thenBy { if (it.value.key == lastGoodKey) 0 else 1 }
@@ -38,13 +40,12 @@ object RouteSelector {
         if (net == null) {
             return when (e.transport) {
                 Endpoint.LAN -> 0
-                Endpoint.TAILSCALE -> 1
                 else -> 5
             }
         }
         return when (e.transport) {
             Endpoint.LAN -> if (ipv4(e.host)?.let { ip -> net.subnets.any { it.contains(ip) } } == true) 0 else 4
-            Endpoint.TAILSCALE -> if (net.tailnetUp) 1 else 3
+            Endpoint.TAILSCALE -> 1
             else -> 5
         }
     }

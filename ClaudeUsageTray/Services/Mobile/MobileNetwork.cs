@@ -70,6 +70,13 @@ public static class MobileNetwork
             if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast || address.IsIPv6UniqueLocal)
                 return false;
             var b = address.GetAddressBytes();
+            // IPv4 를 품은 IPv6 는 안의 IPv4 로 판단한다 — 64:ff9b::7f00:1(NAT64)·2002:c0a8:1::(6to4)로 사설망을 가리키지 못하게.
+            // NAT64 는 IPv6 전용망(휴대폰 테더링 등)에서 정상 주소도 이 모양이라 통째로 막지 않는다.
+            if (b.AsSpan(0, 12).SequenceEqual(Nat64Prefix)) return IsPublicAddress(new IPAddress(b.AsSpan(12, 4)));
+            if (b[0] == 0x20 && b[1] == 0x02) return IsPublicAddress(new IPAddress(b.AsSpan(2, 4)));
+            if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B) return false; // 64:ff9b:1::/48 (로컬 NAT64)
+            if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) return false;       // 2001::/32 (Teredo)
+            if (b.AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0) return false;                // ::/96 (옛 IPv4 호환 주소)
             if ((b[0] & 0xFE) == 0xFC) return false;                  // fc00::/7 (ULA)
             if (b[0] == 0xFE && (b[1] & 0xC0) == 0x80) return false;  // fe80::/10 (link-local)
             if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8) return false; // 2001:db8::/32
@@ -78,6 +85,9 @@ public static class MobileNetwork
 
         return false;
     }
+
+    /// <summary>64:ff9b::/96 — 공인 NAT64 접두어(RFC 6052).</summary>
+    private static ReadOnlySpan<byte> Nat64Prefix => [0x00, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0];
 
     /// <summary>
     /// Tailscale 가상 어댑터 여부(#340). 통신사 CGNAT(모바일 테더링·Starlink·일부 ISP)도 100.64.0.0/10 을 쓰므로
