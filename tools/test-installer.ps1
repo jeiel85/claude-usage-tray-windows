@@ -57,6 +57,7 @@ function StartApp {
     Set-ItemProperty $uninstallKey DisplayVersion '0.0.1'
     $p = Start-Process $installed -PassThru
     Check '앱이 켜지고 앱 목록의 버전을 맞춤' (WaitFor { (ListedVersion) -eq $Version })
+    Check '앱이 설정 파일을 만듦' (WaitFor { Test-Path $settings })
     Check '앱이 계속 떠 있음' (-not $p.HasExited)
     $p
 }
@@ -99,7 +100,6 @@ try {
     finally { Remove-Item Env:DOTNET_ROOT }
 
     Step '업데이트로 exe 가 바뀐 뒤 제거'
-    Check '앱이 설정 파일을 만듦' (Test-Path $settings)
     [IO.File]::WriteAllText("$installed.bak", 'old')
     [IO.File]::WriteAllBytes($installed, [IO.File]::ReadAllBytes($Exe) + [byte[]](0))
     Uninstall
