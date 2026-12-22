@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using ClaudeUsageTray.Services;
 using Xunit;
 
@@ -15,8 +17,8 @@ namespace ClaudeUsageTray.Tests.Services;
 public class UpdateSwapScriptTests : IDisposable
 {
     private readonly string _dir;
-    private readonly string _oldExe;
-    private readonly string _newExe;
+    private string _oldExe;
+    private string _newExe;
     private readonly string _log;
     private readonly string _ps1;
 
@@ -64,6 +66,31 @@ public class UpdateSwapScriptTests : IDisposable
         Assert.Equal("NEW", File.ReadAllText(_oldExe));
         Assert.False(File.Exists(_oldExe + ".bak"), "성공 시 백업은 남기지 않는다.");
         Assert.Contains("Move successful.", ReadLog());
+    }
+
+    // 받은 폴더의 느슨한 권한이 설치된 exe 로 따라오면 안 된다 — 같은 드라이브에서 옮기면 따라온다(#388).
+    [Fact]
+    public void Swap_GivesTheExecutableThePermissionsOfItsOwnFolder()
+    {
+        var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+        var download = Directory.CreateDirectory(Path.Combine(_dir, "download"));
+        var acl = download.GetAccessControl();
+        acl.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        download.SetAccessControl(acl);
+        var install = PrivateFolder.Ensure("install", _dir);
+        _oldExe = Path.Combine(install, "SwapTestApp.exe");
+        _newExe = Path.Combine(download.FullName, "SwapTestApp_new.exe");
+        File.WriteAllText(_oldExe, "OLD");
+        File.WriteAllText(_newExe, "NEW");
+
+        RunScript();
+
+        Assert.Equal("NEW", File.ReadAllText(_oldExe));
+        Assert.DoesNotContain(new FileInfo(_oldExe).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>(), r => r.IdentityReference.Equals(everyone));
+        Assert.Equal(_oldExe, Assert.Single(Directory.GetFiles(install)));
+        Assert.Empty(Directory.GetFiles(download.FullName));
     }
 
     // 핵심 회귀: 교체가 실패해도 원본이 사라지면 안 된다.

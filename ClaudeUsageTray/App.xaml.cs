@@ -53,6 +53,8 @@ public partial class App : Application
         base.OnStartup(e);
         if (!_startsTrayApp) return;
 
+        // SQLite·WebView2 의 네이티브 DLL 을 본인 전용 폴더에서 불러온다 — 둘을 쓰는 어떤 코드보다 먼저.
+        NativeLibraries.Load();
         // SQLitePCLRaw 네이티브 라이브러리 초기화 (OpenCode DB 접근 전 필수)
         SQLitePCL.Batteries.Init();
 
@@ -97,6 +99,7 @@ public partial class App : Application
         var antigravityMonitor = new AntigravityUsageMonitor();
         var notifier = new NotificationService(() => _trayIcon);
         var updater = new UpdateService();
+        _ = Task.Run(UpdateService.RestoreExecutableAccess);
         var history = new HistoryService();
         var usageSync = new UsageSyncService();
 
