@@ -245,6 +245,9 @@ public class NotificationSettings
     // 적용이 반영되면(현재 버전 >= 기록 버전) 시작 시 자동으로 비워진다.
     public string AutoUpdateAttemptedVersion { get; set; } = "";
 
+    // 방화벽 규칙이 옛 위치를 가리키는지 확인을 마친 설치 exe 경로(#390) — 같은 위치에서는 다시 알리지 않는다.
+    public string FirewallCheckedExe { get; set; } = "";
+
     // 403 + "currently not allowed" (조직 OAuth API 미활성) 첫 감지 시각 (UTC).
     // null = 현재 미감지 / 정상. 값이 있고 24h 이상 경과하면 안내문이 에스컬레이션 톤으로 전환된다.
     public DateTime? OAuthNotAllowedFirstSeenUtc { get; set; }

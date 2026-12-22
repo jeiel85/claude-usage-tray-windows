@@ -125,6 +125,9 @@ public class NotificationService
             key: dedupeKey is null ? null : NtfyEventKey.ForExact("weather", dedupeKey));
     }
 
+    /// <summary>이 PC 에만 보이는 안내(설치 위치가 바뀐 뒤의 방화벽 규칙 등) — 휴대폰으로 보내지 않는다.</summary>
+    public void ShowLocalNotice(string title, string body) => ShowBalloon(title, body);
+
     private void ShowBalloon(string title, string body)
     {
         try

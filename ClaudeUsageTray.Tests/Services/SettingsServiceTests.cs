@@ -34,6 +34,22 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Save_CreatesTheMissingFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"cut-settings-{Guid.NewGuid():N}");
+        try
+        {
+            var service = new SettingsService(Path.Combine(root, ".claude", "claude-usage-tray.json"));
+            service.Save(new NotificationSettings { PollingIntervalMinutes = 7 });
+            Assert.Equal(7, service.Load().PollingIntervalMinutes);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Load_WithoutAFile_ReturnsDefaultsAndCreatesNothing()
     {
         var settings = new SettingsService(_path).Load();

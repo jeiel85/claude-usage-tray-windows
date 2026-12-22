@@ -188,6 +188,8 @@ public partial class SettingsWindow : Window, IDisposable
         ChkRateLimit.Content                = Loc.NotifyRateLimit;
         ChkQuotaReset.Content               = Loc.NotifyQuotaReset;
         ChkStartWithWindows.Content         = Loc.StartWithWindows;
+        LblPortable.Text                    = Loc.PortableNotice;
+        BtnGetInstaller.Content             = Loc.GetInstaller;
         BtnTestNotification.Content         = Loc.TestNotification;
         LblTestNotificationHint.Text        = Loc.TestNotificationHint;
         LblThresholds.Text                  = Loc.ThresholdsLabel;
@@ -381,6 +383,7 @@ public partial class SettingsWindow : Window, IDisposable
         TxtNtfyTopic.Text               = _vm.NtfyTopic;
         ChkNtfySendFromThisPc.IsChecked = _vm.NtfySendFromThisPc;
         ChkStartWithWindows.IsChecked   = IsStartupEnabled();
+        PanelPortable.Visibility         = InstalledApp.IsInstalled() ? Visibility.Collapsed : Visibility.Visible;
         ChkUsageSyncEnabled.IsChecked    = _vm.UsageSyncEnabled;
         TxtUsageSyncFolder.Text          = _vm.UsageSyncFolderPath;
         UpdateUsageSyncStatusLabel();
@@ -1028,6 +1031,10 @@ public partial class SettingsWindow : Window, IDisposable
         _vm.StartWithWindows = enable;
         _vm.SaveSettingsCommand.Execute(null);
     }
+
+    // 앱이 설치 파일을 직접 받아 실행하지 않는다 — 업데이트 서명으로 확인할 수 없는 실행 경로를 만들지 않기 위해서다(D-7).
+    private void BtnGetInstaller_Click(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo(UpdateService.ReleasePage) { UseShellExecute = true });
 
     private void BtnNtfyDownload_Click(object sender, RoutedEventArgs e)
     {

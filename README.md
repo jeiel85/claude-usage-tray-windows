@@ -14,32 +14,33 @@ Windows 시스템 트레이에서 Claude, Codex(ChatGPT), OpenCode, Antigravity 
 
 ![Claude Usage Tray 스크린샷](docs/screenshot.png)
 
-## 다운로드 (바로 실행)
+## 다운로드
 
-> **[최신 릴리즈 다운로드 →](https://github.com/jeiel85/claude-usage-tray-windows/releases/latest)**
+> **[설치 파일 받기 →](https://github.com/jeiel85/claude-usage-tray-windows/releases/latest/download/ClaudeUsageTray-Setup.exe)**
 
-| 파일 | 크기 | 설명 |
-|------|------|------|
-| `ClaudeUsageTray.exe` | 약 32 MB | Framework-dependent 단일 실행 파일 — [.NET 9.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0/runtime) 필요 |
+1. `ClaudeUsageTray-Setup.exe` 를 받아 실행합니다. 코드 서명 인증서가 없는 개인 프로젝트라 SmartScreen 경고가 뜨면 **추가 정보 → 실행**을 누릅니다.
+2. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\ClaudeUsageTray` 에 설치됩니다. Windows 시작 시 자동 실행은 설치할 때 고를 수 있습니다.
+3. 작업 표시줄 오른쪽의 트레이 아이콘을 눌러 사용량을 확인합니다.
 
-**실행 방법:**
-1. 위 링크에서 `ClaudeUsageTray.exe` 다운로드
-2. 실행 (Windows Defender 경고 → **추가 정보 → 실행**)
-3. 시스템 트레이 아이콘 클릭으로 사용량 확인
+그 뒤로는 앱이 스스로 업데이트합니다. 새 버전마다 설치 파일을 다시 받을 필요가 없습니다.
 
 ## 요구 사항
 
-- Windows 10 이상
+- Windows 10(1809) 이상, 64비트
+- [**.NET Desktop Runtime 10**](https://dotnet.microsoft.com/download/dotnet/10.0/runtime) (x64) — 없으면 앱이 켜지지 않으며, 설치 파일이 알려 줍니다. .NET 9 가 이미 있으면 그대로 실행되지만 9 는 2026-11-10 에 지원이 끝났습니다.
 - [Claude Code](https://claude.ai/code) 설치 및 로그인 상태
-- [**.NET 9.0 Desktop Runtime**](https://dotnet.microsoft.com/download/dotnet/9.0/runtime) — 미설치 시 앱이 실행되지 않음
 
-### 설치 위치
+### exe 만 받아 쓰고 있었다면
 
-앱은 로그인할 때 자동으로 실행되고 스스로 업데이트하므로, **본인만 쓸 수 있는 폴더**에 두세요(예: `%LOCALAPPDATA%\Programs\ClaudeUsageTray`). `D:\` 바로 아래에 만든 폴더는 기본적으로 이 PC 의 모든 계정이 파일을 바꿀 수 있어, 다른 계정이 exe 를 바꿔치기하면 내 권한으로 실행됩니다. 아래 명령 결과에 `Authenticated Users` 나 `Users` 가 `(M)`·`(F)`·`(W)` 로 보이면 옮기는 것이 좋습니다.
+- 앱을 종료(트레이 아이콘 우클릭 → **Quit**)하고 설치 파일을 실행하세요. 설정과 사용 기록은 그대로 이어지고, 자동 실행도 새 위치로 바뀝니다. 옛 파일은 자동 실행을 쓰고 있었으면 설치 끝에 지울지 묻고, 아니면 직접 지우면 됩니다.
+- 휴대폰을 연결해 쓰고 있었다면 방화벽 규칙이 옛 위치를 가리킵니다. 설정 → **연결** → 휴대폰 연결 창에서 규칙을 다시 추가하세요(관리자 승인 필요).
+- 옮기지 않아도 업데이트는 계속 받습니다. 다만 `D:\` 바로 아래에 만든 폴더처럼 이 PC 의 다른 계정이 쓸 수 있는 곳에 두면, 그 계정이 exe 를 바꿔치기해 내 권한으로 실행시킬 수 있습니다.
 
-```powershell
-icacls "<설치 폴더>"
-```
+### 제거
+
+Windows 설정 → 앱 → 설치된 앱에서 **Claude Usage Tray** 를 제거합니다. 설정(`~/.claude/claude-usage-tray.json`)과 기록(`%APPDATA%\ClaudeUsageTray`)은 남으니, 필요 없으면 직접 지우세요.
+
+> 릴리스의 `ClaudeUsageTray.exe` 와 `.sig` 는 앱이 자동 업데이트에 쓰는 파일입니다.
 
 ## 공개 링크
 
@@ -49,6 +50,7 @@ icacls "<설치 폴더>"
 
 ## 이슈
 
+- `기능` 설치 파일로 배포하고 포터블 안내를 바꾸기 (#390, 2026-12-22): 지금은 exe 하나를 아무 폴더에나 두고 써서, 다른 계정도 쓸 수 있는 폴더에 두면 exe 가 바뀔 수 있고, .NET 런타임이 없으면 왜 안 켜지는지 알기 어렵고, 앱 목록에서 제거할 수 없다. .NET 9 지원도 2026-11-10 에 끝났다. 목표: Inno Setup 설치 파일(관리자 권한 없이 `%LOCALAPPDATA%\Programs\ClaudeUsageTray`, 자동 시작 선택, 런타임 확인, 옛 포터블의 자동 시작 이전, 앱 목록에서 제거)을 릴리스에 넣고, 업데이트는 지금처럼 서명을 확인한 exe 교체만 쓴다. `ClaudeUsageTray.exe` 자산은 업데이트용으로 유지한다(`docs/DECISIONS.md` D-7).
 - `개선` 보안 — 앱이 실행하는 파일을 `%TEMP%` 대신 본인 전용 폴더에 두기 (#388, 2026-12-22): 네이티브 DLL(SQLite·WebView2 로더)은 `%TEMP%\.net` 에 풀려 내용 확인 없이 불려 오고, 업데이트 exe·교체 스크립트도 `%TEMP%` 를 거친다. 코드 샌드박스 등이 `%TEMP%` 에 다른 계정의 수정 권한을 주는 PC 에서는 그 계정이 파일을 바꿔치기해 내 권한으로 실행시킬 수 있다. 목표: 실행하는 파일은 본인 전용 폴더에만 두고, 이미 느슨한 권한이 붙은 exe 는 새 버전이 스스로 고친다(`docs/DECISIONS.md` D-6).
 - `개선` 보안 점검 2차 — 밖으로 나가는 연결·로그인 창·업데이트 강화 (#386, 2026-12-22): PC 동기화·휴대폰의 Tailscale 경로는 평문 HTTP 인데 Tailscale 이 꺼져 있거나 주소가 tailnet 에 없으면 연결 토큰이 지금 붙은 Wi-Fi 로 나갈 수 있고, 로그인용 WebView2·SQLite 번들·업데이트 태그 해석·푸시 목적지 검사에도 좁힐 곳이 남아 있다. 목표: 원격 접근·원격 코드 실행으로 이어질 수 있는 길을 막고 각각 회귀 테스트를 둔다(`docs/DECISIONS.md` D-5).
 - `개선` 하드닝 이슈 대응 7차 — Claude 쿨다운·끝난 창·Console 비용 창·옛 터널 설정 정리·아이콘 재현 (#384 #381 #377 #375, 2026-12-22): Claude API 가 429·403 을 한 번 주면 그 뒤 조회가 성공해도 쿨다운이 매번 다시 걸려(403 이면 90분) 앱을 다시 켤 때까지 드물게만 갱신된다. 결제 실패로 받은 403 도 고정 90분을 쉰다. 창이 끝나 0% 인데 "추가 사용 소진" 이 남을 수 있고, 끝난 창 판정이 여러 곳에 따로 있다. Console 비용 창은 다음 페이지를 읽지 않고, 요청 형식이 바뀌면 "HTTP 401" 로만 보이며, 다중 모니터에서 옆 화면에 걸친다. 없앤 Cloudflare 키(터널 토큰)가 다음 저장까지 파일에 남고, 그 경로만 있던 휴대폰은 이유를 알 수 없다. 아이콘 생성 방법이 저장소에 없다. 목표: 성공하면 쿨다운을 풀고, "currently not allowed" 는 5·10·20·30분으로 늘리며, 막힘·해제를 진단 로그에 남긴다. 끝난 창 판정을 한 함수로 모으고 알림 비교를 표시와 분리한다. 비용은 모든 페이지를 합치고 형식 변화를 따로 안내하며 창은 팝업의 모니터 안에 둔다. 옛 키는 읽을 때 파일·`.bak` 에서 지우고, 휴대폰은 다시 연결하라고 안내한다. 예약 전송 값·경로 갱신·아이콘 일치를 테스트로 고정하고 `tools/make-icons.py` 를 둔다.
@@ -249,7 +251,7 @@ icacls "<설치 폴더>"
 
 **편의 기능**
 - **다국어 지원**: 한국어, 영어, 일본어, 중국어 완벽 지원 (설정 창에서 즉시 변경 가능)
-- **무설치 단일 파일**: 별도의 설치 과정 없이 `exe` 파일 하나로 실행 (.NET 9.0 Desktop Runtime 필요)
+- **간단한 설치**: 관리자 권한 없이 설치하고 Windows 앱 목록에서 제거 (.NET Desktop Runtime 필요)
 - **자동 업데이트**: 새 버전 출시 시 팝업 알림 및 원클릭 업데이트
 
 ---
@@ -289,7 +291,7 @@ icacls "<설치 폴더>"
 
 ### 바로 실행 (권장)
 
-[Releases 페이지](https://github.com/jeiel85/claude-usage-tray-windows/releases)에서 최신 `ClaudeUsageTray.exe` 다운로드 후 실행하세요.
+[Releases 페이지](https://github.com/jeiel85/claude-usage-tray-windows/releases)에서 최신 `ClaudeUsageTray-Setup.exe` 를 받아 실행하세요.
 
 ### 소스에서 빌드
 

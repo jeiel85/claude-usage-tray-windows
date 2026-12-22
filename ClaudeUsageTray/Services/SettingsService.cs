@@ -171,6 +171,8 @@ public class SettingsService
         try
         {
             var json = JsonSerializer.Serialize(settings, JsonOpts);
+            // Claude Code 를 쓰지 않는 PC 에는 ~/.claude 가 없다 — 만들지 않으면 설정이 조용히 저장되지 않는다(#390).
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_settingsPath))!);
             using (var stream = new FileStream(TempPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
             using (var writer = new StreamWriter(stream))
             {
