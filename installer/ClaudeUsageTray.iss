@@ -108,6 +108,7 @@ procedure RestoreTemp;
 begin
   if GetEnv('CUT_TMP') <> '' then SetEnvironmentVariable('TMP', GetEnv('CUT_TMP'));
   if GetEnv('CUT_TEMP') <> '' then SetEnvironmentVariable('TEMP', GetEnv('CUT_TEMP'));
+  Log('install: temp for the app is ' + GetEnv('TMP'));
 end;
 
 { 앱 목록의 제거도 실행기를 거치게 한다. }

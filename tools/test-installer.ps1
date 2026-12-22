@@ -84,6 +84,7 @@ try {
 
     $engine = [regex]::Match((Get-Content -Raw "$work\fresh.log"), 'Created (?:protected )?temporary directory: (.+?)\r?\n').Groups[1].Value
     Check "설치 엔진이 본인 전용 폴더에서 돎($engine)" ($engine -like "$private\*")
+    Check '설치 끝에 켜는 앱은 원래 TMP 를 씀' ((Get-Content -Raw "$work\fresh.log").Contains("temp for the app is $env:TMP"))
     $acl = Get-Acl $private
     $who = $acl.Access | ForEach-Object { "$($_.IdentityReference)" } | Sort-Object -Unique
     Check "그 폴더는 상속을 끊고 본인·관리자·SYSTEM 만 씀($($who -join ', '))" ($acl.AreAccessRulesProtected -and
