@@ -74,7 +74,7 @@ public sealed partial class QuotaGaugeRow : ObservableObject
         var rows = new List<QuotaGaugeRow>();
         foreach (var window in windows)
         {
-            if (window.ResetAt is { } reset && reset <= now) continue;
+            if (UsageCalculator.IsWindowEnded(window.ResetAt, now)) continue;
 
             var row = new QuotaGaugeRow
             {

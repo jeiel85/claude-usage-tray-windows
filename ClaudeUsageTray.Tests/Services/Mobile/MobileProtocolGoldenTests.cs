@@ -83,6 +83,23 @@ public class MobileProtocolGoldenTests
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1794625500), read.ExpiresAt);
     }
 
+    // #381: 없앤 전송의 값·약자를 새 경로가 가져가면, 옛 PC 가 거기 적어 보내는 주소로 접속하게 된다.
+    [Fact]
+    public void ReservedTransportsAreNeverReused()
+    {
+        Assert.Equal("c", MobileTransport.Reserved["cloudflare"]);
+        var current = typeof(MobileTransport).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+        Assert.Contains(MobileTransport.Tailscale, current);
+        foreach (var (transport, code) in MobileTransport.Reserved)
+        {
+            Assert.DoesNotContain(transport, current);
+            Assert.DoesNotContain(CompactOffer.Transports, t => t.Transport == transport || t.Code == code);
+            string[] hosts = ["192.168.0.2", "100.64.0.1", "pc.tail1234.ts.net", "127.0.0.1", "a.trycloudflare.com"];
+            Assert.All(hosts, host => Assert.False(
+                PeerSyncClient.IsValidEndpoint(new MobileEndpoint(transport, host, 443, true, new string('a', 64)))));
+        }
+    }
+
     [Fact]
     public void OfferThatCompactCannotCarryStaysV1()
     {

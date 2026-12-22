@@ -4,6 +4,13 @@ namespace ClaudeUsageTray.Services;
 
 public static class UsageCalculator
 {
+    /// <summary>
+    /// 리셋 시각이 지난(끝난) 창인가 — 끝난 창의 사용률은 지금 창을 설명하지 않는다. 리셋 시각을 모르면 끝났다고 단정하지 않는다.
+    /// Claude·Codex·추가 한도·캐시·동기화 폴백이 모두 이 판정 하나를 쓴다(#375): 경로마다 따로 적어 두면 하나만 빠져도
+    /// 끝난 창의 % 가 남는다(#372).
+    /// </summary>
+    public static bool IsWindowEnded(DateTimeOffset? resetAt, DateTimeOffset now) => resetAt is { } reset && reset <= now;
+
     public static string CalcDepletionLabel(UsageWindow w, DateTimeOffset now)
     {
         if (w.ResetsAtParsed is null || w.UsagePercent <= 0.02 || w.UsagePercent >= 1.0) return "";

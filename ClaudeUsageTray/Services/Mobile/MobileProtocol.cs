@@ -55,8 +55,12 @@ public static class MobileTransport
     /// <summary>127.0.0.1 — 개발·에뮬레이터(adb reverse) 전용.</summary>
     public const string Loopback = "loopback";
 
-    // "cloudflare"(QR 약자 "c")는 Cloudflare Tunnel 경로(#225)가 쓰던 값이다. #379 에서 경로를 없앴고, 옛 PC·휴대폰이 아직
-    // 보낼 수 있으므로 다른 뜻으로 다시 쓰지 않는다 — 지금은 모르는 전송으로 건너뛴다.
+    /// <summary>
+    /// 없앤 경로가 쓰던 값과 압축 오퍼 약자. "cloudflare"("c")는 Cloudflare Tunnel 경로(#225, #379 에서 삭제)다. 옛 PC·휴대폰이
+    /// 아직 보낼 수 있으므로 다른 뜻으로 다시 쓰지 않는다 — 지금은 모르는 전송으로 건너뛴다. 새 전송이 이 값을 쓰면 테스트가 실패한다(#381).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> Reserved =
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["cloudflare"] = "c" };
 }
 
 /// <summary>이 PC 로 가는 길 하나. LAN 은 <c>CertSha256</c>(DER 의 SHA-256, 소문자 hex)이 있어야 한다.</summary>

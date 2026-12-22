@@ -24,6 +24,9 @@ public class SettingsService
 
     private readonly string _settingsPath;
 
+    /// <summary>없앤 터널 키를 파일에서 지우는 일(#381)을 이 인스턴스가 이미 해 보았는가 — 저장이 실패하는 PC 에서 읽을 때마다 되풀이하지 않게.</summary>
+    private bool _removedKeysPurged;
+
     /// <param name="settingsPath">설정 파일 경로. null 이면 ~/.claude/claude-usage-tray.json (테스트용 주입점).</param>
     public SettingsService(string? settingsPath = null)
     {
@@ -60,16 +63,30 @@ public class SettingsService
 
     private NotificationSettings LoadLocked()
     {
-        var settings = LoadFromDisk();
+        var settings = LoadFromDisk(out var fromMainFile);
         // 예전 파일은 다음 저장 때 새 형식으로 기록된다. 그 전까지는 읽을 때마다 같은 결과로 옮긴다.
         settings.MigrateLegacyProviders();
-        settings.MigrateRemovedCloudflare();
+        var hadRemovedKeys = settings.MigrateRemovedCloudflare();
+        // .bak 에서 읽은 값은 저장하지 않는다 — 잠시 못 읽었을 뿐인 원래 파일을 옛 값으로 덮어쓰게 된다.
+        if (fromMainFile && !_removedKeysPurged) PurgeRemovedKeys(settings, hadRemovedKeys);
         return settings;
     }
 
-    private NotificationSettings LoadFromDisk()
+    /// <summary>
+    /// 없앤 Cloudflare 키(암호화된 터널 토큰 포함)를 파일과 직전본(.bak)에서 바로 지운다(#381). 다음 저장을 기다리면 설정을 바꾸지 않는
+    /// PC 에는 쓰지 않는 토큰이 계속 남는다. 저장은 직전 파일을 .bak 으로 남기므로, .bak 에도 그 키가 있으면 한 번 더 저장한다.
+    /// </summary>
+    private void PurgeRemovedKeys(NotificationSettings settings, bool hadRemovedKeys)
+    {
+        _removedKeysPurged = true;
+        if (hadRemovedKeys) SaveLocked(settings);
+        if (TryRead(BackupPath) is (ReadOutcome.Ok, { } backup) && backup.MigrateRemovedCloudflare()) SaveLocked(settings);
+    }
+
+    private NotificationSettings LoadFromDisk(out bool fromMainFile)
     {
         var (outcome, settings) = ReadWithRetry(_settingsPath);
+        fromMainFile = outcome == ReadOutcome.Ok;
         switch (outcome)
         {
             case ReadOutcome.Ok:

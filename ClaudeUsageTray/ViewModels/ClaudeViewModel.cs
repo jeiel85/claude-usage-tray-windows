@@ -56,7 +56,7 @@ public partial class ClaudeViewModel : ObservableObject
     /// <summary>매초 호출 — 리셋이 지난 창은 다음 조회를 기다리지 않고 바로 뺀다(리셋 전 사용률이 남아 보이지 않게).</summary>
     internal void UpdateModelLimitTimeProgress(DateTimeOffset now, bool showAbsoluteResetTime)
     {
-        if (ModelLimits.Any(row => row.ResetAt is { } reset && reset <= now))
+        if (ModelLimits.Any(row => UsageCalculator.IsWindowEnded(row.ResetAt, now)))
         {
             RebuildModelLimits(now, showAbsoluteResetTime);
             return;

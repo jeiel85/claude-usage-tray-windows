@@ -44,6 +44,7 @@
     <string name="pc_outdated_cards">PC app v%1$s is out of date — update it to %2$s or later on that PC so the same Antigravity account shows as one card instead of one per PC</string>
     <string name="auth_failed_note">%1$s: the key was rejected — enter it again in that PC\'s settings</string>
     <string name="pc_offline">Not connected</string>
+    <string name="pc_no_path">No way to reach this PC is left: the Cloudflare Tunnel path was removed. Update the PC app to 1.80.0 or later, then pair again over the same Wi-Fi or Tailscale.</string>
     <string name="pc_last_received">last update %1$s</string>
     <string name="pc_providers">%1$d services</string>
     <string name="remove_pc">Remove</string>

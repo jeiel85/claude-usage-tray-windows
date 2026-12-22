@@ -827,7 +827,50 @@ public class MainViewModelIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// 403 permission_error 뒤 앱은 90분 동안 묻지 않는다. 주기 새로고침은 그대로 쉬지만, 사용자가 누른 새로고침은 결제·설정을
+    /// 창이 끝나면 게이지 0% 와 함께 "추가 사용 소진" 표시도 내린다(#375) — API 가 막혀 있으면 다음 성공까지 0% 옆에 남았다.
+    /// 추가 사용량 알림 비교는 그대로 살아 있어야 한다: 끝난 창의 마지막 값은 다음 성공 조회 때 견준다.
+    /// </summary>
+    [Fact]
+    public async Task EndedClaudeWindow_LeavesExtraOnlyMode_ButKeepsTheExtraAlertCheck()
+    {
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                var now = DateTimeOffset.Now;
+                var snapshot = SyncedClaude("this-pc");
+                snapshot.Quota!.ShortUsagePercent = 1.0;
+                snapshot.Quota.ShortResetAt = now.AddMinutes(5);
+                snapshot.Quota.ExtraUsageEnabled = true;
+                snapshot.Quota.ExtraHasLimit = true;
+                snapshot.Quota.ExtraUsagePercent = 0.8;
+                snapshot.Quota.ExtraCreditsLabel = "$8.00 / $10.00";
+                vm.ApplySyncedClaudeQuota(snapshot);
+                Assert.True(vm.IsExtraOnlyMode);
+                Assert.True(vm.ExtraAlertsArmed);
+
+                vm.DropEndedClaudeWindows(now.AddMinutes(6));
+                Assert.False(vm.IsExtraOnlyMode);
+                Assert.False(vm.ClaudeVm.IsExtraOnlyMode);
+                Assert.NotEqual(Loc.ExtraUsageExhausted, vm.StatusText);
+                Assert.True(vm.ExtraAlertsArmed);
+
+                // 다음 값이 오면 새 창 기준으로 다시 정한다.
+                snapshot.Quota.ShortUsagePercent = 0.6;
+                snapshot.Quota.ShortResetAt = now.AddHours(5);
+                vm.ApplySyncedClaudeQuota(snapshot);
+                Assert.False(vm.ExtraAlertsArmed);
+            }
+            finally
+            {
+                vm.Dispose();
+            }
+        });
+    }
+
+    /// <summary>
+    /// 403 permission_error 뒤 앱은 잠시 묻지 않는다. 주기 새로고침은 그대로 쉬지만, 사용자가 누른 새로고침은 결제·설정을
     /// 고친 직후일 수 있으니 바로 한 번 묻는다(#372).
     /// </summary>
     [Fact]

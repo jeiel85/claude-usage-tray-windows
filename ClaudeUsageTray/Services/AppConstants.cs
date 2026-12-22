@@ -107,6 +107,13 @@ internal static class AppConstants
     public const int PermissionDeniedBackoffSeconds = 5_400;
 
     /// <summary>
+    /// 403 permission_error 중 "currently not allowed" 가 이어질 때의 backoff(5·10·20·30분, #375).
+    /// 신규 계정 검증뿐 아니라 구독 결제 실패도 같은 403 으로 온다(2026-12-07 실측). 결제는 금방 고칠 수 있는데 고정 90분을 쉬면
+    /// 고친 뒤에도 옛 상태가 남는다 — 짧게 시작해 늘리고, 상한은 401·5xx 와 같은 30분으로 둔다.
+    /// </summary>
+    public static readonly int[] OAuthNotAllowedBackoffSeconds = [300, 600, 1_200, 1_800];
+
+    /// <summary>
     /// OAuth 토큰 갱신이 서버에서 실패했을 때의 첫 backoff (5분). 실패가 이어질 때마다 두 배로 늘린다.
     /// 백오프 없이 폴링마다 갱신을 두드리면 토큰 엔드포인트가 429 로 계속 막힌다(#177).
     /// </summary>

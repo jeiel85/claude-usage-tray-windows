@@ -53,6 +53,16 @@ class AccountAggregatorTest {
     private fun pc(id: String, name: String, vararg providers: ProviderUsage, online: Boolean = true) =
         PcView(id, name, online, UsageSnapshot(id, name, "1.53.0", now, providers.toList()), now)
 
+    /** While its API is blocked a PC repeats the last quota with the old reset time (#375): the card shows 0 %, not the ended window. */
+    @Test
+    fun window_that_ended_while_the_pc_was_blocked_shows_zero() {
+        val old = quota(0.90, now - 3_000_000).copy(gauges = listOf(Gauge(GaugeKind.SHORT, "", 0.90, now - 60_000, 300)))
+        val blocked = usage(hashA, now - 5_000, old).copy(errorKind = "rate_limited")
+        val card = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = listOf(pc("p1", "HOME", blocked))).single()
+        assertEquals(0.0, card.gauges.single().usage, 0.0)
+        assertNull(card.gauges.single().resetAtMs)
+    }
+
     @Test
     fun three_pcs_two_accounts_make_two_cards() {
         val cards = AccountAggregator.aggregate(todayDate = TODAY, nowMs = now, pcs = 

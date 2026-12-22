@@ -150,13 +150,13 @@ public static class PairingLink
 /// <c>{"cu":2,"i":pcId,"n":pcName,"c":code,"x":만료(유닉스 초),"h":LAN 인증서 SHA-256(base64url),"e":[["l","192.168.0.10"],["t","100.64.0.1",50000]]}</c>.
 /// 경로 한 줄은 [전송 약자, 호스트, 포트(기본값이면 생략)] — TLS 여부는 전송이 정한다(LAN 만 TLS).
 /// LAN 인증서는 한 서버의 것이라 모든 LAN 경로가 <c>h</c> 하나를 함께 쓴다. 모르는 약자의 줄은 건너뛴다.
-/// 약자 <c>c</c> 는 없앤 Cloudflare 경로(#379)가 쓰던 것이라 다시 쓰지 않는다.
+/// 없앤 경로의 약자(<see cref="MobileTransport.Reserved"/>)는 다시 쓰지 않는다.
 /// </summary>
 public static class CompactOffer
 {
     public const int Marker = 2;
 
-    private static readonly (string Transport, string Code, int DefaultPort, bool Tls)[] Transports =
+    internal static readonly (string Transport, string Code, int DefaultPort, bool Tls)[] Transports =
     [
         (MobileTransport.Lan, "l", MobileProtocol.DefaultPort, true),
         (MobileTransport.Tailscale, "t", MobileProtocol.DefaultPort, false),

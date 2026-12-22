@@ -178,20 +178,22 @@ public class NotificationSettings
 
     /// <summary>
     /// Input : 없음(읽은 설정)
-    /// Output: 없음 — 없앤 Cloudflare 설정을 지운다
+    /// Output: 지운 키가 있었는가 — 없앤 Cloudflare 설정을 지운다
     /// 핵심 로직: 모르는 키는 저장할 때 그대로 다시 쓰므로(#89), 지우지 않으면 쓰지 않는 터널 토큰(DPAPI)이 파일에 계속 남는다.
     ///           LAN·Tailscale 을 끄고 Cloudflare 로만 열어 둔 PC 는 그대로 두면 휴대폰 연결이 말없이 꺼진다 — 밖에서 닿는
     ///           남은 경로인 Tailscale 을 켠다(인터넷에 열던 것보다 좁은 범위라 사용자가 연 범위를 넓히지 않는다).
-    ///           <see cref="MigrateLegacyProviders"/> 처럼 읽을 때마다 같은 결과를 내고, 다음 저장 때 파일에서도 빠진다.
+    ///           <see cref="MigrateLegacyProviders"/> 처럼 읽을 때마다 같은 결과를 낸다. 파일에서는 SettingsService 가 바로 지운다(#381).
     /// </summary>
-    public void MigrateRemovedCloudflare()
+    public bool MigrateRemovedCloudflare()
     {
-        if (UnknownFields is not { Count: > 0 } fields) return;
+        if (UnknownFields is not { Count: > 0 } fields) return false;
         var tunnelOn = fields.TryGetValue("MobileCloudflare", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.True;
-        foreach (var key in RemovedCloudflareKeys) fields.Remove(key);
+        var removed = false;
+        foreach (var key in RemovedCloudflareKeys) removed |= fields.Remove(key);
         if (fields.Count == 0) UnknownFields = null;
         if (tunnelOn && MobileEnabled && !MobileLan && !MobileTailscale && !MobileBindLoopback)
             MobileTailscale = true;
+        return removed;
     }
 
     /// <summary>

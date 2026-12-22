@@ -1,4 +1,5 @@
 using ClaudeUsageTray.Models;
+using ClaudeUsageTray.Services;
 using ClaudeUsageTray.Services.Mobile;
 using ClaudeUsageTray.ViewModels;
 using Xunit;
@@ -89,6 +90,24 @@ public class MobileCreditFeedTests
         Assert.Equal(quotaAt, sent.ObservedAtUtc);
         Assert.Equal(readAt, sent.CreditsObservedAtUtc);
         Assert.Equal(quotaAt, previous.CreditsObservedAtUtc);
+    }
+
+    // #375: Claude API 가 막힌 동안 휴대폰·다른 PC 에 가는 값. 휴대폰에는 직전 값이 원래 관측·리셋 시각 그대로 가서, 리셋이 지나면
+    // 휴대폰이 스스로 0% 로 내린다(AccountAggregatorTest). 다른 PC 는 리셋이 지난 값을 고르지 않는다.
+    [Fact]
+    public void BlockedApi_KeepsTheEndedWindowsOwnResetTime()
+    {
+        var feed = new MobileUsageFeed();
+        var observedAt = DateTimeOffset.UtcNow.AddMinutes(-50);
+        var resetAt = observedAt.AddMinutes(20); // 막혀 있는 사이에 끝난 창
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", observedAt, "",
+            new UsageSyncQuotaSnapshot { HasData = true, ShortUsagePercent = 0.9, ShortResetAt = resetAt, ShortWindowMinutes = 300 }, null));
+        feed.Publish(new MobileFeedEntry("claude", "org|acct", "Me", DateTimeOffset.UtcNow, "rate_limited", null, null));
+
+        var sent = feed.Current("pc-a").Single().Quota!;
+        Assert.Equal(observedAt, sent.ObservedAtUtc);
+        Assert.Equal(resetAt, sent.ShortResetAt);
+        Assert.False(UsageSyncService.IsQuotaWindowStillActive(new UsageSyncSnapshot { Quota = sent }, DateTimeOffset.UtcNow));
     }
 
     [Fact]

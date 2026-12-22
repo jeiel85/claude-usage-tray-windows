@@ -72,6 +72,7 @@ namespace ClaudeUsageTray.ViewModels;
 
     // Rate limit backoff — skip API calls until this time
     private DateTimeOffset _apiRetryAfter = DateTimeOffset.MinValue;
+    private readonly ClaudeApiBlockLog _claudeBlockLog = new(DiagnosticLog.Write);
     // "터미널에서 로그인" 뒤 자격 파일 변경을 기다리는 감시(#180). 새로 누르거나 종료하면 취소한다.
     private CancellationTokenSource? _claudeLoginWatchCts;
     // 버튼 문구용 CLI 설치 확인이 진행 중인지(0/1) — 막힌 탐색이 새로고침마다 쌓이지 않게 한다.
@@ -1893,7 +1894,7 @@ namespace ClaudeUsageTray.ViewModels;
     public Task RefreshAsync() => _refresh.RunAsync();
 
     /// <summary>
-    /// 사용자가 누른 새로고침(팝업 버튼·트레이 메뉴). 403 권한 오류 뒤의 90분 쿨다운은 건너뛰고 바로 한 번 묻는다(#372) —
+    /// 사용자가 누른 새로고침(팝업 버튼·트레이 메뉴). 403 권한 오류 뒤의 쿨다운은 건너뛰고 바로 한 번 묻는다(#372) —
     /// 구독 결제·조직 설정을 고친 직후 누르는 버튼이라, 쿨다운이 끝날 때까지 옛 값이 남아 있으면 안 된다.
     /// 429 의 Retry-After 는 서버가 정한 값이라 그대로 지킨다.
     /// </summary>
@@ -3114,6 +3115,7 @@ namespace ClaudeUsageTray.ViewModels;
                 RawApiResponse = _api.LastRawResponse;
                 if (_api.LastRetryAfterSeconds > 0)
                     _apiRetryAfter = DateTimeOffset.UtcNow.AddSeconds(_api.LastRetryAfterSeconds);
+                _claudeBlockLog.Observe(_api.LastError, _api.LastRetryAfterSeconds, DateTimeOffset.UtcNow);
             }
             // 트랜스크립트 스캔은 파일 I/O라 수백 ms 이상 걸린다. RefreshAsync 는 UI 스레드에서
             // 시작될 수 있으므로(계정 전환 직후 등) 반드시 스레드풀로 밀어낸다.
@@ -3294,6 +3296,8 @@ namespace ClaudeUsageTray.ViewModels;
                     }
                     else if (!IsExtraOnlyMode)
                     {
+                        // 창이 끝나 표시만 내려간 뒤의 첫 성공 조회 — 끝난 창의 알림 비교는 위에서 끝났다(#375).
+                        ExtraAlertsArmed = false;
                         StatusText = $"{ClaudeVm.ShortPercent:P0} used";
                     }
 
@@ -3345,7 +3349,7 @@ namespace ClaudeUsageTray.ViewModels;
                     bool isPermissionDenied = IsPermissionDeniedError(_api.LastError);
 
                     bool isOAuthNotAllowed = isPermissionDenied
-                        && _api.LastError!.Contains("currently not allowed");
+                        && UsageApiService.IsOAuthNotAllowed(_api.LastError);
 
                     // 쿨다운 판정은 호출 "후" _apiRetryAfter 기준으로 — 첫 429부터 즉시 회색 톤 라우팅
                     bool isCooldown = _apiRetryAfter > DateTimeOffset.UtcNow;
@@ -3809,7 +3813,7 @@ namespace ClaudeUsageTray.ViewModels;
         }
 
         // 3. 추가 사용량 알림 (기본 사용량 100% 소진 후 모드인 경우)
-        if (IsExtraOnlyMode && ExtraHasLimit)
+        if (ExtraAlertsArmed && ExtraHasLimit)
         {
             foreach (var t in settings.Thresholds.OrderBy(x => x))
             {
@@ -3845,7 +3849,19 @@ namespace ClaudeUsageTray.ViewModels;
         ClaudeVm.ExtraCreditsLabel = ExtraCreditsLabel;
     }
 
+    /// <summary>
+    /// 추가 사용량 임계값 알림을 볼 것인가. 화면의 전용 모드(<see cref="IsExtraOnlyMode"/>)와 따로 둔다(#375) — 창이 끝나면 화면은
+    /// 바로 내리지만, 끝난 창의 마지막 추가 사용량은 다음 성공 조회 때 한 번 더 견줘야 한다.
+    /// </summary>
+    internal bool ExtraAlertsArmed { get; private set; }
+
     private void SetClaudeExtraOnlyMode(bool enabled)
+    {
+        ExtraAlertsArmed = enabled;
+        ShowClaudeExtraOnlyMode(enabled);
+    }
+
+    private void ShowClaudeExtraOnlyMode(bool enabled)
     {
         IsExtraOnlyMode = enabled;
         ClaudeVm.IsExtraOnlyMode = enabled;
@@ -3892,7 +3908,7 @@ namespace ClaudeUsageTray.ViewModels;
     private void UpdateCodexAdditionalRows(DateTimeOffset now)
     {
         // 리셋이 지난 창은 다음 조회를 기다리지 않고 바로 뺀다 — 남겨 두면 리셋 전 사용률이 그대로 보인다.
-        if (CodexAdditionalLimits.Any(row => row.ResetAt is { } reset && reset <= now))
+        if (CodexAdditionalLimits.Any(row => UsageCalculator.IsWindowEnded(row.ResetAt, now)))
         {
             ApplyCodexAdditionalLimits(_codexAdditionalSource);
             return;
@@ -3917,9 +3933,9 @@ namespace ClaudeUsageTray.ViewModels;
     internal void DropEndedClaudeWindows(DateTimeOffset now)
     {
         var dropped = false;
-        if (_rawClaudeShortResetAt is { } shortReset && shortReset <= now && _droppedClaudeShortResetAt != shortReset)
+        if (UsageCalculator.IsWindowEnded(_rawClaudeShortResetAt, now) && _droppedClaudeShortResetAt != _rawClaudeShortResetAt)
         {
-            _droppedClaudeShortResetAt = shortReset;
+            _droppedClaudeShortResetAt = _rawClaudeShortResetAt;
             ClaudeVm.ShortPercent = 0;
             ClaudeVm.ShortReset = "";
             ClaudeVm.ShortSummary = Loc.UsageSummary(0);
@@ -3928,14 +3944,15 @@ namespace ClaudeUsageTray.ViewModels;
             ShortResetLabel = "";
             if (_lastKnownShortPercent.HasValue) _lastKnownShortPercent = 0;
             _lastKnownShortReset = "";
-            // 추가 사용 전용 모드는 건드리지 않는다 — 다음 성공 조회가 정한다. 여기서 끄면 그 조회의 CheckThresholds 가
-            // 끝난 창의 마지막 조회에서 본 추가 사용량 임계값 돌파를 건너뛴다(그 비교는 전용 모드일 때만, 새 값 반영 전에 돈다).
+            // 기본 사용량이 0% 로 돌아왔으니 "추가 사용 소진" 표시도 내린다(#375). 알림 비교(ExtraAlertsArmed)는 그대로 둔다 —
+            // 끄면 다음 성공 조회의 CheckThresholds 가 끝난 창의 마지막 조회에서 본 추가 사용량 임계값 돌파를 건너뛴다.
+            ShowClaudeExtraOnlyMode(false);
             dropped = true;
         }
 
-        if (_rawClaudeLongResetAt is { } longReset && longReset <= now && _droppedClaudeLongResetAt != longReset)
+        if (UsageCalculator.IsWindowEnded(_rawClaudeLongResetAt, now) && _droppedClaudeLongResetAt != _rawClaudeLongResetAt)
         {
-            _droppedClaudeLongResetAt = longReset;
+            _droppedClaudeLongResetAt = _rawClaudeLongResetAt;
             ClaudeVm.LongPercent = 0;
             ClaudeVm.LongReset = "";
             ClaudeVm.LongSummary = Loc.UsageSummary(0);

@@ -189,6 +189,25 @@ class ProtocolTest {
         assertNull(PairingOffer.parse("""{"cu":2,"i":"p","n":"N","c":"k","e":[["l","10.0.0.3"]]}"""))
     }
 
+    /**
+     * Old PCs still send removed transports (#379), so a new path must not take over their value or letter (#381):
+     * it would send this phone to whatever address the old PC wrote there.
+     */
+    @Test
+    fun reserved_transports_are_never_reused() {
+        assertEquals(mapOf("cloudflare" to "c"), Endpoint.RESERVED_TRANSPORTS)
+        for ((transport, letter) in Endpoint.RESERVED_TRANSPORTS) {
+            assertFalse(letter in PairingOffer.COMPACT_TRANSPORTS)
+            assertFalse(PairingOffer.COMPACT_TRANSPORTS.values.any { it.first == transport })
+            // Hosts each current transport accepts: none of them passes under the removed name.
+            for (host in listOf("192.168.0.2", "100.64.0.1", "pc.tail1234.ts.net", "127.0.0.1", "a.trycloudflare.com")) {
+                val o = org.json.JSONObject().put("transport", transport).put("host", host).put("port", 443).put("tls", true)
+                    .put("certSha256", "a".repeat(64))
+                assertNull(Endpoint.parse(o))
+            }
+        }
+    }
+
     @Test
     fun raw_offer_json_parses_and_foreign_qr_is_rejected() {
         assertNotNull(PairingOffer.parse(fixture("pairing-offer.v1.json")))

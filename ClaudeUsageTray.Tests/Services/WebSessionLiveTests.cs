@@ -47,4 +47,29 @@ public sealed class WebSessionLiveTests : IDisposable
 
         Assert.True(read.State == ClaudeConsoleSessionState.SignedOut, $"{read.State}: {service.LastError}");
     }
+
+    /// <summary>
+    /// #384: 앱이 쓰는 실제 Console 세션으로 키별 비용을 끝까지 읽는다 — 요구 헤더가 바뀌면 여기서 드러난다.
+    /// Console 을 연결한 PC 에서만 돈다(없으면 Skip). 금액·키 이름은 출력하지 않는다.
+    /// </summary>
+    [ConsoleSessionFact]
+    public async Task Console_ConnectedSession_ReadsThisMonthsKeyCosts()
+    {
+        await WpfTestHost.RunAsync(() => { });
+        using var service = new ClaudeConsoleCreditService();
+
+        var read = await service.TryGetMonthlyKeyCostsAsync();
+
+        Assert.True(read is { State: ClaudeConsoleSessionState.Ok, Report.Incomplete: false }, $"{read.State}: {read.Error}");
+    }
+
+    /// <summary>이 PC 에 앱이 저장한 Console 연결이 있을 때만 도는 테스트.</summary>
+    private sealed class ConsoleSessionFactAttribute : FactAttribute
+    {
+        public ConsoleSessionFactAttribute()
+        {
+            using var service = new ClaudeConsoleCreditService();
+            if (!service.HasSavedSession) Skip = "이 PC 의 앱이 Claude Console 에 연결돼 있지 않아 건너뜀";
+        }
+    }
 }

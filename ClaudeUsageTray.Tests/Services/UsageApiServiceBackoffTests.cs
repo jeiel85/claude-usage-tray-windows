@@ -19,6 +19,8 @@ public class UsageApiServiceBackoffTests
         public string Token = "token-1";
         public int Requests;
         public HttpStatusCode Status = HttpStatusCode.Unauthorized;
+        public string ErrorType = "authentication_error";
+        public string ErrorMessage = "";
         public UsageApiService Service { get; }
 
         public Harness()
@@ -28,7 +30,7 @@ public class UsageApiServiceBackoffTests
                 Requests++;
                 return new HttpResponseMessage(Status)
                 {
-                    Content = new StringContent(Status == HttpStatusCode.OK ? UsageJson : """{"error":{"type":"authentication_error"}}"""),
+                    Content = new StringContent(Status == HttpStatusCode.OK ? UsageJson : $$$"""{"error":{"type":"{{{ErrorType}}}","message":"{{{ErrorMessage}}}"}}"""),
                 };
             }));
             Service = new UsageApiService(() => Task.FromResult<string?>(Token), http, () => Now);
@@ -122,5 +124,82 @@ public class UsageApiServiceBackoffTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(respond(request));
+    }
+
+    /// <summary>
+    /// 막혔다 풀린 뒤의 성공에는 쿨다운이 남지 않는다(#375). 남아 있으면 호출부가 성공할 때마다 같은 쿨다운을 다시 걸어,
+    /// 403 한 번 뒤로 앱을 다시 켤 때까지 90분에 한 번만 조회했다.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task Success_ClearsTheCooldownOfTheLastRefusal(HttpStatusCode refusal)
+    {
+        var h = new Harness { Status = refusal, ErrorType = "permission_error" };
+        await h.PollAsync();
+        Assert.True(h.Service.LastRetryAfterSeconds > 0);
+
+        h.Status = HttpStatusCode.OK;
+        Assert.NotNull(await h.Service.FetchUsageAsync());
+        Assert.Equal(0, h.Service.LastRetryAfterSeconds);
+    }
+
+    /// <summary>
+    /// "currently not allowed" 403 은 구독 결제 실패로도 온다 — 고친 뒤 90분을 기다리지 않게 5분부터 늘려 30분에서 멈춘다(#375).
+    /// 그 밖의 permission_error(스코프 부족)는 그대로 90분.
+    /// </summary>
+    [Fact]
+    public async Task OAuthNotAllowed_StartsShortAndGrows()
+    {
+        var h = new Harness
+        {
+            Status = HttpStatusCode.Forbidden, ErrorType = "permission_error",
+            ErrorMessage = "OAuth authentication is currently not allowed for this organization.",
+        };
+        var waits = new List<int>();
+        for (var i = 0; i < 5; i++)
+        {
+            await h.PollAsync();
+            waits.Add(h.Service.LastRetryAfterSeconds / 60);
+        }
+        Assert.Equal([5, 10, 20, 30, 30], waits);
+
+        h.Status = HttpStatusCode.OK;
+        await h.PollAsync();
+        h.Status = HttpStatusCode.Forbidden;
+        await h.PollAsync();
+        Assert.Equal(300, h.Service.LastRetryAfterSeconds); // 성공하면 처음 단계로
+
+        h.ErrorMessage = "Token does not have the required scope.";
+        await h.PollAsync();
+        Assert.Equal(AppConstants.PermissionDeniedBackoffSeconds, h.Service.LastRetryAfterSeconds);
+    }
+
+    /// <summary>막힌 때·이유가 바뀐 때·풀린 때만 한 줄씩 남긴다. 본문은 남기지 않는다(#375).</summary>
+    [Fact]
+    public void BlockLog_WritesOnlyTheTransitions()
+    {
+        const string notAllowed = "HTTP 403: {\"error\":{\"type\":\"permission_error\",\"message\":\"currently not allowed for org secret-org\"}}";
+        var lines = new List<string>();
+        var log = new ClaudeApiBlockLog(lines.Add);
+        var now = new DateTimeOffset(2026, 12, 22, 1, 0, 0, TimeSpan.Zero);
+
+        log.Observe(null, 0, now);
+        Assert.Empty(lines);
+
+        log.Observe(notAllowed, 300, now);
+        log.Observe(notAllowed, 600, now.AddMinutes(5));
+        Assert.Contains("currently not allowed", Assert.Single(lines));
+        Assert.DoesNotContain("secret-org", lines[0]);
+
+        log.Observe("timeout", 0, now.AddMinutes(10)); // 네트워크 오류는 풀린 것이 아니다
+        Assert.Single(lines);
+        log.Observe("HTTP 429: {}", 300, now.AddMinutes(15));
+        Assert.Contains("HTTP 429", lines[1]);
+
+        log.Observe(null, 0, now.AddMinutes(40));
+        log.Observe(null, 0, now.AddMinutes(42));
+        Assert.Equal(3, lines.Count);
+        Assert.Contains("40분", lines[2]);
     }
 }

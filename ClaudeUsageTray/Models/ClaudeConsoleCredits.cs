@@ -55,6 +55,9 @@ public sealed record ConsoleKeyCost(string? KeyId, string? Name, decimal AmountM
 public sealed record ConsoleKeyCostReport(IReadOnlyList<ConsoleKeyCost> Keys, string Currency, DateTimeOffset? RefreshedAt)
 {
     public decimal TotalMinor => Keys.Sum(k => k.AmountMinor);
+
+    /// <summary>뒤 페이지를 다 읽지 못해 빠진 키가 있을 수 있다(#384) — 합계가 실제보다 적을 수 있다고 알린다.</summary>
+    public bool Incomplete { get; init; }
 }
 
 public sealed record ConsoleKeyCostResult(ClaudeConsoleSessionState State, ConsoleKeyCostReport? Report = null, string? Error = null)

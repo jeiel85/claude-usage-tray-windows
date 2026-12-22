@@ -41,15 +41,16 @@ HTTP/1.1 + WebSocket, 요청당 연결 하나(`Connection: close`). 인증은 �
 - 와일드카드(0.0.0.0)에는 바인딩하지 않습니다. 주소가 바뀌면 30초 안에 다시 바인딩합니다.
 - 방화벽: 연결 창의 **방화벽 규칙 추가(관리자)** 버튼이 규칙 두 개를 넣습니다 — LAN(원격 LocalSubnet, **개인 프로필만**), Tailscale(원격 100.64.0.0/10). 둘 다 이 exe·TCP 포트로 한정합니다.
 - 경로 선택(앱): PC 서브넷 안의 LAN → (휴대폰 Tailscale VPN이 켜져 있으면) Tailscale → 나머지 순으로 모두 시도합니다. 같은 순위에서는 마지막 성공 경로를 먼저 씁니다.
-- 경로 갱신: 앱은 연결할 때마다 `GET /api/v1/endpoints`로 현재 경로를 받아 저장합니다(DHCP 변경, Tailscale 켬). 연결하기 전에 바뀐 경로는 [경로 갱신 푸시](#경로-갱신-푸시-225-homebase-m-23)로 받습니다.
+- 경로 갱신: 앱은 연결할 때마다(실시간 첫 프레임 뒤) `GET /api/v1/endpoints`로 현재 경로를 받아 저장합니다(DHCP 변경, Tailscale 켬). 푸시를 끈 휴대폰도 한 번 연결되면 따라갑니다. 연결하기 전에 바뀐 경로는 [경로 갱신 푸시](#경로-갱신-푸시-225-homebase-m-23)로 받습니다.
 - 밖에서는 **Tailscale로만** 닿습니다. PC와 휴대폰(또는 두 PC) 모두 같은 tailnet에 있어야 합니다.
 
 ### 없앤 경로: Cloudflare Tunnel (#225 → #379)
 
 v1.53.0~v1.79.x 에는 `cloudflared`를 하위 프로세스로 띄워 Tailscale 없이 밖에서 닿는 `cloudflare` 경로(443, 공인 인증서 TLS)가 있었습니다. v1.80.0(#379)에서 없앴습니다 — 터널 주소를 아는 누구나 인증 없는 `/api/v1/pair`에 닿는 인터넷 노출면이 생기고, TLS가 Cloudflare 엣지에서 끝나 사용량·Bearer 토큰이 Cloudflare에서 평문이 되며, Quick Tunnel 주소는 앱을 다시 시작할 때마다 바뀌었기 때문입니다(`docs/DECISIONS.md` D-4).
 
-- 전송 값 `cloudflare`와 압축 오퍼 약자 `c`는 **예약**입니다. 다른 뜻으로 다시 쓰지 않습니다. 옛 PC가 보내는 그 경로와 예전에 저장한 그 경로는 PC·휴대폰 모두 모르는 전송으로 건너뜁니다.
-- 설정 파일의 `MobileCloudflare`·`MobileCloudflareHostname`·`MobileCloudflareTokenProtected`·`MobileCloudflaredPath`는 읽을 때 지웁니다(다음 저장 때 파일에서 빠짐). 휴대폰 연동이 켜져 있고 LAN·Tailscale을 모두 끈 채 터널만 쓰던 PC는 Tailscale을 켭니다.
+- 전송 값 `cloudflare`와 압축 오퍼 약자 `c`는 **예약**입니다(PC `MobileTransport.Reserved`, 앱 `Endpoint.RESERVED_TRANSPORTS`). 다른 뜻으로 다시 쓰지 않으며, 새 전송이 이 값을 쓰면 양쪽 테스트가 실패합니다. 옛 PC가 보내는 그 경로와 예전에 저장한 그 경로는 PC·휴대폰 모두 모르는 전송으로 건너뜁니다.
+- 설정 파일의 `MobileCloudflare`·`MobileCloudflareHostname`·`MobileCloudflareTokenProtected`·`MobileCloudflaredPath`는 읽을 때 설정 파일과 직전본(`.bak`)에서 바로 지웁니다(#381). 휴대폰 연동이 켜져 있고 LAN·Tailscale을 모두 끈 채 터널만 쓰던 PC는 Tailscale을 켭니다.
+- 터널 경로만 저장돼 있던 휴대폰은 남은 경로가 없습니다. PC 탭이 PC 앱을 1.80.0 이상으로 올린 뒤 다시 연결하라고 안내합니다(#381).
 
 ## 페어링 QR
 

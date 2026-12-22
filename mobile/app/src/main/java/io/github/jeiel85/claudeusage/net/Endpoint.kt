@@ -46,8 +46,12 @@ data class Endpoint(
         const val LAN = "lan"
         const val LOOPBACK = "loopback"
 
-        // "cloudflare" (compact code "c") was the Cloudflare Tunnel path (#225), removed in #379. Older PCs may still
-        // send it, so it is never reused: it now parses as an unknown transport and is skipped.
+        /**
+         * Transport values, and their compact-offer letters, of paths that no longer exist. "cloudflare" ("c") was the
+         * Cloudflare Tunnel path (#225, removed in #379). Older PCs may still send it, so it is never reused: it parses as
+         * an unknown transport and is skipped. A test keeps new transports off this list (#381).
+         */
+        internal val RESERVED_TRANSPORTS = mapOf("cloudflare" to "c")
 
         /**
          * null for malformed entries, URL-injection hosts, unknown transports, or paths that violate

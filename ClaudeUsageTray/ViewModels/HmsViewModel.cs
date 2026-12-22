@@ -123,7 +123,7 @@ public sealed partial class HmsViewModel : ObservableObject
                 break;
         }
         Notice = NoticeFor(_noticeState);
-        if (_last is { } usage && usage.ResetAt <= now) _last = null;
+        if (_last is { } usage && UsageCalculator.IsWindowEnded(usage.ResetAt, now)) _last = null;
         Rows = _last is { } current ? [BuildRow(current, now, ShowAbsoluteResetTime)] : [];
     }
 
@@ -150,7 +150,7 @@ public sealed partial class HmsViewModel : ObservableObject
     /// <summary>매초 — 리셋 카운트다운·시간선을 움직이고, UTC 자정이 지나면 어제 값을 내린다.</summary>
     public void UpdateTimeProgress(DateTimeOffset now)
     {
-        if (_last is { } usage && usage.ResetAt <= now)
+        if (_last is { } usage && UsageCalculator.IsWindowEnded(usage.ResetAt, now))
         {
             _last = null;
             Rows = [];
