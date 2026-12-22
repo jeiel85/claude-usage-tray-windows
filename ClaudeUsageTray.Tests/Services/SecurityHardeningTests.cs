@@ -405,33 +405,6 @@ public class SecurityHardeningTests : IDisposable
     public void WebViewHardening_AllowsOnlyHttpsPages(string? uri, bool expected) =>
         Assert.Equal(expected, WebViewHardening.IsAllowedPage(uri));
 
-    // 실제 Windows PowerShell 에서: 사용자 폴더의 가짜 모듈 대신 Windows 폴더의 NetSecurity 를 읽는가.
-    [Fact]
-    public async Task MobileFirewall_ElevatedPrelude_IgnoresUserModules()
-    {
-        var fake = Path.Combine(_dir, "NetSecurity");
-        Directory.CreateDirectory(fake);
-        await File.WriteAllTextAsync(Path.Combine(fake, "NetSecurity.psm1"), "function Get-NetFirewallRule { 'FAKE' }");
-
-        async Task<string> Run(string prelude)
-        {
-            var psi = new System.Diagnostics.ProcessStartInfo(MobileFirewall.SystemBinaryPath(@"WindowsPowerShell\v1.0\powershell.exe"))
-            {
-                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
-            };
-            psi.Environment["PSModulePath"] = _dir + ";" + Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules");
-            foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-Command", prelude + "(Get-Command Get-NetFirewallRule).Module.ModuleBase" })
-                psi.ArgumentList.Add(arg);
-            using var process = System.Diagnostics.Process.Start(psi)!;
-            var output = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            return output.Trim();
-        }
-
-        Assert.Equal(fake, await Run(""), ignoreCase: true);                       // 앞머리가 없으면 가짜가 잡힌다
-        Assert.StartsWith(Environment.SystemDirectory, await Run(MobileFirewall.ElevatedPrelude), StringComparison.OrdinalIgnoreCase);
-    }
-
     private static UsageSyncSnapshot MakeSnapshot(string deviceId, string provider, DateTimeOffset now) => new()
     {
         SchemaVersion = UsageSyncSchema.CurrentVersion,

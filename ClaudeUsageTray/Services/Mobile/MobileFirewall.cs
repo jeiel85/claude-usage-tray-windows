@@ -135,15 +135,11 @@ public static class MobileFirewall
         return Path.GetFileName(relativePath);
     }
 
-    /// <summary>
-    /// 관리자 스크립트 앞머리. 모듈은 Windows 폴더의 것만 읽게 한다 — PowerShell 은 <c>문서\WindowsPowerShell\Modules</c> 를 먼저 찾으므로,
-    /// 사용자 권한 프로그램이 거기에 가짜 <c>NetSecurity</c> 를 두면 사용자가 UAC 를 허용하는 순간 관리자 권한으로 실행된다.
-    /// </summary>
-    internal const string ElevatedPrelude = @"$ErrorActionPreference='Stop';$env:PSModulePath=""$PSHOME\Modules"";";
-
+    // 여기에 $env:PSModulePath 를 Windows 폴더로 고정하는 앞머리를 넣지 않는다 — AhnLab V3 가 powershell.exe 실행 자체를 막아
+    // (액세스 거부) 규칙 추가 버튼이 실패한다(#386, 2026-12-22 실측). 막으려던 가짜 모듈은 이미 이 사용자로 실행되는 악성 코드가 있어야 한다.
     private static async Task<InstallResult> RunElevatedAsync(string script)
     {
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ElevatedPrelude + script));
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference='Stop';" + script));
         try
         {
             using var p = Process.Start(new ProcessStartInfo(
