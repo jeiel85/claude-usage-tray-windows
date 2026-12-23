@@ -5,7 +5,7 @@ Play Console "기본 스토어 등록정보"에 올리는 그래픽과 문구의
 - `feature-graphic.svg` → `feature-graphic.png`: 그래픽 이미지(1024×500). 만드는 명령은 아래.
 - `screenshots/`: 휴대전화 스크린샷(1080×1920).
 - `icon.svg` → `icon-512.png`: 앱 아이콘(512×512). 런처 아이콘(`app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`)과 같은 그림입니다 — `ic_launcher_background`(방사형 그라데이션) 위에 `ic_launcher_foreground` 할당량 다이얼(#374), 108 단위 좌표 그대로. 모서리 둥글리기는 Play가 합니다. 같은 그림이 PC `ClaudeUsageTray/icon.ico`(둥근 모서리, 32px 이하는 그라데이션 없는 단순판)와 `docs/assets/icon.svg` 에도 쓰입니다.
-- 아이콘을 바꾸면 `icon.svg`·`docs/assets/icon.svg`·휴대폰 `drawable/ic_launcher_{background,foreground,monochrome}.xml` 을 같이 고칩니다(하나라도 다르면 `AppIconSourceTests` 가 실패). 비트맵(`ClaudeUsageTray/icon.ico`, `icon-512.png`)은 스크립트로 다시 만들고 Play Console 에 PNG 를 올립니다. Pillow 와 Edge 가 필요합니다:
+- 아이콘을 바꾸면 `icon.svg`·`docs/assets/icon.svg`·휴대폰 `drawable/ic_launcher_{background,foreground,monochrome}.xml` 을 같이 고칩니다(하나라도 다르면 `AppIconSourceTests` 가 실패). 소개 페이지 로고는 `docs/assets/icon.svg` 를 그대로 불러 쓰므로 따로 고칠 것이 없고, 링크 미리보기 `docs/assets/og.png` 만 `og.svg` 에서 다시 만듭니다. 비트맵(`ClaudeUsageTray/icon.ico`, `icon-512.png`)은 스크립트로 다시 만들고 Play Console 에 PNG 를 올립니다. Pillow 와 Edge 가 필요합니다:
 
 ```powershell
 python tools/make-icons.py          # icon.ico, icon-512.png 를 다시 쓴다

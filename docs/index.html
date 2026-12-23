@@ -55,7 +55,7 @@ ul,ol{padding:0;list-style:none}
 .nav.scrolled{background:rgba(10,11,16,.8);-webkit-backdrop-filter:saturate(140%) blur(14px);backdrop-filter:saturate(140%) blur(14px);border-color:rgba(45,47,69,.7)}
 .nav-in{display:flex;align-items:center;gap:20px;height:64px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;letter-spacing:-.01em;white-space:nowrap}
-.brand svg{width:30px;height:30px;border-radius:8px;flex:none}
+.brand img{width:30px;height:30px;border-radius:8px;flex:none}
 .nav-links{display:flex;gap:2px;margin-left:12px}
 .nav-links a{padding:8px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:500;transition:color .2s,background .2s}
 .nav-links a:hover{color:var(--text);background:rgba(255,255,255,.04)}
@@ -179,7 +179,7 @@ h2{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.18;letter-spacing:-.035em;fo
 .toast{position:absolute;left:18px;top:18px;width:296px;padding:12px 14px;border-radius:18px;background:rgba(30,33,53,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px -18px rgba(0,0,0,.85);opacity:0;transform:translateY(-14px) scale(.97);transition:opacity .5s var(--ease),transform .6s var(--ease);z-index:3;text-align:left}
 .toast.show{opacity:1;transform:none}
 .toast-top{display:flex;align-items:center;gap:7px;font-size:11px;color:#8B92B3}
-.toast-top svg{width:18px;height:18px;border-radius:5px;flex:none}
+.toast-top img{width:18px;height:18px;border-radius:5px;flex:none}
 .toast-top b{color:#C4B5FD;font-weight:600}
 .toast-title{font-weight:700;font-size:13.5px;margin-top:6px;color:#F1F5F9}
 .toast-body{font-size:12px;color:#B4BAD3;margin-top:1px}
@@ -445,9 +445,6 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- 로고는 assets/icon.svg(앱 아이콘 원본)와 같은 그림 — 아이콘을 바꾸면 여기도 바꾼다 -->
-    <radialGradient id="logo-background" gradientUnits="userSpaceOnUse" cx="30" cy="16" r="104"><stop offset="0" stop-color="#242139"/><stop offset="0.52" stop-color="#151621"/><stop offset="1" stop-color="#0F1117"/></radialGradient><linearGradient id="logo-track" gradientUnits="userSpaceOnUse" x1="32" y1="30" x2="78" y2="80"><stop offset="0" stop-color="#42405B"/><stop offset="1" stop-color="#292C40"/></linearGradient><linearGradient id="logo-usage" gradientUnits="userSpaceOnUse" x1="32" y1="74" x2="69" y2="29"><stop offset="0" stop-color="#7341D9"/><stop offset="0.48" stop-color="#8B5CF6"/><stop offset="1" stop-color="#C4B5FD"/></linearGradient><linearGradient id="logo-amber" gradientUnits="userSpaceOnUse" x1="64" y1="44" x2="51" y2="60"><stop offset="0" stop-color="#FFE2A3"/><stop offset="0.45" stop-color="#FBBF24"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
-    <symbol id="logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="url(#logo-background)"/><path fill="url(#logo-track)" d="M34.71637,76.98133 A30,30 0 1,1 73.28363,76.98133 A6,6 0 0,1 65.57018,67.7888 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-usage)" d="M34.71637,76.98133 A30,30 0 1,1 76.29434,33.92608 A6,6 0 0,1 67.37661,41.95565 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-amber)" d="M49.83,51.22 C47.7,53.55 48,57.3 50.5,59.4 C52.8,61.4 56.2,61.1 58.1,58.7 L66.1,46.1 C67.2,44.4 65.3,42.4 63.6,43.4 Z"/></symbol>
     <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
@@ -481,7 +478,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
 
 <header class="nav" id="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#top" aria-label="Claude Usage Tray"><svg aria-hidden="true"><use href="#logo"/></svg><span>Claude Usage Tray</span></a>
+    <a class="brand" href="#top" aria-label="Claude Usage Tray"><img src="assets/icon.svg" alt="" width="30" height="30"><span>Claude Usage Tray</span></a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#features" data-i18n="navFeatures">기능</a>
       <a href="#pace" data-i18n="navPace">페이스</a>
@@ -575,7 +572,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
 
         <div class="toast" id="toast" aria-hidden="true">
           <span class="toast-tag" data-i18n="toastTag">사용량 경고</span>
-          <div class="toast-top"><svg><use href="#logo"/></svg><b data-i18n="toastApp">AI 사용량</b><span>· DESKTOP-STUDIO · <span data-i18n="toastNow">지금</span></span></div>
+          <div class="toast-top"><img src="assets/icon.svg" alt="" width="18" height="18"><b data-i18n="toastApp">AI 사용량</b><span>· DESKTOP-STUDIO · <span data-i18n="toastNow">지금</span></span></div>
           <div class="toast-title" data-i18n="toastTitle">Claude 5h 사용량 75%</div>
           <div class="toast-body"><span id="toastBody">2h 13m 후 초기화 · 16:36</span></div>
         </div>
@@ -932,7 +929,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
 <footer>
   <div class="wrap">
     <div class="foot">
-      <a class="brand" href="#top"><svg aria-hidden="true"><use href="#logo"/></svg>Claude Usage Tray</a>
+      <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="30" height="30">Claude Usage Tray</a>
       <nav class="foot-links" aria-label="Links">
         <a href="https://github.com/jeiel85/claude-usage-tray-windows">GitHub</a>
         <a href="https://github.com/jeiel85/claude-usage-tray-windows/releases" data-i18n="fRel">릴리스</a>

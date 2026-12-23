@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Link preview image for the landing page (og:image, 1200x630). After editing, render og.png from this
      file with headless Edge exactly like mobile/store/README.md does for the Play graphics, with the window
-     size set to 1200,630. (XML comments cannot hold two hyphens in a row, so the command lives there.) -->
+     size set to 1200,630. The logo is loaded from icon.svg next to this file. (XML comments cannot hold two hyphens in a row, so the command lives there.) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
-    <radialGradient id="logo-background" gradientUnits="userSpaceOnUse" cx="30" cy="16" r="104"><stop offset="0" stop-color="#242139"/><stop offset="0.52" stop-color="#151621"/><stop offset="1" stop-color="#0F1117"/></radialGradient><linearGradient id="logo-track" gradientUnits="userSpaceOnUse" x1="32" y1="30" x2="78" y2="80"><stop offset="0" stop-color="#42405B"/><stop offset="1" stop-color="#292C40"/></linearGradient><linearGradient id="logo-usage" gradientUnits="userSpaceOnUse" x1="32" y1="74" x2="69" y2="29"><stop offset="0" stop-color="#7341D9"/><stop offset="0.48" stop-color="#8B5CF6"/><stop offset="1" stop-color="#C4B5FD"/></linearGradient><linearGradient id="logo-amber" gradientUnits="userSpaceOnUse" x1="64" y1="44" x2="51" y2="60"><stop offset="0" stop-color="#FFE2A3"/><stop offset="0.45" stop-color="#FBBF24"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
     <radialGradient id="g1" cx="0.18" cy="0.1" r="0.7"><stop offset="0" stop-color="#7C3AED" stop-opacity="0.55"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0"/></radialGradient>
     <radialGradient id="g2" cx="0.95" cy="1" r="0.6"><stop offset="0" stop-color="#F59E0B" stop-opacity="0.28"/><stop offset="1" stop-color="#F59E0B" stop-opacity="0"/></radialGradient>
     <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
@@ -15,9 +14,7 @@
   <rect width="1200" height="630" fill="url(#g2)"/>
 
   <!-- brand -->
-  <g transform="translate(80,78) scale(0.518519)">
-    <rect width="108" height="108" rx="24" fill="url(#logo-background)"/><path fill="url(#logo-track)" d="M34.71637,76.98133 A30,30 0 1,1 73.28363,76.98133 A6,6 0 0,1 65.57018,67.7888 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-usage)" d="M34.71637,76.98133 A30,30 0 1,1 76.29434,33.92608 A6,6 0 0,1 67.37661,41.95565 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-amber)" d="M49.83,51.22 C47.7,53.55 48,57.3 50.5,59.4 C52.8,61.4 56.2,61.1 58.1,58.7 L66.1,46.1 C67.2,44.4 65.3,42.4 63.6,43.4 Z"/>
-  </g>
+  <image href="icon.svg" x="80" y="78" width="56" height="56"/>
   <g font-family="Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Segoe UI',sans-serif">
     <text x="152" y="116" font-size="30" font-weight="700" fill="#F1F5F9">Claude Usage Tray</text>
     <text x="80" y="268" font-size="66" font-weight="800" fill="#F1F5F9" letter-spacing="-2">한도에 걸리기 전에,</text>
@@ -64,7 +61,7 @@
   <!-- phone alert -->
   <g transform="translate(700,46)" font-family="Pretendard,'Malgun Gothic','Segoe UI',sans-serif">
     <rect width="300" height="86" rx="18" fill="#1E2135" stroke="#3D4266"/>
-    <g transform="translate(16,14) scale(0.148148)"><rect width="108" height="108" rx="24" fill="url(#logo-background)"/><path fill="url(#logo-track)" d="M34.71637,76.98133 A30,30 0 1,1 73.28363,76.98133 A6,6 0 0,1 65.57018,67.7888 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-usage)" d="M34.71637,76.98133 A30,30 0 1,1 76.29434,33.92608 A6,6 0 0,1 67.37661,41.95565 A18,18 0 1,0 42.42982,67.7888 A6,6 0 0,1 34.71637,76.98133 Z"/><path fill="url(#logo-amber)" d="M49.83,51.22 C47.7,53.55 48,57.3 50.5,59.4 C52.8,61.4 56.2,61.1 58.1,58.7 L66.1,46.1 C67.2,44.4 65.3,42.4 63.6,43.4 Z"/></g>
+    <image href="icon.svg" x="16" y="14" width="16" height="16"/>
     <text x="40" y="27" font-size="12" font-weight="600" fill="#C4B5FD">AI 사용량 <tspan fill="#8B92B3" font-weight="400">· 지금</tspan></text>
     <circle cx="214" cy="23" r="3.5" fill="#F59E0B"/>
     <text x="284" y="27" font-size="12" font-weight="700" fill="#F59E0B" text-anchor="end">사용량 경고</text>
