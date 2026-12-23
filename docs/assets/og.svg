@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Link preview image for the landing page (og:image, 1200x630). After editing, render og.png from this
      file with headless Edge exactly like mobile/store/README.md does for the Play graphics, with the window
-     size set to 1200,630. (XML comments cannot hold two hyphens in a row, so the command lives there.) -->
+     size set to 1200,630. The logo is loaded from icon.svg next to this file. (XML comments cannot hold two hyphens in a row, so the command lives there.) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <radialGradient id="g1" cx="0.18" cy="0.1" r="0.7"><stop offset="0" stop-color="#7C3AED" stop-opacity="0.55"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0"/></radialGradient>
@@ -14,12 +14,7 @@
   <rect width="1200" height="630" fill="url(#g2)"/>
 
   <!-- brand -->
-  <g transform="translate(80,78)">
-    <rect width="56" height="56" rx="13" fill="#0F1117" stroke="#2D2F45"/>
-    <rect x="14" y="16" width="28" height="5" rx="2.5" fill="#2D2F45"/><rect x="14" y="16" width="19" height="5" rx="2.5" fill="#8B5CF6"/>
-    <rect x="14" y="26" width="28" height="5" rx="2.5" fill="#2D2F45"/><rect x="14" y="26" width="11" height="5" rx="2.5" fill="#A78BFA"/>
-    <rect x="14" y="36" width="28" height="5" rx="2.5" fill="#2D2F45"/><rect x="14" y="36" width="25" height="5" rx="2.5" fill="#F59E0B"/>
-  </g>
+  <image href="icon.svg" x="80" y="78" width="56" height="56"/>
   <g font-family="Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Segoe UI',sans-serif">
     <text x="152" y="116" font-size="30" font-weight="700" fill="#F1F5F9">Claude Usage Tray</text>
     <text x="80" y="268" font-size="66" font-weight="800" fill="#F1F5F9" letter-spacing="-2">한도에 걸리기 전에,</text>
@@ -66,8 +61,7 @@
   <!-- phone alert -->
   <g transform="translate(700,46)" font-family="Pretendard,'Malgun Gothic','Segoe UI',sans-serif">
     <rect width="300" height="86" rx="18" fill="#1E2135" stroke="#3D4266"/>
-    <rect x="16" y="14" width="16" height="16" rx="4" fill="#0F1117" stroke="#2D2F45"/>
-    <rect x="20" y="18" width="8" height="2" rx="1" fill="#8B5CF6"/><rect x="20" y="21.5" width="5" height="2" rx="1" fill="#A78BFA"/><rect x="20" y="25" width="7" height="2" rx="1" fill="#F59E0B"/>
+    <image href="icon.svg" x="16" y="14" width="16" height="16"/>
     <text x="40" y="27" font-size="12" font-weight="600" fill="#C4B5FD">AI 사용량 <tspan fill="#8B92B3" font-weight="400">· 지금</tspan></text>
     <circle cx="214" cy="23" r="3.5" fill="#F59E0B"/>
     <text x="284" y="27" font-size="12" font-weight="700" fill="#F59E0B" text-anchor="end">사용량 경고</text>
