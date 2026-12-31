@@ -73,6 +73,9 @@ public class QuotaGauge : System.Windows.Controls.Control
     public string ResetText => (string)GetValue(ResetTextProperty);
     public bool HasWarning => (bool)GetValue(HasWarningProperty);
 
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new GaugePeer(this, () => GaugePeer.Join(Label, DisplayPercent, ResetText, HasWarning ? Warning : Pace.Text, Note), () => Value);
+
     /// <summary>초기화 라벨은 앞 값에 이어 붙이던 " · 2h 13m 후 초기화" 꼴이다 — 혼자 놓이는 자리에서는 구분점을 뗀다.</summary>
     internal static string TrimSeparator(string? label) => (label ?? "").TrimStart(' ', '·');
 

@@ -69,8 +69,7 @@
                         <ProgressBar x:Name="PART_UsageBar" Style="{StaticResource GaugeTrackBar}"
                                      views:GaugeAnimation.Key="{Binding GaugeKey, RelativeSource={RelativeSource TemplatedParent}}"
                                      views:GaugeAnimation.Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
-                                     Foreground="{Binding Fill, RelativeSource={RelativeSource TemplatedParent}}"
-                                     AutomationProperties.Name="{TemplateBinding Caption}"/>
+                                     Foreground="{Binding Fill, RelativeSource={RelativeSource TemplatedParent}}"/>
                         <ProgressBar x:Name="PART_WithinBar" Style="{StaticResource GaugeTrackBar}" Background="Transparent" Visibility="Collapsed"
                                      views:GaugeAnimation.Key="{Binding WithinKey, RelativeSource={RelativeSource TemplatedParent}}"
                                      views:GaugeAnimation.Value="{Binding WithinTime, RelativeSource={RelativeSource TemplatedParent}}"
@@ -260,7 +259,6 @@
         <Setter Property="Padding" Value="10,8"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="AutomationProperties.Name" Value="{Binding Title, RelativeSource={RelativeSource Self}}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="views:ProviderRow">

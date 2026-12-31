@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using ClaudeUsageTray.Models;
 using ClaudeUsageTray.Services;
@@ -103,6 +105,77 @@ public class WindowRowLayoutTests : IDisposable
                 vm.Dispose();
             }
         });
+    }
+
+    /// <summary>
+    /// 화면 읽기 프로그램과 tools/test-app-ui.ps1(설치 파일을 실제로 켜 보는 CI)이 보는 접근성 트리(#403).
+    /// 템플릿 안의 글자는 이 트리에 없으므로 게이지와 목록 줄이 값을 이름으로 말해야 한다. 창 제목도 그 검사가 창을 찾는 이름이다.
+    /// </summary>
+    [Fact]
+    public async Task PopupTellsItsNumbersToScreenReaders()
+    {
+        var originalLang = Loc.CurrentLang;
+        await WpfTestHost.RunAsync(() =>
+        {
+            var vm = CreateViewModel();
+            try
+            {
+                Loc.SetLanguage("en");
+                vm.HideInactiveProviders = false;
+                vm.IsOpenCodeActive = true;
+                vm.IsOpenCodeUsageEmpty = false;
+                vm.OpenCodeInputLabel = "8.6M";
+                vm.FocusedProvider = UsageProviderKind.Claude;
+                var c = vm.ClaudeVm;
+                c.IsActive = true;
+                c.HasQuotaData = true;
+                c.ShortPercent = 0.42;
+                c.ShortReset = " · resets in 2h 13m";
+                c.HasShortTimeline = true;
+                c.ShortTimePercent = 0.2;
+                c.ShortPace = GaugePace.From(0.2, 0.42, settled: true);
+
+                using var popup = new UsagePopup(vm);
+                popup.Left = -10000;
+                popup.Show();
+                popup.UpdateLayout();
+                Assert.Equal("Claude Usage", popup.Title);
+
+                var lead = Assert.Single(Peers(popup), p => p.GetClassName() == nameof(QuotaGauge) && p.GetName().Contains("42"));
+                Assert.Contains("resets in 2h 13m", lead.GetName());
+                Assert.Contains("22 pts ahead of pace", lead.GetName());
+                Assert.Equal(0.42, Assert.IsAssignableFrom<IRangeValueProvider>(lead.GetPattern(PatternInterface.RangeValue)).Value, 6);
+                Assert.Contains(Peers(popup), p => p.GetAutomationControlType() == AutomationControlType.Button && p.GetName().StartsWith("Claude, 42"));
+
+                var row = Peers(popup).First(p => p.GetAutomationControlType() == AutomationControlType.Button && p.GetName().StartsWith("OpenCode"));
+                Assert.IsAssignableFrom<IInvokeProvider>(row.GetPattern(PatternInterface.Invoke));
+                vm.FocusedProvider = UsageProviderKind.OpenCode;
+                popup.UpdateLayout();
+                Assert.Contains(Peers(popup), p => p.GetAutomationControlType() == AutomationControlType.Text && p.GetName() == "8.6M");
+                popup.Hide();
+            }
+            finally
+            {
+                Loc.SetLanguage(originalLang);
+                vm.Dispose();
+            }
+        });
+    }
+
+    private static List<AutomationPeer> Peers(UsagePopup popup)
+    {
+        var found = new List<AutomationPeer>();
+        void Walk(AutomationPeer peer)
+        {
+            peer.ResetChildrenCache();
+            foreach (var child in peer.GetChildren() ?? [])
+            {
+                if (child.IsControlElement()) found.Add(child);
+                Walk(child);
+            }
+        }
+        Walk(UIElementAutomationPeer.CreatePeerForElement(popup));
+        return found;
     }
 
     [Theory]

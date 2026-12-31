@@ -46,6 +46,9 @@ public class GaugeTrack : System.Windows.Controls.Control
         IsTabStopProperty.OverrideMetadata(typeof(GaugeTrack), new FrameworkPropertyMetadata(false));
     }
 
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new GaugePeer(this, () => Caption, () => Value);
+
     /// <summary>사용 비율(0~1).</summary>
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 

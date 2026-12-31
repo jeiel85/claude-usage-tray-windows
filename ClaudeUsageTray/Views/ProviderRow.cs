@@ -52,6 +52,9 @@ public class ProviderRow : System.Windows.Controls.Button
     public string DisplayPercent => (string)GetValue(DisplayPercentProperty);
     public string CaptionText => (string)GetValue(CaptionTextProperty);
 
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new ProviderRowPeer(this);
+
     /// <summary>
     /// Input : 초기화 라벨 " · 2h 13m 후 초기화 (01-02 09:00)"
     /// Output: 목록에 넣을 짧은 말 "2h 13m 후 초기화" — 절대 시각은 펼친 화면에 있다
