@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -136,6 +138,7 @@ fun NotificationCenterScreen(onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
     val context = LocalContext.current
@@ -147,16 +150,21 @@ internal fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
     val url = entry.clickUrl
     Card(onClick = url?.let { { context.openLink(it) } }) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-                Spacer(Modifier.width(8.dp))
-                val meta = listOf(stringResource(NotificationGroups.label(entry.category)), entry.source).filter { it.isNotBlank() }
-                Text(meta.joinToString(" · "), color = Palette.TextSoft, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                if (unread) {
-                    Chip(stringResource(R.string.history_new), Palette.OnPrimary, Palette.Primary)
-                    Spacer(Modifier.width(6.dp))
+            // The time moves to a second line when both do not fit (large font, long account name), so the name is never cut (#409).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.align(Alignment.CenterVertically).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+                    Spacer(Modifier.width(8.dp))
+                    val meta = listOf(stringResource(NotificationGroups.label(entry.category)), entry.source).filter { it.isNotBlank() }
+                    Text(meta.joinToString(" · "), color = Palette.TextSoft, fontSize = 11.sp)
                 }
-                Text(eventTime(context, entry.atMs), color = Palette.TextDim, fontSize = 11.sp)
+                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                    if (unread) {
+                        Chip(stringResource(R.string.history_new), Palette.OnPrimary, Palette.Primary)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(eventTime(context, entry.atMs), color = Palette.TextDim, fontSize = 11.sp)
+                }
             }
             Spacer(Modifier.height(2.dp))
             Text(entry.title, color = Palette.Text, fontSize = 15.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium)
@@ -166,12 +174,15 @@ internal fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
     }
 }
 
-/** Today: the time only; otherwise the date too — a history spans up to 30 days. Follows the device's 12/24 h and language. */
+/**
+ * Today: the time only; otherwise the date too — a history spans up to 30 days, so never the year, which DateUtils adds
+ * by itself to last year's dates (#409). Follows the device's 12/24 h and language.
+ */
 private fun eventTime(context: Context, ms: Long): String {
     val flags = if (DateUtils.isToday(ms)) {
         DateUtils.FORMAT_SHOW_TIME
     } else {
-        DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+        DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
     }
     return DateUtils.formatDateTime(context, ms, flags)
 }

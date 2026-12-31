@@ -3,6 +3,24 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.84.1] - 2027-01-01
+
+<!-- ko -->
+휴대폰 앱의 알림 목록을 고친 버전입니다. PC 앱은 버전 번호만 바뀝니다 (#409).
+
+### 수정
+- **휴대폰**: 알림 목록에서 작년에 받은 알림에 PC 이름이 보이지 않던 문제를 고쳤습니다. 날짜에 붙던 연도를 빼고, 글꼴을 크게 쓰거나 이름이 길어 한 줄에 들어가지 않으면 시각을 다음 줄에 보여 줍니다.
+- **휴대폰**: 연말에 내년 초의 초기화 시각이 연도까지 붙어 길어지던 것도 함께 고쳤습니다.
+<!-- /ko -->
+
+<!-- en -->
+Fixes the notification list in the phone app. On the PC only the version number changes (#409).
+
+### Fixed
+- **Phone**: Alerts received last year did not show the PC's name in the notification list. The year is no longer added to the date, and when a large font or a long name does not fit on one line, the time moves to the next line.
+- **Phone**: Late in December, reset times in early January no longer include the year either.
+<!-- /en -->
+
 ## [1.84.0] - 2026-12-31
 
 <!-- ko -->

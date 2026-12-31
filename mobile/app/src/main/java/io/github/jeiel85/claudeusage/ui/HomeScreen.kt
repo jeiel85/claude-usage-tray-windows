@@ -226,7 +226,7 @@ private const val TAB_COUNT = 2
  * Input : 초기화 시각, 지금(epoch ms)
  * Output: "2h 13m 후 초기화" 또는 (설정 → 화면) "오후 3:20 초기화"·"11월 16일 (일) 오전 9:00 초기화"
  * 핵심 로직: 시각 표시는 기기의 12/24시간 설정과 언어를 따른다(DateUtils). 오늘이 아니면 날짜를 붙인다 — 7일 창의 초기화는
- *           며칠 뒤라 시각만으로는 언제인지 알 수 없다.
+ *           며칠 뒤라 시각만으로는 언제인지 알 수 없다. 길어야 한 달 뒤라 연도는 뺀다(DateUtils 는 내년 날짜에 저절로 붙인다, #409).
  */
 @Composable
 private fun resetText(resetAtMs: Long, now: Long): String {
@@ -236,7 +236,7 @@ private fun resetText(resetAtMs: Long, now: Long): String {
         DateUtils.FORMAT_SHOW_TIME
     } else {
         DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or
-            DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY
+            DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_NO_YEAR
     }
     return stringResource(R.string.reset_at, DateUtils.formatDateTime(context, resetAtMs, flags))
 }
