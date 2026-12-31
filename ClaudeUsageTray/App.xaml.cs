@@ -22,15 +22,7 @@ public partial class App : Application
     private HmsUsageService? _hmsUsage;
     private ClaudeConsoleCreditService? _consoleCredits;
 
-    // Menu item references for status updates
-    private ToolStripMenuItem? _claudeStatusItem;
-    private ToolStripMenuItem? _codexStatusItem;
-    private ToolStripMenuItem? _openCodeStatusItem;
-    private ToolStripMenuItem? _antigravityStatusItem;
-    private ToolStripMenuItem? _nextRefreshItem;
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyIcon(IntPtr hIcon);
+    private TrayMenu? _trayMenu;
 
     private readonly bool _startsTrayApp;
 
@@ -121,50 +113,17 @@ public partial class App : Application
         _trayIcon = new NotifyIcon
         {
             Text = Loc.AgentUsageTitle,
-            Icon = DrawTrayIcon(0),
+            Icon = TrayIconRenderer.CreateIcon(0),
             Visible = true
         };
 
         _trayIcon.MouseClick += OnTrayClick;
 
-        var contextMenu = new ContextMenuStrip();
-
-        // Provider status items (read-only)
-        _claudeStatusItem    = new ToolStripMenuItem("Claude: ---")   { Enabled = false };
-        _codexStatusItem     = new ToolStripMenuItem("Codex: ---")    { Enabled = false };
-        _openCodeStatusItem  = new ToolStripMenuItem("OpenCode: ---") { Enabled = false };
-        _antigravityStatusItem = new ToolStripMenuItem("Antigravity: ---") { Enabled = false };
-        _nextRefreshItem     = new ToolStripMenuItem("Next refresh: --") { Enabled = false };
-
-        contextMenu.Items.Add(_claudeStatusItem);
-        contextMenu.Items.Add(_codexStatusItem);
-        contextMenu.Items.Add(_openCodeStatusItem);
-        contextMenu.Items.Add(_antigravityStatusItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(_nextRefreshItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-
-        var refreshItem = new ToolStripMenuItem("Refresh");
-        refreshItem.Click += async (_, _) => await _vm.RefreshNowAsync();
-        contextMenu.Items.Add(refreshItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-
-        var settingsItem = new ToolStripMenuItem(Loc.Settings);
-        settingsItem.Click += (_, _) => _popup?.ShowSettingsWindow();
-        contextMenu.Items.Add(settingsItem);
-        contextMenu.Items.Add(new ToolStripSeparator());
-
-        var quitItem = new ToolStripMenuItem("Quit");
-        quitItem.Click += (_, _) => Shutdown();
-        contextMenu.Items.Add(quitItem);
-        _trayIcon.ContextMenuStrip = contextMenu;
-
-        // Subscribe to PropertyChanged for status menu updates
-        _vm.PropertyChanged += OnVmStatusPropertyChanged;
+        _trayMenu = new TrayMenu(_vm, openSettings: () => _popup?.ShowSettingsWindow(), quit: Shutdown);
+        _trayIcon.ContextMenuStrip = _trayMenu.Strip;
 
         // Subscribe to PropertyChanged for tray icon updates
         _vm.PropertyChanged += OnVmIconPropertyChanged;
-        _vm.ClaudeVm.PropertyChanged += OnVmStatusPropertyChanged;
         _vm.ClaudeVm.PropertyChanged += OnVmIconPropertyChanged;
 
         // 풍선 알림은 트레이 아이콘을 만든 UI 스레드에서 띄운다.
@@ -172,48 +131,6 @@ public partial class App : Application
             (title, body) => Dispatcher.BeginInvoke(() => notifier.ShowLocalNotice(title, body))));
 
         await _vm.StartAsync();
-    }
-
-    private void OnVmStatusPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
-    {
-        if (!ShouldUpdateStatusMenu(sender, args.PropertyName))
-            return;
-
-        Dispatcher.Invoke(() =>
-        {
-            if (_vm is null || _claudeStatusItem is null) return;
-
-            if (_vm.IsLoading && _vm.ClaudeVm.ShortPercent == 0 && _vm.CodexPercent == 0)
-            {
-                _claudeStatusItem.Text   = "Claude: Loading...";
-                _codexStatusItem!.Text   = "Codex: Loading...";
-                _openCodeStatusItem!.Text = "OpenCode: Loading...";
-                _antigravityStatusItem!.Text = "Antigravity: Loading...";
-            }
-            else
-            {
-                // Claude Status
-                if (_vm.ClaudeVm.HasError) _claudeStatusItem.Text = $"Claude: {Loc.Unavailable}";
-                else _claudeStatusItem.Text = $"Claude: {_vm.ClaudeVm.ShortPercent:P0} (5h) / {_vm.ClaudeVm.LongPercent:P0} (7d)";
-
-                // Codex Status
-                if (_vm.CodexHasError) _codexStatusItem!.Text = $"Codex: {Loc.Unavailable}";
-                else _codexStatusItem!.Text = $"Codex: {_vm.CodexPercent:P0}";
-
-                // OpenCode Status (token-based)
-                if (_vm.OpenCodeHasError) _openCodeStatusItem!.Text = $"OpenCode: {Loc.Unavailable}";
-                else if (_vm.OpenCodeRequestCountLabel == "—" || string.IsNullOrEmpty(_vm.OpenCodeRequestCountLabel))
-                    _openCodeStatusItem!.Text = "OpenCode: —";
-                else _openCodeStatusItem!.Text = $"OpenCode: {_vm.OpenCodeRequestCountLabel} · in {_vm.OpenCodeInputLabel} · out {_vm.OpenCodeOutputLabel}";
-
-                // Antigravity Status (가장 많이 소진된 창 기준) — 할당량을 못 받았으면 0% 대신 "—"
-                if (_vm.AntigravityHasData) _antigravityStatusItem!.Text = $"Antigravity: {_vm.AntigravityPercent:P0}";
-                else if (_vm.AntigravityHasError) _antigravityStatusItem!.Text = $"Antigravity: {Loc.Unavailable}";
-                else _antigravityStatusItem!.Text = "Antigravity: —";
-            }
-
-            _nextRefreshItem!.Text = $"Next: {_vm.NextRefreshLabel}";
-        });
     }
 
     private void OnVmIconPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -242,7 +159,7 @@ public partial class App : Application
             Icon? newIcon = null;
             try
             {
-                newIcon = currentHasError ? DrawTrayIcon(-1) : DrawTrayIcon(_vm.TrayUsagePercent);
+                newIcon = TrayIconRenderer.CreateIcon(currentHasError ? TrayIconRenderer.Unknown : _vm.TrayUsagePercent);
                 _trayIcon.Icon = newIcon;
                 oldIcon?.Dispose();
                 newIcon = null;
@@ -296,28 +213,6 @@ public partial class App : Application
         });
     }
 
-    private static bool ShouldUpdateStatusMenu(object? sender, string? propertyName) =>
-        sender switch
-        {
-            MainViewModel => string.IsNullOrEmpty(propertyName) || propertyName is
-                nameof(MainViewModel.CodexPercent) or
-                nameof(MainViewModel.OpenCodeRequestCountLabel) or
-                nameof(MainViewModel.OpenCodeInputLabel) or
-                nameof(MainViewModel.OpenCodeOutputLabel) or
-                nameof(MainViewModel.AntigravityPercent) or
-                nameof(MainViewModel.AntigravityHasData) or
-                nameof(MainViewModel.AntigravityHasError) or
-                nameof(MainViewModel.CodexHasError) or
-                nameof(MainViewModel.OpenCodeHasError) or
-                nameof(MainViewModel.IsLoading) or
-                nameof(MainViewModel.NextRefreshLabel),
-            ClaudeViewModel => propertyName is
-                nameof(ClaudeViewModel.ShortPercent) or
-                nameof(ClaudeViewModel.LongPercent) or
-                nameof(ClaudeViewModel.HasError),
-            _ => false
-        };
-
     private static bool ShouldUpdateTrayIcon(object? sender, string? propertyName) =>
         sender switch
         {
@@ -359,61 +254,6 @@ public partial class App : Application
         }
     }
 
-    // usagePercent = -1 means unknown/error state → shows "?"
-    private static Icon DrawTrayIcon(double usagePercent)
-    {
-        using var bmp = new Bitmap(16, 16);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.Clear(Color.Transparent);
-
-            if (usagePercent < 0)
-            {
-                // Error state: gray background with "?" text
-                using var bgBrush = new SolidBrush(Color.FromArgb(60, 60, 70));
-                g.FillRectangle(bgBrush, 1, 1, 14, 14);
-                using var borderPen = new Pen(Color.FromArgb(100, 100, 120), 1);
-                g.DrawRectangle(borderPen, 1, 1, 13, 13);
-                using var font = new Font(new FontFamily("Arial"), 8f, System.Drawing.FontStyle.Bold);
-                using var textBrush = new SolidBrush(Color.FromArgb(180, 180, 200));
-                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString("?", font, textBrush, new RectangleF(1, 1, 14, 14), sf);
-            }
-            else
-            {
-                using var bgBrush = new SolidBrush(Color.FromArgb(40, 139, 92, 246));
-                g.FillRectangle(bgBrush, 1, 1, 14, 14);
-
-                var fillColor = usagePercent < 0.6
-                    ? Color.FromArgb(139, 92, 246)
-                    : usagePercent < 0.85
-                    ? Color.FromArgb(245, 158, 11)
-                    : Color.FromArgb(239, 68, 68);
-
-                var fillHeight = (int)(14 * usagePercent);
-                if (fillHeight > 0)
-                {
-                    using var fillBrush = new SolidBrush(fillColor);
-                    g.FillRectangle(fillBrush, 1, 15 - fillHeight, 14, fillHeight);
-                }
-
-                using var borderPen = new Pen(Color.FromArgb(139, 92, 246), 1);
-                g.DrawRectangle(borderPen, 1, 1, 13, 13);
-            }
-        }
-
-        var hIcon = bmp.GetHicon();
-        try
-        {
-            using var icon = Icon.FromHandle(hIcon);
-            return (Icon)icon.Clone();
-        }
-        finally
-        {
-            DestroyIcon(hIcon);
-        }
-    }
-
     private static void ShowCrashDialog(Exception ex)
     {
         var msg = $"Claude Usage Tray에서 예기치 않은 오류가 발생했습니다.\n\n" +
@@ -428,9 +268,7 @@ public partial class App : Application
         // Unsubscribe from PropertyChanged to prevent memory leaks
         if (_vm != null)
         {
-            _vm.PropertyChanged -= OnVmStatusPropertyChanged;
             _vm.PropertyChanged -= OnVmIconPropertyChanged;
-            _vm.ClaudeVm.PropertyChanged -= OnVmStatusPropertyChanged;
             _vm.ClaudeVm.PropertyChanged -= OnVmIconPropertyChanged;
         }
 
@@ -445,6 +283,7 @@ public partial class App : Application
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
         }
+        _trayMenu?.Dispose();
         // Mutex 는 획득한 스레드에서만 해제할 수 있다. 종료가 다른 스레드에서 시작되면
         // ReleaseMutex() 가 ApplicationException 을 던져 종료 경로 전체가 무너진다.
         // 해제하지 못해도 프로세스가 끝나면 OS 가 회수하므로 단일 인스턴스 보장에는 영향이 없다.

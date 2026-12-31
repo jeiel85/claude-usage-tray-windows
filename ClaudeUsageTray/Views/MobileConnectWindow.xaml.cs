@@ -41,7 +41,8 @@ public partial class MobileConnectWindow : Window
         DevicesHeader.Text = Loc.MobileDevicesHeader;
         NoDevicesText.Text = Loc.MobileNoDevices;
         GetAppButton.Content = Loc.MobileGetApp;
-        CloseButton.Content = Loc.MobileClose;
+        CloseButton.Content = Loc.Close;
+        HeaderCloseButton.ToolTip = Loc.Close;
 
         _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => RefreshView();
@@ -221,17 +222,24 @@ public partial class MobileConnectWindow : Window
         UpdateFirewallText();
     }
 
+    /// <summary>열린 경로도 방화벽 안내도 없으면(꺼져 있음) 빈 카드를 두지 않는다.</summary>
+    private void UpdatePathsCard() =>
+        PathsHeader.Visibility = PathsCard.Visibility =
+            PathsList.HasItems || FirewallText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     private void UpdateFirewallText()
     {
         if (_firewallInstalled is null)
         {
             FirewallText.Text = "";
             FirewallButton.Visibility = Visibility.Collapsed;
+            UpdatePathsCard();
             return;
         }
         FirewallText.Text = _firewallMessage ?? (_firewallInstalled == true ? Loc.MobileFirewallOk : Loc.MobileFirewallMissing);
         FirewallButton.Visibility = _firewallInstalled == true ? Visibility.Collapsed : Visibility.Visible;
         FirewallButton.IsEnabled = !_firewallBusy;
+        UpdatePathsCard();
     }
 
     private async void FirewallButton_Click(object sender, RoutedEventArgs e)
@@ -301,7 +309,7 @@ public partial class MobileConnectWindow : Window
         if (sender is not FrameworkElement { Tag: string deviceId }) return;
         var device = _mobile.Devices?.List().FirstOrDefault(d => d.DeviceId == deviceId);
         if (device is null) return;
-        var answer = DarkMessageBox.Show(Loc.MobileConnectTitle, Loc.MobileRevokeConfirm(device.Name), Loc.MobileRevoke, Loc.MobileClose);
+        var answer = DarkMessageBox.Show(Loc.MobileConnectTitle, Loc.MobileRevokeConfirm(device.Name), Loc.MobileRevoke, Loc.Close);
         if (answer != DarkMessageBoxResult.Confirm) return;
         _mobile.Devices?.Revoke(deviceId);
         RefreshDevices();

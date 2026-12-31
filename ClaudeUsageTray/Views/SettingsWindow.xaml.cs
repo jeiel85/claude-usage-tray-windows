@@ -86,8 +86,8 @@ public partial class SettingsWindow : Window, IDisposable
         Top  = Math.Max(workArea.Top, workArea.Bottom - ActualHeight - 8);
     }
 
-    /// <summary>XAML 의 창 상한(MaxHeight="720"). 작업 영역이 이보다 낮으면 <see cref="FitHeight"/> 로 줄인다.</summary>
-    internal const double DesignMaxHeight = 720;
+    /// <summary>XAML 의 창 높이(Height="624", 그림자 여백 포함). 작업 영역이 이보다 낮으면 <see cref="FitHeight"/> 로 줄인다.</summary>
+    internal const double DesignMaxHeight = 624;
 
     /// <summary>
     /// Input : 디자인 상한, 작업 영역 높이(DIP), 위아래 여백 합
@@ -183,7 +183,6 @@ public partial class SettingsWindow : Window, IDisposable
     private void ApplyLocalization()
     {
         TitleText.Text                      = Loc.Settings;
-        LblGeneral.Text                     = Loc.NotificationsEnabled;
         ChkEnabled.Content                  = Loc.NotificationsEnabled;
         ChkRateLimit.Content                = Loc.NotifyRateLimit;
         ChkQuotaReset.Content               = Loc.NotifyQuotaReset;
@@ -193,10 +192,10 @@ public partial class SettingsWindow : Window, IDisposable
         BtnTestNotification.Content         = Loc.TestNotification;
         LblTestNotificationHint.Text        = Loc.TestNotificationHint;
         LblThresholds.Text                  = Loc.ThresholdsLabel;
+        LblUsageAlerts.Text                 = Loc.UsageAlertsSection;
+        LblServiceConnections.Text          = Loc.ServiceConnectionsSection;
+        BtnClose.ToolTip                    = Loc.Close;
         LblNtfyTitle.Text                   = Loc.NtfyTitle;
-        LblNtfyDesc.Text                   = Loc.NtfyDesc;
-        LblStep2.Text                      = Loc.NtfyStep2;
-        LblStep3.Text                      = Loc.NtfyStep3;
         LblNtfyTopic.Text                   = Loc.NtfyTopic;
         LblNtfyHint.Text                   = Loc.NtfyPlaceholder;
         LblNtfySecurityWarning.Text        = Loc.NtfySecurityWarning;
@@ -336,19 +335,19 @@ public partial class SettingsWindow : Window, IDisposable
         // 새 ntfy 가이드 링크 — 이전 3줄 가이드를 단일 링크로 압축
         BtnNtfyDownload.Content = Loc.CurrentLang switch
         {
-            "ko" => "ntfy 가이드 ↗",
-            "zh" => "ntfy 指南 ↗",
-            "ja" => "ntfy ガイド ↗",
-            _ => "ntfy guide ↗"
+            "ko" => "ntfy 가이드",
+            "zh" => "ntfy 指南",
+            "ja" => "ntfy ガイド",
+            _ => "ntfy guide"
         };
 
         // Footer "프로젝트 페이지"
         BtnProjectPage.Content = Loc.CurrentLang switch
         {
-            "ko" => "프로젝트 페이지 ↗",
-            "zh" => "项目页面 ↗",
-            "ja" => "プロジェクトページ ↗",
-            _ => "Project Page ↗"
+            "ko" => "프로젝트 페이지",
+            "zh" => "项目页面",
+            "ja" => "プロジェクトページ",
+            _ => "Project page"
         };
 
         // Footer "기본값 복원"
@@ -467,7 +466,7 @@ public partial class SettingsWindow : Window, IDisposable
 
     private void UpdatePollingLabel(int minutes)
     {
-        TxtPollingValue.Text = minutes == 1 ? "1 min" : $"{minutes} min";
+        TxtPollingValue.Text = Loc.MinutesValue(minutes);
     }
 
     private void UpdateAutoUpdateCountdownLabel(int seconds)
@@ -1532,7 +1531,7 @@ public partial class SettingsWindow : Window, IDisposable
             var parts = new List<string> { _vm.WeatherLocationName };
             if (!string.IsNullOrEmpty(_vm.WeatherCountryCode))
                 parts.Add(_vm.WeatherCountryCode.ToUpperInvariant());
-            LblWeatherLocationSelected.Text = $"📍 {string.Join(", ", parts)}";
+            LblWeatherLocationSelected.Text = string.Join(", ", parts);
             LblWeatherLocationSelected.Visibility = Visibility.Visible;
         }
         else

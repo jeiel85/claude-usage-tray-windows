@@ -17,6 +17,10 @@
     <string name="gauge_unused">미사용</string>
     <string name="gauge_a11y">%1$d%% 사용</string>
     <string name="gauge_a11y_time">%1$d%% 사용, 기간의 %2$d%% 지남</string>
+    <string name="pace_measuring">페이스 측정 중</string>
+    <string name="pace_under">시간보다 %1$d%%p 여유</string>
+    <string name="pace_on">적정 페이스</string>
+    <string name="pace_over">시간보다 %1$d%%p 빠름</string>
     <string name="antigravity_ai_credits">Google AI 크레딧</string>
     <string name="antigravity_ai_credits_min">%1$s 이상부터 초과 사용 가능</string>
     <string name="console_credits">Console 크레딧</string>

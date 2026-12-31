@@ -46,6 +46,7 @@ public partial class UpdateDialog : Window
         UpdateBtn.Content = Loc.UpdateNow;
         CancelDownloadBtn.Content = Loc.UpdateCancelDownload;
         MinimizeBtn.ToolTip = Loc.MinimizeWindow;
+        CloseBtn.ToolTip = Loc.Close;
 
         RenderMarkdown(releaseNotes);
 
@@ -193,7 +194,7 @@ public partial class UpdateDialog : Window
             {
                 var p = new Paragraph(new Run(line.Substring(4)))
                 {
-                    FontSize = 15,
+                    FontSize = 13.5,
                     FontWeight = FontWeights.Bold,
                     Foreground = Theme.Brush("TextPrimary"),
                     Margin = new Thickness(0, 10, 0, 5)
@@ -204,10 +205,10 @@ public partial class UpdateDialog : Window
             {
                 var p = new Paragraph(new Run(line.Substring(3)))
                 {
-                    FontSize = 17,
+                    FontSize = 15,
                     FontWeight = FontWeights.Bold,
                     Foreground = Theme.Brush("TextPrimary"),
-                    Margin = new Thickness(0, 15, 0, 8)
+                    Margin = new Thickness(0, 0, 0, 8)
                 };
                 doc.Blocks.Add(p);
             }

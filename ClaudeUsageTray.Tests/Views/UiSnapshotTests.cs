@@ -86,13 +86,22 @@ public class UiSnapshotTests : IDisposable
                         // 항목까지 보려고 스크롤 안 내용을 끝까지 한 장 더 그린다(#356). 창이 떠 있는 동안 그린다.
                         Render(settings, $"settings-{i}", afterRender: () =>
                         {
-                            if (tabs.Items[index] is System.Windows.Controls.TabItem { Content: FrameworkElement tabContent }
-                                && FindChild<System.Windows.Controls.ScrollViewer>(tabContent) is { Content: FrameworkElement scrolled })
+                            if (tabs.Items[index] is System.Windows.Controls.TabItem
+                                { Content: System.Windows.Controls.ScrollViewer { Content: FrameworkElement scrolled } })
                                 RenderElement(scrolled, $"settings-{index}-full");
                         });
                     }
                 }
                 settings.Close();
+
+                using (var menu = new TrayMenu(vm, () => { }, () => { }))
+                {
+                    menu.Strip.Show(-3000, -3000);
+                    using var shot = new System.Drawing.Bitmap(menu.Strip.Width, menu.Strip.Height);
+                    menu.Strip.DrawToBitmap(shot, new System.Drawing.Rectangle(0, 0, shot.Width, shot.Height));
+                    shot.Save(Path.Combine(Environment.GetEnvironmentVariable("CUT_UI_SNAPSHOT_DIR")!, "tray-menu.png"));
+                    menu.Strip.Close();
+                }
 
                 var connect = new MobileConnectWindow(vm.Mobile);
                 Render(connect, "mobile-connect");
@@ -217,11 +226,9 @@ public class UiSnapshotTests : IDisposable
         c.HasQuotaData = true;
         c.ShortPercent = 0.42;
         c.LongPercent = 0.18;
-        c.ShortReset = "2h 13m";
-        c.LongReset = "3d 4h";
         c.ShortTimePercent = 0.55;
         c.HasShortTimeline = true;
-        c.ShortUsageCapped = 0.42;
+        c.ShortPace = GaugePace.From(c.ShortTimePercent, c.ShortPercent, settled: true);
         c.LongTimePercent = 0.6;
         c.HasLongTimeline = true;
         // 7일 차트 — 오늘 막대만 진한 색(#392).
@@ -229,7 +236,7 @@ public class UiSnapshotTests : IDisposable
         vm.HistoryData = daily
             .Select((tokens, i) => new DailyStats(DateTime.Now.AddDays(i - 6).ToString("yyyy-MM-dd"), tokens, 0, 0, 0, 1))
             .ToList();
-        c.LongUsageCapped = 0.18;
+        c.LongPace = GaugePace.From(c.LongTimePercent, c.LongPercent, settled: true);
         c.IsActive = true;
         c.ShortSummary = "42% · 2h 13m";
         c.LongSummary = "18% · 3d 4h";
@@ -239,14 +246,22 @@ public class UiSnapshotTests : IDisposable
         vm.TodayOutputTokens = 34_000;
         vm.TodayCacheRead = 2_500_000;
         vm.TodayCacheWrite = 80_000;
-        vm.SessionsLabel = "3";
+        vm.SessionsLabel = Loc.Sessions(3);
+        vm.LastUpdatedLabel = Loc.UpdatedAt("21:44");
+        vm.CodexShortWindowLabel = Loc.CodexWindowLabel(300);
+        vm.CodexLongWindowLabel = Loc.CodexWindowLabel(10080);
         vm.TodayCostLabel = "$4.21";
         vm.IsCodexActive = true;
         vm.CodexPercent = 0.37;
-        vm.CodexReset = "4h 2m";
         vm.CodexLongPercent = 0.6;
-        vm.CodexLongReset = "5d";
         vm.IsCodexLongVisible = true;
+        // Codex 는 시간보다 앞선 상태로 둔다 — 초과 색과 문장이 보이게.
+        vm.HasCodexShortTimeline = true;
+        vm.CodexShortTimePercent = 0.2;
+        vm.CodexShortPace = GaugePace.From(0.2, vm.CodexPercent, settled: true);
+        vm.HasCodexLongTimeline = true;
+        vm.CodexLongTimePercent = 0.71;
+        vm.CodexLongPace = GaugePace.From(0.71, vm.CodexLongPercent, settled: true);
 
         // 크레딧(#351) — Claude 는 켠 적 있지만 지금 꺼진 추가 사용(금액 · 이유), Codex 는 크레딧 잔액.
         var extra = new ExtraUsage
@@ -273,6 +288,11 @@ public class UiSnapshotTests : IDisposable
         vm.IsAntigravityEnabled = true;
         vm.ShowAntigravityThirdPartyQuota = true;
         vm.ShowAbsoluteResetTime = true;
+        // 절대 시각 설정을 바꾸면 라벨을 다시 만들므로 그 뒤에 채운다.
+        c.ShortReset = UsageCalculator.FormatResetLabel(now.AddHours(2).AddMinutes(14), false, true, now);
+        c.LongReset = UsageCalculator.FormatResetLabel(now.AddDays(3).AddHours(4), false, true, now);
+        vm.CodexReset = UsageCalculator.FormatResetLabel(now.AddHours(4), false, true, now);
+        vm.CodexLongReset = UsageCalculator.FormatResetLabel(now.AddDays(5), false, true, now);
         vm.AntigravityVm.ApplyQuota(
         [
             new AntigravityModelQuota

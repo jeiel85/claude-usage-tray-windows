@@ -28,7 +28,8 @@ public class AlertPriorityTests
         var push = new RecordingPush();
         var notifier = new NotificationService(() => null) { AppPush = push };
         send(notifier);
-        Assert.True(push.Sent.TryTake(out var sent, TimeSpan.FromSeconds(5)), "push was not sent");
+        // 보내기는 Task.Run 이라 전체 테스트가 스레드 풀을 채우면 늦게 시작한다(코어 4개에서 5초를 넘긴 적이 있다). 오면 바로 끝나는 상한일 뿐이다.
+        Assert.True(push.Sent.TryTake(out var sent, TimeSpan.FromSeconds(60)), "push was not sent");
         return sent;
     }
 

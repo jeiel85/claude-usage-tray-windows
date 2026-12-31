@@ -3,6 +3,34 @@
 모든 주요 변경 사항을 이 파일에 기록합니다.
 [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식을 따릅니다.
 
+## [1.84.0] - 2026-12-31
+
+<!-- ko -->
+PC 와 휴대폰 앱의 화면을 "게이지가 주인공"이라는 기준으로 다시 만들었습니다. 기능과 설정값은 그대로입니다 (#403).
+
+### 변경
+- **팝업**: 고른 서비스의 사용량을 큰 숫자와 굵은 막대로 보여 주고, 그 아래에 "시간보다 13%p 여유"처럼 지금 속도를 한 문장으로 알려 줍니다. 나머지 서비스는 막대가 든 목록으로 한눈에 비교하고, 누르면 위쪽에 펼쳐집니다.
+- 시간보다 앞서 쓴 부분은 막대에서 노랑으로 표시됩니다. Claude 에만 있던 표시가 모든 서비스에 적용됩니다.
+- **설정 창**: 왼쪽 메뉴와 넓은 화면으로 바꾸고, 항목마다 설명을 붙였습니다.
+- **트레이**: 아이콘이 둥근 게이지로 바뀌고, 우클릭 메뉴가 어두운 화면과 앱 언어를 따릅니다.
+- **대화상자**: 업데이트·확인·Console 비용·휴대폰 연결 창의 모양을 맞췄습니다.
+- **휴대폰**: 계정 카드마다 첫 사용량을 크게 보여 주고 PC 와 같은 속도 문장을 붙였습니다. 막대는 70%·90%에서 색이 바뀌는 대신 PC 처럼 시간보다 앞선 부분만 노랑이고, 90%부터는 숫자가 빨강입니다.
+- 서비스 표식을 두 글자(Cl·Cx·Oc·Ds·Ag)로 바꿔 Claude 와 Codex 가 구분됩니다.
+<!-- /ko -->
+
+<!-- en -->
+The PC and phone screens have been rebuilt around the gauges. Features and saved settings are unchanged (#403).
+
+### Changed
+- **Popup**: The selected service shows its usage as a large number and a thick bar, with one sentence about your pace, such as "13 pts under pace". The other services are listed with their own bars; click one to open it at the top.
+- The part of a bar that is ahead of time is now yellow for every service, not only Claude.
+- **Settings**: A menu on the left, a wider window, and a short description for each option.
+- **Tray**: The icon is now a round gauge, and the right-click menu is dark and follows the app language.
+- **Dialogs**: The update, confirmation, Console cost and phone connection windows now share one look.
+- **Phone**: Each account card shows its first limit large, with the same pace sentence as the PC. Instead of changing colour at 70% and 90%, bars turn yellow only where usage is ahead of time, and the number turns red from 90%.
+- Service marks now use two letters (Cl, Cx, Oc, Ds, Ag), so Claude and Codex are easy to tell apart.
+<!-- /en -->
+
 ## [1.83.0] - 2026-12-22
 
 <!-- ko -->

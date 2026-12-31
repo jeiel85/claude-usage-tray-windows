@@ -14,45 +14,8 @@
         ShowInTaskbar="False"
         ResizeMode="NoResize">
 
-    <Window.Resources>
-
-        <Style x:Key="SectionLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-            <Setter Property="Margin" Value="0,12,0,6"/>
-        </Style>
-
-        <Style x:Key="LinkBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <TextBlock x:Name="Lbl" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                   FontSize="{TemplateBinding FontSize}" TextDecorations="Underline"/>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextSecondary}"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextDisabled}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-
-    <Border Margin="15">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="15" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-        </Border.Effect>
-        <Border Background="{StaticResource BgBrush}" CornerRadius="10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+    <Border Style="{StaticResource WindowShell}">
+        <Border Style="{StaticResource WindowFrame}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -60,74 +23,81 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0" Padding="20,14"
-                        MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                    <TextBlock x:Name="TitleText" Foreground="{StaticResource TextPrimary}" FontSize="15" FontWeight="SemiBold"/>
+                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,10,10,10" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <DockPanel>
+                        <Button x:Name="HeaderCloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="CloseButton_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}"/>
+                        </Button>
+                        <TextBlock x:Name="TitleText" Style="{StaticResource WindowTitle}"/>
+                    </DockPanel>
                 </Border>
 
                 <ScrollViewer x:Name="QrScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="20,14,20,6">
-                        <TextBlock x:Name="HintText" Foreground="{StaticResource TextSecondary}" FontSize="11" TextWrapping="Wrap"/>
+                    <StackPanel Margin="20,14,20,16">
+                        <TextBlock x:Name="HintText" Style="{StaticResource Hint}"/>
 
                         <!-- QR 은 칸이 물리 픽셀 정수배가 되게 그려 1:1(Stretch=None)로 둔다 — 줄이면 칸 폭이 들쭉날쭉해져
                              휴대폰이 못 읽는다(#251). 칸 크기는 PairingQr.MaxSideDip(360) + 여백, 창 폭(470)은 스크롤바가
                              생겨도 이 칸이 들어가게 정했다. 흰 여백 4칸은 비트맵에 들어 있다. 작업 영역이 낮으면
                              FitQrToViewport 가 QR 이 첫 화면에 들도록 이 칸과 비트맵을 함께 줄인다(#253). -->
-                        <Border x:Name="QrFrame" Background="White" CornerRadius="10" Padding="4" Margin="0,12,0,6"
+                        <Border x:Name="QrFrame" Background="White" CornerRadius="10" Padding="4" Margin="0,10,0,4"
                                 HorizontalAlignment="Center" Width="368" Height="368">
                             <Image x:Name="QrImage" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True"/>
                         </Border>
-                        <Grid Margin="0,0,0,4">
-                            <TextBlock x:Name="CountdownText" Foreground="{StaticResource TextDim}" FontSize="10" VerticalAlignment="Center"/>
-                            <Button x:Name="NewQrButton" Style="{StaticResource LinkBtn}" HorizontalAlignment="Right" Click="NewQrButton_Click"/>
+                        <Grid Margin="0,2,0,0">
+                            <TextBlock x:Name="CountdownText" Foreground="{StaticResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
+                            <Button x:Name="NewQrButton" Style="{StaticResource QuietButton}" HorizontalAlignment="Right" Margin="0,0,-8,0" Click="NewQrButton_Click"/>
                         </Grid>
                         <!-- 같은 일회용 코드를 다른 PC 에 붙여 넣으면 PC 동기화가 된다(#223) -->
-                        <Button x:Name="CopyCodeButton" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="0,0,0,4" Click="CopyCodeButton_Click"/>
-                        <TextBlock x:Name="CopyCodeResult" Foreground="{StaticResource TextSecondary}" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"/>
-                        <TextBlock x:Name="StatusText" Foreground="{StaticResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed"/>
-                        <TextBlock x:Name="WatchingText" Foreground="{StaticResource SuccessBrush}" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed"/>
+                        <Button x:Name="CopyCodeButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="CopyCodeButton_Click"/>
+                        <TextBlock x:Name="CopyCodeResult" Style="{StaticResource NoticeInfo}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="StatusText" Style="{StaticResource NoticeInfo}" Foreground="{StaticResource WarningBrush}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="WatchingText" Style="{StaticResource NoticeInfo}" Foreground="{StaticResource SuccessBrush}" Visibility="Collapsed"/>
 
-                        <TextBlock x:Name="PathsHeader" Style="{StaticResource SectionLabel}"/>
-                        <ItemsControl x:Name="PathsList">
+                        <!-- 열린 경로 -->
+                        <TextBlock x:Name="PathsHeader" Style="{StaticResource SectionTitle}" Margin="2,20,0,8"/>
+                        <Border x:Name="PathsCard" Style="{StaticResource Card}" Padding="14,11">
+                            <StackPanel>
+                                <ItemsControl x:Name="PathsList" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Foreground="{StaticResource TextBody}" FontSize="12" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="FirewallText" Style="{StaticResource Hint}"/>
+                                <Button x:Name="FirewallButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,9,0,0" Click="FirewallButton_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 연결된 기기 -->
+                        <TextBlock x:Name="DevicesHeader" Style="{StaticResource SectionTitle}" Margin="2,20,0,8"/>
+                        <TextBlock x:Name="NoDevicesText" Style="{StaticResource Hint}" Margin="2,0,0,0"/>
+                        <ItemsControl x:Name="DevicesList" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" Foreground="{StaticResource TextBody}" FontSize="11" Margin="0,0,0,3" TextWrapping="Wrap"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="FirewallText" Foreground="{StaticResource TextSecondary}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,4"/>
-                        <Button x:Name="FirewallButton" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Click="FirewallButton_Click"/>
-
-                        <TextBlock x:Name="DevicesHeader" Style="{StaticResource SectionLabel}"/>
-                        <TextBlock x:Name="NoDevicesText" Foreground="{StaticResource TextDim}" FontSize="11"/>
-                        <ItemsControl x:Name="DevicesList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,6">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource Card}" Padding="14,9,6,9" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="{Binding RevokeLabel}"
+                                                    Tag="{Binding DeviceId}" VerticalAlignment="Center" Margin="8,0,0,0" Click="RevokeButton_Click"/>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextPrimary}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextDim}" FontSize="10"/>
+                                                <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextPrimary}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextDim}" FontSize="11" Margin="0,1,0,0"/>
                                             </StackPanel>
-                                            <Button Grid.Column="1" Style="{StaticResource LinkBtn}" Content="{Binding RevokeLabel}"
-                                                    Tag="{Binding DeviceId}" VerticalAlignment="Center" Click="RevokeButton_Click"/>
-                                        </Grid>
+                                        </DockPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <Button x:Name="GetAppButton" Style="{StaticResource LinkBtn}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="GetAppButton_Click"/>
                     </StackPanel>
                 </ScrollViewer>
 
-                <Border Grid.Row="2" Padding="20,10,20,16">
-                    <Button x:Name="CloseButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="CloseButton_Click"/>
+                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,12,20,12">
+                    <DockPanel>
+                        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Click="CloseButton_Click"/>
+                        <Button x:Name="GetAppButton" Style="{StaticResource ExternalButton}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="GetAppButton_Click"/>
+                    </DockPanel>
                 </Border>
             </Grid>
         </Border>

@@ -48,7 +48,7 @@ import java.util.Locale
  * display settings in every app language, at the default and the largest font size, on a 360 dp wide phone.
  *
  * What fails a case: a text cut off or ended with "…", or a line broken inside a Latin word or a number (a sign that a
- * row squeezed its label to a sliver). Also the accessibility rules of #246/#272: the monogram letter is not read out,
+ * row squeezed its label to a sliver). Also the accessibility rules of #246/#272: the service mark is not read out,
  * every usage bar says its value. With `-Proborazzi.test.record=true` each case also writes a PNG to
  * `app/build/outputs/roborazzi/` to look at; the PNGs are not compared against stored ones (D-2).
  */
@@ -154,7 +154,7 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
         if (screen == "accounts" || screen == "credits") {
             // #246: the monogram is decoration — the card already says the provider's name.
             // The merged tree is what TalkBack walks; the unmerged one still holds the cleared Text node.
-            compose.onAllNodesWithText("C").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+            listOf("Cl", "Cx", "Ag").forEach { mark -> assertEquals(0, compose.onAllNodesWithText(mark).fetchSemanticsNodes().size) }
             // #272: every usage bar is a progress bar with its value in words.
             val bars = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true)
                 .fetchSemanticsNodes()

@@ -57,7 +57,8 @@ Check '트레이를 누르면 팝업이 열림' ($null -ne $window)
 
 $row = WaitFor {
     $window.FindAll('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)) |
-        Where-Object { (Texts $_) -contains 'OpenCode' } | Select-Object -First 1
+        # 목록 줄은 "OpenCode, 1 요청, …" 처럼 보이는 값을 이름으로 말한다(ProviderRowPeer) — 템플릿 안 글자는 접근성 트리에 없다
+        Where-Object { $_.Current.Name -match '^OpenCode\b' } | Select-Object -First 1
 }
 Check '팝업에 OpenCode 가 보임' ($null -ne $row)
 if (-not ((Texts $window) -match '8\.6')) { $row.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }

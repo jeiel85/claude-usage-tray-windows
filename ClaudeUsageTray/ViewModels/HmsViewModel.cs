@@ -136,6 +136,7 @@ public sealed partial class HmsViewModel : ObservableObject
         var row = new QuotaGaugeRow
         {
             Key = "hms:daily",
+            IsLead = true,
             DisplayName = Loc.HmsDailyLabel,
             UsagePercent = usage.UsagePercent,
             Summary = summary,

@@ -90,6 +90,8 @@ import io.github.jeiel85.claudeusage.data.PcNames
 import io.github.jeiel85.claudeusage.domain.AccountAggregator
 import io.github.jeiel85.claudeusage.domain.AccountCard
 import io.github.jeiel85.claudeusage.domain.CreditText
+import io.github.jeiel85.claudeusage.domain.Pace
+import io.github.jeiel85.claudeusage.domain.PaceKind
 import io.github.jeiel85.claudeusage.domain.PcConnection
 import io.github.jeiel85.claudeusage.domain.PcStatus
 import io.github.jeiel85.claudeusage.domain.PcVersions
@@ -289,8 +291,8 @@ private fun Hint(text: String) {
 }
 
 /**
- * One account across every PC that reports it. Monogram, name and plan on top; one two-line row per window
- * (name and reset time with the percentage at the right, the bar below); then today's totals and the PCs.
+ * One account across every PC that reports it. Mark, name and plan on top; the first window as one large gauge with its pace
+ * in words ([LeadGauge]), the rest as two-line rows; then today's totals and the PCs.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -301,7 +303,7 @@ internal fun AccountCardView(card: AccountCard, now: Long) {
     Card {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Monogram(name.take(1), color)
+                Monogram(providerMark(card.provider), color)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     if (card.planType.isNotBlank()) {
@@ -353,17 +355,17 @@ internal fun AccountCardView(card: AccountCard, now: Long) {
                                         Text(desc, color = Palette.TextDim, fontSize = 11.sp, lineHeight = 15.sp)
                                     }
                                 }
-                                section.gauges.forEach { GaugeRow(it, now, color, compactLabel = true) }
+                                section.gauges.forEachIndexed { i, g ->
+                                    if (index == 0 && i == 0) LeadGauge(g, now, color, compactLabel = true) else GaugeRow(g, now, color, compactLabel = true)
+                                }
                             }
                         } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                section.gauges.forEach { GaugeRow(it, now, color) }
-                            }
+                            Gauges(section.gauges, now, color, lead = index == 0)
                         }
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { card.gauges.forEach { GaugeRow(it, now, color) } }
+                Gauges(card.gauges, now, color, lead = true)
             }
             if (authFailed.isNotEmpty()) {
                 Text(
@@ -455,6 +457,7 @@ private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BesideOrBelow(
             gap = 12.dp,
+            wholeStart = true, // Korean and Japanese may break anywhere: "01-20 만|료"
             start = { Text(label) },
             end = {
                 Text(
@@ -479,7 +482,7 @@ private fun ConsoleCreditsRow(credits: ConsoleCredits, now: Long) {
  *
  * [belowAtEnd]: on one line [end] sits at the right edge and, below, right-aligned (an amount); otherwise it follows
  * [start] and, below, starts at the left (a chip after a name). [centered] centres the two on one line instead of
- * aligning their bottoms.
+ * aligning their bottoms. [wholeStart] keeps them on one line only while [start] needs no line break at all.
  */
 @Composable
 private fun BesideOrBelow(
@@ -488,6 +491,7 @@ private fun BesideOrBelow(
     end: @Composable () -> Unit,
     belowAtEnd: Boolean = true,
     centered: Boolean = false,
+    wholeStart: Boolean = false,
 ) {
     Layout(contents = listOf(start, end)) { (startPart, endPart), constraints ->
         val first = startPart.single()
@@ -497,7 +501,7 @@ private fun BesideOrBelow(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val endWidth = minOf(second.maxIntrinsicWidth(Constraints.Infinity), width)
         val startRoom = width - endWidth - gapPx
-        val beside = startRoom >= first.minIntrinsicWidth(Constraints.Infinity) && startRoom >= width / 3
+        val beside = startRoom >= (if (wholeStart) first.maxIntrinsicWidth(Constraints.Infinity) else first.minIntrinsicWidth(Constraints.Infinity)) && startRoom >= width / 3
         if (beside) {
             val endPlaced = second.measure(loose.copy(maxWidth = endWidth))
             val startPlaced = first.measure(loose.copy(maxWidth = startRoom))
@@ -556,6 +560,14 @@ private fun DeviceChip(name: String, online: Boolean) {
     }
 }
 
+/** 게이지 여러 개 — [lead] 면 첫 번째를 크게 그린다. */
+@Composable
+private fun Gauges(gauges: List<Gauge>, now: Long, color: Color, lead: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        gauges.forEachIndexed { i, g -> if (lead && i == 0) LeadGauge(g, now, color) else GaugeRow(g, now, color) }
+    }
+}
+
 private data class GaugeSection(val groupKey: String, val gauges: List<Gauge>)
 
 private fun groupGauges(gauges: List<Gauge>): List<GaugeSection> {
@@ -583,25 +595,83 @@ private fun localizedAntigravityGroup(gauge: Gauge): String {
     }
 }
 
+/** 창 이름 — [compact] 는 그룹 제목 아래라 모델 이름을 빼고 기간만 적는다. */
+@Composable
+private fun gaugeLabel(g: Gauge, compact: Boolean): String = if (compact) {
+    windowLabel(g.windowMinutes) ?: g.name.substringAfter(" · ", g.name)
+} else {
+    when (g.kind) {
+        GaugeKind.SHORT, GaugeKind.LONG -> windowLabel(g.windowMinutes) ?: if (g.kind == GaugeKind.SHORT) "5h" else "7d"
+        GaugeKind.EXTRA -> stringResource(R.string.gauge_extra)
+        GaugeKind.NAMED -> g.name
+    }
+}
+
+@Composable
+private fun gaugeReset(g: Gauge, now: Long, compact: Boolean): String? =
+    g.resetAtMs?.let { resetText(it, now) } ?: if (compact && g.usage <= 0.0) stringResource(R.string.gauge_unused) else null
+
+/** 게이지 아래 한 문장 — PC 팝업과 같은 말("시간보다 13%p 여유"). */
+@Composable
+private fun paceSentence(pace: Pace): String = when (pace.kind) {
+    PaceKind.MEASURING -> stringResource(R.string.pace_measuring)
+    PaceKind.UNDER -> stringResource(R.string.pace_under, pace.points)
+    PaceKind.ON_PACE -> stringResource(R.string.pace_on)
+    PaceKind.OVER -> stringResource(R.string.pace_over, pace.points)
+}
+
+/**
+ * Input : 카드의 첫 게이지, 지금(epoch ms), 서비스 색
+ * Output: 큰 퍼센트와 창 이름 | 초기화 시각, 굵은 막대, 페이스 한 문장 — PC 팝업의 주 게이지(QuotaGauge IsLead)와 같은 구성(#403)
+ * 핵심 로직: 카드를 여는 이유가 이 값 하나라 카드에서 가장 크게 둔다. 초기화 문구가 길면(날짜·큰 글자) 다음 줄로 내린다.
+ */
+@Composable
+private fun LeadGauge(g: Gauge, now: Long, color: Color, compactLabel: Boolean = false) {
+    val label = gaugeLabel(g, compactLabel)
+    val reset = gaugeReset(g, now, compactLabel)
+    val time = g.timeProgress(now)
+    val pace = Pace.of(g.usage, time)
+    val value = buildAnnotatedString {
+        withStyle(SpanStyle(color = Palette.usageText(g.usage), fontWeight = FontWeight.Bold, fontSize = 34.sp, fontFeatureSettings = "tnum")) {
+            append("${(g.usage * 100).toInt()}%")
+        }
+        append("  ")
+        withStyle(SpanStyle(color = Palette.Text, fontWeight = FontWeight.Medium, fontSize = 15.sp)) { append(label) }
+    }
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        if (reset != null) {
+            BesideOrBelow(
+                gap = 12.dp,
+                start = { Text(value) },
+                end = { Text(reset, color = Palette.TextSoft, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.padding(bottom = 6.dp)) },
+            )
+        } else {
+            Text(value)
+        }
+        Spacer(Modifier.height(6.dp))
+        UsageBar(g.usage, time, color, over = pace?.kind == PaceKind.OVER, thickness = 10.dp)
+        if (pace != null) {
+            Spacer(Modifier.height(9.dp))
+            Text(
+                paceSentence(pace),
+                color = if (pace.kind == PaceKind.OVER) Palette.Warn else Palette.TextSoft,
+                fontSize = 13.sp,
+            )
+        }
+    }
+}
+
 /**
  * Input : 게이지 1개, 지금(epoch ms), 서비스 색
  * Output: 두 줄 — 위는 (창 이름 + 초기화 시각 | 퍼센트), 아래는 막대
  * 핵심 로직: 초기화 문구를 이름과 같은 줄에 붙여 세 줄을 두 줄로 줄인다. 긴 문구(날짜가 붙은 시각, 긴 모델 이름)는 말줄임 없이
- *           줄바꿈한다 — 시각이 잘리면 언제 초기화되는지 알 수 없다. 퍼센트는 70% 부터 막대와 같은 색으로 바뀐다.
+ *           줄바꿈한다 — 시각이 잘리면 언제 초기화되는지 알 수 없다.
  */
 @Composable
 private fun GaugeRow(g: Gauge, now: Long, color: Color, compactLabel: Boolean = false) {
-    val label = if (compactLabel) {
-        windowLabel(g.windowMinutes) ?: g.name.substringAfter(" · ", g.name)
-    } else {
-        when (g.kind) {
-            GaugeKind.SHORT, GaugeKind.LONG -> windowLabel(g.windowMinutes) ?: if (g.kind == GaugeKind.SHORT) "5h" else "7d"
-            GaugeKind.EXTRA -> stringResource(R.string.gauge_extra)
-            GaugeKind.NAMED -> g.name
-        }
-    }
-    val reset = g.resetAtMs?.let { resetText(it, now) }
-        ?: if (compactLabel && g.usage <= 0.0) stringResource(R.string.gauge_unused) else null
+    val label = gaugeLabel(g, compactLabel)
+    val reset = gaugeReset(g, now, compactLabel)
+    val time = g.timeProgress(now)
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = Palette.Text, fontWeight = FontWeight.Medium, fontSize = 14.sp)) { append(label) }
         if (reset != null) {
@@ -610,31 +680,31 @@ private fun GaugeRow(g: Gauge, now: Long, color: Color, compactLabel: Boolean = 
         }
     }
     // One TalkBack stop per row: name and reset, then the bar's "42% used, 60% of the period elapsed" (#272).
-    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(text, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
             Text(
                 "${(g.usage * 100).toInt()}%",
                 color = Palette.usageText(g.usage),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
                 style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
-        UsageBar(g.usage, g.timeProgress(now), color)
+        UsageBar(g.usage, time, color, over = Pace.of(g.usage, time)?.kind == PaceKind.OVER)
     }
 }
 
 /**
- * Input : 사용률(0..1), 창 경과율(0..1, 모르면 null), 서비스 색(70% 미만일 때의 막대색)
- * Output: 막대와 그 위의 시간선 — PC 팝업과 같은 뜻의 세로 마커(#269). 막대가 마커보다 앞서면 이번 창을 평소보다 빨리 쓰는 중.
+ * Input : 사용률(0..1), 창 경과율(0..1, 모르면 null), 서비스 색, 시간보다 앞섰는지([over]), 막대 두께
+ * Output: 막대와 그 위의 시간선 — PC 팝업과 같은 뜻의 세로 마커(#269). 앞섰으면 시간선까지는 서비스 색, 넘은 만큼은 경고색(#403).
  * 핵심 로직: 마커는 막대 위아래로 3dp 넘치게 그려 채워진 부분 위에서도 보이게 하고, 카드색 테두리로 막대색과 떼어 놓는다.
- *           바깥 Box 는 자르지 않고(넘친 부분이 보이도록) 막대 Box 만 둥글게 자른다 — 줄 높이는 그대로 8dp.
+ *           바깥 Box 는 자르지 않고(넘친 부분이 보이도록) 막대 Box 만 둥글게 자른다 — 줄 높이는 그대로다.
  *           TalkBack 에는 진행 막대로 알리고 "42% 사용, 기간의 60% 지남" 처럼 두 값을 읽힌다(#272) — 마커는 눈으로만 보인다.
  */
 @Composable
-internal fun UsageBar(usage: Double, timeProgress: Double?, color: Color) {
+internal fun UsageBar(usage: Double, timeProgress: Double?, color: Color, over: Boolean = false, thickness: Dp = 6.dp) {
     val fraction = usage.toFloat().coerceIn(0f, 1f)
     val marker = timeProgress?.toFloat()?.coerceIn(0f, 1f)
     val usedPercent = (fraction * 100).toInt()
@@ -646,7 +716,7 @@ internal fun UsageBar(usage: Double, timeProgress: Double?, color: Color) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(thickness)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 stateDescription = spoken
@@ -665,18 +735,16 @@ internal fun UsageBar(usage: Double, timeProgress: Double?, color: Color) {
             },
     ) {
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(Palette.Track)) {
-            if (fraction > 0f) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .widthIn(min = 8.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(50))
-                        .background(Palette.forUsage(usage, normal = color)),
-                )
-            }
+            val ahead = over && marker != null
+            if (fraction > 0f) BarFill(fraction, thickness, if (ahead) Palette.Warn else color)
+            if (ahead && marker!! > 0f) BarFill(minOf(marker, fraction), thickness, color)
         }
     }
+}
+
+@Composable
+private fun BarFill(fraction: Float, minWidth: Dp, color: Color) {
+    Box(Modifier.fillMaxWidth(fraction).widthIn(min = minWidth).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
 }
 
 /** One paired PC: its state as a coloured chip, details below, rename and removal behind the overflow menu. */

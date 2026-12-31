@@ -280,14 +280,11 @@ public class MainViewModelIntegrationTests : IDisposable
                 var gauges = Assert.IsType<System.Windows.Controls.StackPanel>(
                     popup.FindName("OpenCodeQuotaGauges"));
                 Assert.Equal(3, gauges.Children.Count);
-                Assert.All(gauges.Children.Cast<System.Windows.UIElement>(), child =>
-                    Assert.IsType<System.Windows.Controls.StackPanel>(child));
-                Assert.NotNull(popup.FindName("OpenCodeRollingGauge"));
-                Assert.NotNull(popup.FindName("OpenCodeWeeklyGauge"));
-                Assert.NotNull(popup.FindName("OpenCodeMonthlyGauge"));
-                Assert.NotNull(popup.FindName("OpenCodeRollingTimelineMarker"));
-                Assert.NotNull(popup.FindName("OpenCodeWeeklyTimelineMarker"));
-                Assert.NotNull(popup.FindName("OpenCodeMonthlyTimelineMarker"));
+                // 세 창 모두 공용 게이지이고, 가장 짧은 창 하나만 크게 그린다(#403).
+                var rows = gauges.Children.Cast<System.Windows.UIElement>().Select(c => Assert.IsType<QuotaGauge>(c)).ToList();
+                Assert.Equal(["OpenCodeRolling", "OpenCodeWeekly", "OpenCodeMonthly"], rows.Select(r => r.Name));
+                Assert.Equal([true, false, false], rows.Select(r => r.IsLead));
+                Assert.All(rows, r => Assert.Same(popup.FindResource("OpenCodeBrush"), r.Fill));
                 // #354 구분선 규칙: 게이지 영역과 토큰 타일 사이에는 선 없이 여백만 둔다(선이 빈 게이지 트랙처럼 읽혔다).
                 Assert.Null(popup.FindName("OpenCodeStatsSeparator"));
                 Assert.NotNull(popup.FindName("OpenCodeTokenTiles"));
@@ -500,10 +497,10 @@ public class MainViewModelIntegrationTests : IDisposable
                 list.UpdateLayout();
                 Assert.Equal(2, list.Items.Count);
 
-                // 두 행 모두 provider 색 게이지를 쓴다 (다른 provider 와 같은 스타일 리소스).
-                var bars = FindChildren<System.Windows.Controls.ProgressBar>(list).ToList();
-                Assert.Equal(2, bars.Count);
-                Assert.All(bars, bar => Assert.Same(popup.FindResource("AntigravityBarStyle"), bar.Style));
+                // 두 행 모두 provider 색 공용 게이지를 쓴다.
+                var gauges = FindChildren<QuotaGauge>(list).ToList();
+                Assert.Equal(2, gauges.Count);
+                Assert.All(gauges, g => Assert.Same(popup.FindResource("AntigravityBrush"), g.Fill));
 
                 // 시간선 마커는 창 길이를 아는 행(주간)에만 보인다.
                 var markers = FindChildren<ClaudeUsageTray.Views.TimelineMarker>(list).ToList();
@@ -512,20 +509,16 @@ public class MainViewModelIntegrationTests : IDisposable
                 Assert.Equal(1, markers.Count(m => m.Visibility == System.Windows.Visibility.Collapsed));
 
                 // 요약("60% 사용 · 잔량 40%")은 Claude·Codex 주 게이지(#224)와 같이 막대 아래 중복 줄을 두지 않고
-                // 라벨 툴팁에 두며, 라벨 글자 크기도 Claude 주 게이지(11.5pt)와 맞춘다(#346).
+                // 라벨 툴팁에 둔다. 글자 크기는 공용 게이지가 정하므로 큰 게이지는 Claude 큰 게이지와 같다(#346, #403).
                 var texts = FindChildren<System.Windows.Controls.TextBlock>(list)
                     .Select(t => t.Text)
                     .ToList();
                 Assert.DoesNotContain(Loc.UsageSummary(0.6), texts);
                 Assert.DoesNotContain(Loc.UsageSummary(0.9), texts);
 
-                var claudeShortLabel = Assert.IsType<System.Windows.Controls.TextBlock>(popup.FindName("ClaudeShortLabel"));
-                var gaugeLabels = FindChildren<System.Windows.Controls.TextBlock>(list)
-                    .Where(t => t.Name == "AntigravityGaugeLabel")
-                    .ToList();
-                Assert.Equal(2, gaugeLabels.Count);
-                Assert.All(gaugeLabels, label => Assert.Equal(claudeShortLabel.FontSize, label.FontSize));
-                var tooltips = gaugeLabels.Select(l => l.ToolTip as string).ToList();
+                var claudeShort = Assert.IsType<QuotaGauge>(popup.FindName("ClaudeShort"));
+                Assert.Same(claudeShort.Template, Assert.Single(gauges, g => g.IsLead).Template);
+                var tooltips = gauges.Select(g => ((System.Windows.Controls.TextBlock)g.Template.FindName("PART_Label", g)).ToolTip as string).ToList();
                 Assert.Contains(Loc.UsageSummary(0.6), tooltips);
                 Assert.Contains(Loc.UsageSummary(0.9), tooltips);
 
@@ -645,7 +638,7 @@ public class MainViewModelIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// Codex 추가 한도(이미지 생성 등, #182)가 기본 창과 같은 게이지 구조(Codex 색 · 시간선 · 요약 한 줄)로
+    /// Codex 추가 한도(이미지 생성 등, #182)가 기본 창과 같은 게이지 구조(Codex 색 · 시간선)로
     /// 기본 창 아래에 그려지는지 — 실제 화면 트리로 확인한다.
     /// </summary>
     [Fact]
@@ -674,9 +667,9 @@ public class MainViewModelIntegrationTests : IDisposable
                 list.UpdateLayout();
                 Assert.Equal(2, list.Items.Count);
 
-                var bars = FindChildren<System.Windows.Controls.ProgressBar>(list).ToList();
-                Assert.Equal(2, bars.Count);
-                Assert.All(bars, bar => Assert.Same(popup.FindResource("CodexBarStyle"), bar.Style));
+                var gauges = FindChildren<QuotaGauge>(list).ToList();
+                Assert.Equal(2, gauges.Count);
+                Assert.All(gauges, g => Assert.Same(popup.FindResource("CodexBrush"), g.Fill));
 
                 var markers = FindChildren<ClaudeUsageTray.Views.TimelineMarker>(list).ToList();
                 Assert.Equal(2, markers.Count);
@@ -685,7 +678,9 @@ public class MainViewModelIntegrationTests : IDisposable
                 var texts = FindChildren<System.Windows.Controls.TextBlock>(list).Select(t => t.Text).ToList();
                 Assert.Contains(Loc.AdditionalQuotaLabel(Loc.CodexImageGenerationLimit, 300), texts);
                 Assert.Contains(Loc.AdditionalQuotaLabel(Loc.CodexImageGenerationLimit, 10080), texts);
-                Assert.Contains(Loc.UsageSummary(0.7), texts);
+                // 같은 퍼센트를 두 번 적지 않게 요약은 이름 툴팁에 둔다(#224, #403).
+                Assert.DoesNotContain(Loc.UsageSummary(0.7), texts);
+                Assert.EndsWith(Loc.UsageSummary(0.7), gauges[1].LabelTip);
             }
             finally
             {
@@ -696,7 +691,7 @@ public class MainViewModelIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// Claude 모델 한정 한도(#187)가 7일 게이지 아래에 Claude 색 게이지 · 시간선 · 요약 한 줄로 그려지는지 — 실제 화면 트리로 확인한다.
+    /// Claude 모델 한정 한도(#187)가 7일 게이지 아래에 Claude 색 게이지 · 시간선으로 그려지는지 — 실제 화면 트리로 확인한다.
     /// 리셋 창이 없는(아직 쓰지 않은) 한도는 마커를 숨긴다.
     /// </summary>
     [Fact]
@@ -725,9 +720,9 @@ public class MainViewModelIntegrationTests : IDisposable
                 list.UpdateLayout();
                 Assert.Equal(2, list.Items.Count);
 
-                var bars = FindChildren<System.Windows.Controls.ProgressBar>(list).ToList();
-                Assert.Equal(2, bars.Count);
-                Assert.All(bars, bar => Assert.Same(popup.FindResource("UsageBarStyle"), bar.Style));
+                var gauges = FindChildren<QuotaGauge>(list).ToList();
+                Assert.Equal(2, gauges.Count);
+                Assert.All(gauges, g => Assert.Same(popup.FindResource("ClaudeBrush"), g.Fill));
 
                 var markers = FindChildren<ClaudeUsageTray.Views.TimelineMarker>(list).ToList();
                 Assert.Equal(2, markers.Count);
@@ -737,7 +732,8 @@ public class MainViewModelIntegrationTests : IDisposable
                 var texts = FindChildren<System.Windows.Controls.TextBlock>(list).Select(t => t.Text).ToList();
                 Assert.Contains(Loc.AdditionalQuotaLabel("Fable", 10080), texts);
                 Assert.Contains(Loc.AdditionalQuotaLabel("Sonnet", 10080), texts);
-                Assert.Contains(Loc.UsageSummary(0.05), texts);
+                Assert.DoesNotContain(Loc.UsageSummary(0.05), texts);
+                Assert.EndsWith(Loc.UsageSummary(0.05), gauges[0].LabelTip);
             }
             finally
             {
@@ -1110,7 +1106,7 @@ public class MainViewModelIntegrationTests : IDisposable
         });
     }
 
-    // 설정창은 SizeToContent="Height" + MaxHeight 라, 내용이 상한을 넘으면 스크롤이 없는 한
+    // 설정창은 높이가 고정이라, 내용이 상한을 넘으면 스크롤이 없는 한
     // 마지막 항목이 조용히 잘린다. 항목을 추가할 때 "들어가거나, 최소한 스크롤은 되거나" 를 보장한다.
     [Fact]
     public async Task SettingsWindow_GeneralTabContentStaysReachable()

@@ -17,6 +17,10 @@
     <string name="gauge_unused">未使用</string>
     <string name="gauge_a11y">%1$d%% 使用</string>
     <string name="gauge_a11y_time">%1$d%% 使用、期間の %2$d%% が経過</string>
+    <string name="pace_measuring">ペース測定中</string>
+    <string name="pace_under">経過時間より %1$d%%p 余裕</string>
+    <string name="pace_on">適正ペース</string>
+    <string name="pace_over">経過時間より %1$d%%p 速い</string>
     <string name="antigravity_ai_credits">Google AI クレジット</string>
     <string name="antigravity_ai_credits_min">超過利用には %1$s 以上が必要</string>
     <string name="console_credits">Console クレジット</string>

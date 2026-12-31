@@ -71,22 +71,22 @@ internal fun Chip(text: String, color: Color, background: Color = color.copy(alp
 }
 
 /**
- * A service's initial in its colour — the card's anchor, recognisable before the name is read. Decoration only:
- * the service name follows right after it, so TalkBack skips the letter instead of reading "C" and then "Claude" (#246).
+ * A service's two-letter mark ([providerMark]) in its colour — the card's anchor, recognisable before the name is read. Decoration only:
+ * the service name follows right after it, so TalkBack skips the mark instead of reading "Cl" and then "Claude" (#246).
  */
 @Composable
-internal fun Monogram(letter: String, color: Color) {
+internal fun Monogram(mark: String, color: Color) {
     Box(
         Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.16f)).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        // Sized in dp, not sp: the box is fixed, and at the largest font size a scaled letter was cut off at the bottom
-        // (ScreenLayoutTest). Nothing is lost — the letter isn't read out and the name next to it does scale.
+        // Sized in dp, not sp: the box is fixed, and at the largest font size a scaled mark was cut off at the bottom
+        // (ScreenLayoutTest). Nothing is lost — the mark isn't read out and the name next to it does scale.
         val density = LocalDensity.current
         Text(
-            letter,
+            mark,
             color = color,
-            fontSize = with(density) { 16.dp.toSp() },
+            fontSize = with(density) { 14.dp.toSp() },
             lineHeight = with(density) { 20.dp.toSp() },
             fontWeight = FontWeight.Bold,
         )
