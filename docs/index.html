@@ -118,7 +118,7 @@ h2{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.18;letter-spacing:-.035em;fo
 @media (max-width:980px){.hero-grid{grid-template-columns:minmax(0,1fr);gap:44px}.hero{padding-top:32px}}
 
 /* hero stage: a desktop with the tray popup */
-.stage{position:relative;height:624px;border-radius:24px;border:1px solid rgba(61,66,102,.75);overflow:hidden;
+.stage{position:relative;height:652px;border-radius:24px;border:1px solid rgba(61,66,102,.75);overflow:hidden;
   background:radial-gradient(85% 65% at 12% 8%,rgba(124,58,237,.5),transparent 60%),radial-gradient(70% 55% at 100% 95%,rgba(245,158,11,.24),transparent 60%),radial-gradient(55% 45% at 70% 25%,rgba(99,102,241,.28),transparent 60%),linear-gradient(160deg,#1b1640,#0c0e17 72%);
   box-shadow:0 50px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03) inset}
 .term{position:absolute;left:18px;top:138px;width:312px;height:300px;border-radius:10px;background:rgba(12,13,20,.86);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 50px -20px rgba(0,0,0,.8);overflow:hidden;font-family:var(--mono);font-size:11px;color:#9aa3c7}
@@ -131,37 +131,49 @@ h2{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.18;letter-spacing:-.035em;fo
 .cursor{display:inline-block;width:7px;height:13px;background:#c9cfe6;vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 
-.pop{position:absolute;right:16px;bottom:56px;width:324px;background:#0F1117;border:1px solid #2D2F45;border-radius:14px;box-shadow:0 34px 80px -16px rgba(0,0,0,.85),0 0 0 1px rgba(0,0,0,.4);font-size:12.5px;color:#F1F5F9;overflow:hidden;line-height:1.35;text-align:left}
-.pop-head{display:flex;align-items:center;gap:10px;padding:11px 14px;background:#1A1D2E;border-bottom:1px solid #2D2F45}
-.pop-logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#8B5CF6,#6366F1);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
-.pop-title{font-weight:650;font-size:13.5px}
-.pop-sub{font-size:10.5px;color:#5A5F7A;font-variant-numeric:tabular-nums}
-.pop-tools{margin-left:auto;display:flex;gap:12px;color:#5A5F7A}
-.pop-tools .ico{width:15px;height:15px}
-.pop-body{padding:12px 16px 8px}
-.pop-sec{color:#A78BFA;font-weight:700;font-size:12px;margin:2px 0 6px}
-.prov{display:flex;align-items:center;gap:8px;padding:5px 0}
-.mono{width:15px;height:15px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:800;color:#fff;flex:none}
-.prov-name{font-weight:700}
-.badge{font-size:9.5px;padding:1px 6px;border-radius:5px;background:rgba(139,92,246,.2);color:#C4B5FD;font-weight:700;letter-spacing:.02em}
-.prov-pct{margin-left:auto;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
-.win{padding:5px 0 5px 14px}
-.win-top{display:flex;align-items:baseline;gap:6px}
-.win-right{margin-left:auto;font-size:11px;color:#8B92B3;font-variant-numeric:tabular-nums;white-space:nowrap}
-.win-right b{color:#A78BFA;font-weight:800;margin-right:4px}
-.bar{position:relative;height:4px;border-radius:3px;background:#2D2F45;margin-top:6px}
-.bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:linear-gradient(90deg,#7C3AED,#A78BFA);transition:width 1s var(--ease)}
-.bar .mk{position:absolute;top:-3px;width:2px;height:10px;border-radius:1px;background:#E2E8F0;margin-left:-1px}
-.hr{height:1px;background:#2D2F45;margin:9px 0}
-.tok-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
-.tok-head span{font-size:10.5px;color:#8B92B3}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.tile{background:#1A1D2E;border-radius:9px;padding:7px 11px}
-.tile span{font-size:10.5px;color:#8B92B3}
-.tile b{display:block;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.cost{text-align:right;font-size:10.5px;color:#8B92B3;margin-top:5px}
-.pop-foot{display:flex;justify-content:space-between;padding:8px 16px;background:#1A1D2E;border-top:1px solid #2D2F45;font-size:10.5px;color:#5A5F7A}
-.pop-foot .quit{color:#F87171}
+/* 앱 1.84.0 팝업과 같은 구성·색(ClaudeUsageTray/Views/Theme.xaml). 앱 화면이 바뀌면 여기도 바꾼다. */
+.pop{--cl:#A78BFA;--cx:#59D499;--ag:#8FA8FF;--oc:#FB923C;--warn:#FFC533;--ln:#242728;--t2:#9C9C9D;--t3:#838486;
+  position:absolute;right:16px;bottom:56px;width:324px;background:#0D0D0D;border:1px solid var(--ln);border-radius:12px;box-shadow:0 34px 80px -16px rgba(0,0,0,.85),0 0 0 1px rgba(0,0,0,.4);font-size:12px;color:#F4F4F6;overflow:hidden;line-height:1.35;text-align:left;font-variant-numeric:tabular-nums}
+.pop-head{display:flex;align-items:center;gap:9px;padding:11px 14px 9px}
+.pop-head img{width:26px;height:26px;border-radius:7px;flex:none}
+.pop-title{font-weight:650;font-size:13px}
+.pop-sub{font-size:10.5px;color:var(--t3)}
+.pop-tools{margin-left:auto;display:flex;gap:13px;color:var(--t2)}
+.pop .ico16{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pv-card{margin:0 10px;padding:11px 14px 12px;background:#121212;border:1px solid var(--ln);border-radius:10px}
+.pv-top{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px}
+.pv-top .ico16{margin-left:auto;color:var(--t2)}
+.pv-tag{width:25px;height:25px;border-radius:6px;display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.pv-badge{font-size:9.5px;padding:2px 7px;border-radius:9px;background:var(--ln);color:var(--t2);font-weight:600;letter-spacing:.02em}
+.pv-lead{display:flex;align-items:baseline;gap:8px;margin-top:7px;white-space:nowrap}
+.pv-lead b{font-size:29px;font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.pv-lead em,.pv-line em{margin-left:auto;font-style:normal;font-size:11px;color:var(--t2)}
+.pv-line{display:flex;align-items:baseline;gap:12px;margin-top:9px;white-space:nowrap}
+.pv-line b{font-weight:700}
+.gz{position:relative;height:4px;margin-top:5px}
+.gz.lead{height:9px;margin-top:4px}
+.gz-t{position:absolute;inset:0;border-radius:5px;background:var(--ln);overflow:hidden}
+.gz-t i,.gz-t u{position:absolute;top:0;bottom:0;transition:width 1s var(--ease)}
+.gz-t i{left:0;width:0;background:var(--c);border-radius:0 5px 5px 0}
+.gz-t u{width:0;background:var(--warn);border-radius:0 5px 5px 0}
+.gz s{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;background:#fff;box-shadow:0 0 0 1px #0D0D0D}
+.pv-pace{margin-top:7px;font-size:11px;color:var(--t2);min-height:15px}
+.pv-pace.over{color:var(--warn)}
+.pv-tokh{display:flex;justify-content:space-between;margin-top:13px;font-weight:600;font-size:11.5px;color:#CDCDCD}
+.pv-tokh span:last-child{font-weight:400;font-size:11px;color:var(--t3)}
+.pv-tok{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;margin-top:4px}
+.pv-tok b{display:block;font-size:13.5px;font-weight:700;letter-spacing:-.01em}
+.pv-tok span{font-size:10.5px;color:var(--t3)}
+.pv-list{padding:7px 10px 8px}
+.pv-item{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid transparent;border-radius:8px}
+.pv-item.on{background:#18191A;border-color:var(--ln)}
+.pv-item>div{flex:1;min-width:0}
+.pv-item p{display:flex;align-items:baseline;justify-content:space-between;font-weight:600;white-space:nowrap}
+.pv-item p span{font-weight:400;font-size:10.5px;color:var(--t3)}
+.pv-item>b{width:36px;text-align:right;font-size:13.5px;font-weight:700}
+.pop-foot{display:flex;justify-content:space-between;padding:8px 18px;border-top:1px solid var(--ln);font-size:10.5px;color:var(--t2)}
+.pop-foot .quit{display:flex;align-items:center;gap:5px}
+.pop-foot .ico16{width:13px;height:13px}
 
 .taskbar{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;padding:0 12px;background:rgba(14,15,24,.8);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid rgba(255,255,255,.07)}
 .tb-apps{display:flex;gap:8px;align-items:center}
@@ -172,8 +184,10 @@ h2{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.18;letter-spacing:-.035em;fo
 .ti-wrap{position:relative;display:grid;place-items:center;width:24px;height:24px;border-radius:5px;background:rgba(255,255,255,.07)}
 .ti-wrap::after{content:"";position:absolute;inset:-4px;border-radius:8px;border:1.5px solid rgba(167,139,250,.75);animation:ring 2.6s var(--ease) infinite}
 @keyframes ring{0%{opacity:.9;transform:scale(.8)}70%,100%{opacity:0;transform:scale(1.35)}}
-.ti{position:relative;width:16px;height:16px;border:1px solid #8B5CF6;background:rgba(139,92,246,.16);overflow:hidden}
-.ti i{position:absolute;left:0;right:0;bottom:0;height:0;background:#8B5CF6;transition:height .5s var(--ease),background .4s}
+/* 앱 Views/TrayIconRenderer.cs 와 같은 270° 게이지: 60% 부터 노랑, 85% 부터 빨강 */
+.ti{display:block;width:16px;height:16px;fill:none;stroke-width:20;stroke-linecap:round}
+.ti path{stroke:#6A6B6C}
+.ti path+path{stroke:#A78BFA;stroke-dasharray:0 200;transition:stroke-dasharray .5s var(--ease),stroke .4s}
 .clock{text-align:right;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .toast{position:absolute;left:18px;top:18px;width:296px;padding:12px 14px;border-radius:18px;background:rgba(30,33,53,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px -18px rgba(0,0,0,.85);opacity:0;transform:translateY(-14px) scale(.97);transition:opacity .5s var(--ease),transform .6s var(--ease);z-index:3;text-align:left}
@@ -210,7 +224,7 @@ h2{font-size:clamp(2rem,3.8vw,3.1rem);line-height:1.18;letter-spacing:-.035em;fo
 .pcard::before{content:"";position:absolute;inset:-1px -1px auto;height:120px;background:radial-gradient(60% 100% at 20% 0%,color-mix(in srgb,var(--c) 28%,transparent),transparent 70%);pointer-events:none}
 .pcard:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--c) 55%,var(--line))}
 .pc-top{position:relative;display:flex;align-items:center;gap:12px;margin-bottom:20px}
-.pc-mono{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;background:var(--c);box-shadow:0 8px 20px -8px var(--c)}
+.pc-mono{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:15.5px;color:#fff;background:var(--c);box-shadow:0 8px 20px -8px var(--c)}
 .pcard h3{font-size:1.15rem;font-weight:750;letter-spacing:-.01em;line-height:1.2}
 .pc-plan{font-size:.8rem;color:var(--muted)}
 .mini{position:relative;display:grid;gap:10px;padding:14px;border-radius:12px;background:rgba(10,11,16,.55);border:1px solid rgba(45,47,69,.6);margin-bottom:18px}
@@ -373,8 +387,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 @media (max-width:980px){.bc.big{grid-row:auto}}
 .icons-demo{display:flex;gap:18px;align-items:flex-end;justify-content:center;margin:auto 0 0;padding:28px 0 6px}
 .icons-demo figure{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.big-ti{position:relative;width:64px;height:64px;border:4px solid #8B5CF6;background:rgba(139,92,246,.16);image-rendering:pixelated}
-.big-ti i{position:absolute;left:0;right:0;bottom:0}
+.icons-demo .ti{width:64px;height:64px}
 .tiny-row{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:center}
 .chart-demo{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:18px}
 .chart-demo i{flex:1;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,#A78BFA,#6D28D9);opacity:.85}
@@ -538,36 +551,32 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
 
         <div class="pop" aria-hidden="true">
           <div class="pop-head">
-            <div class="pop-logo">A</div>
-            <div><div class="pop-title" data-i18n="popTitle">AI 에이전트 사용량</div><div class="pop-sub"><span data-i18n="popUpdated">업데이트</span> <span id="popTime">14:23:42</span></div></div>
-            <div class="pop-tools"><svg class="ico"><use href="#i-refresh"/></svg><svg class="ico"><use href="#i-gear"/></svg></div>
+            <img src="assets/icon.svg" alt="" width="26" height="26">
+            <div><div class="pop-title" data-i18n="popTitle">AI 에이전트 사용량</div><div class="pop-sub"><span data-i18n="popUpdated">업데이트</span> <span id="popTime">14:23</span></div></div>
+            <div class="pop-tools"><svg class="ico16" viewBox="0 0 16 16"><path d="M13.3,6.4 A5.6,5.6 0 1 0 13.5,9.4 M13.6,2.9 V6.5 H10"/></svg><svg class="ico16" viewBox="0 0 16 16"><path d="M2.5,5 H8.2 M11.8,5 H13.5 M2.5,11 H4.2 M7.8,11 H13.5 M11.8,5 A1.8,1.8 0 1 1 8.2,5 A1.8,1.8 0 1 1 11.8,5 M7.8,11 A1.8,1.8 0 1 1 4.2,11 A1.8,1.8 0 1 1 7.8,11"/></svg></div>
           </div>
-          <div class="pop-body">
-            <div class="pop-sec" data-i18n="popQuota">API 할당량</div>
-            <div class="prov"><span class="mono" style="background:#8B5CF6">C</span><span class="prov-name">Claude</span><span class="badge">MAX</span><span class="prov-pct" style="color:#A78BFA" id="pClaude">0%</span></div>
-            <div class="win">
-              <div class="win-top"><span data-i18n="pop5h">5시간 윈도우</span><span class="win-right"><b id="p5">0%</b>2h 13m</span></div>
-              <div class="bar"><i id="b5"></i><span class="mk" style="left:56%"></span></div>
+          <div class="pv-card" style="--c:var(--cl)">
+            <div class="pv-top"><span class="pv-tag">Cl</span>Claude<span class="pv-badge">MAX</span><svg class="ico16" viewBox="0 0 16 16"><path d="M4.5,6.3 L8,9.8 L11.5,6.3"/></svg></div>
+            <div class="pv-lead"><b id="p5">0%</b><span data-i18n="pop5h">5시간</span><em data-i18n="popR5">2h 13m 후 초기화</em></div>
+            <div class="gz lead"><span class="gz-t"><i id="b5" style="width:0%"></i><u id="o5" style="left:56%;width:0%"></u></span><s style="left:56%"></s></div>
+            <div class="pv-pace" id="pace5"></div>
+            <div class="pv-line"><span data-i18n="pop7d">7일</span><em data-i18n="popR7">3d 4h 후 초기화</em><b id="p7">0%</b></div>
+            <div class="gz"><span class="gz-t"><i id="b7" style="width:0%"></i><u style="left:54%;width:0%"></u></span><s style="left:54%"></s></div>
+            <div class="pv-tokh"><span data-i18n="popTokens">오늘의 토큰</span><span id="tkCost">$4.21</span></div>
+            <div class="pv-tok">
+              <div><b id="tkIn">120.0K</b><span data-i18n="popIn">입력</span></div>
+              <div><b id="tkOut">34.0K</b><span data-i18n="popOut">출력</span></div>
+              <div><b id="tkCr">2.5M</b><span data-i18n="popCr">캐시 읽기</span></div>
+              <div><b id="tkCw">80.0K</b><span data-i18n="popCw">캐시 쓰기</span></div>
             </div>
-            <div class="win">
-              <div class="win-top"><span data-i18n="pop7d">7일 윈도우</span><span class="win-right"><b id="p7">0%</b>3d 4h</span></div>
-              <div class="bar"><i id="b7"></i><span class="mk" style="left:54%"></span></div>
-            </div>
-            <div class="hr"></div>
-            <div class="tok-head"><span class="pop-sec" style="margin:0" data-i18n="popTokens">오늘의 토큰</span><span data-i18n="popSessions">세션 4개</span></div>
-            <div class="tiles">
-              <div class="tile"><span data-i18n="popIn">입력</span><b style="color:#A78BFA" id="tkIn">120.0K</b></div>
-              <div class="tile"><span data-i18n="popOut">출력</span><b style="color:#60A5FA" id="tkOut">34.0K</b></div>
-              <div class="tile"><span data-i18n="popCr">캐시 읽기</span><b style="color:#34D399" id="tkCr">2.5M</b></div>
-              <div class="tile"><span data-i18n="popCw">캐시 쓰기</span><b style="color:#FBBF24" id="tkCw">80.0K</b></div>
-            </div>
-            <div class="cost" id="tkCost">$4.21</div>
-            <div class="hr"></div>
-            <div class="prov"><span class="mono" style="background:#10B981">X</span><span class="prov-name">Codex</span><span class="prov-pct" style="color:#6EE7B7">37%</span></div>
-            <div class="prov"><span class="mono" style="background:#6366F1">A</span><span class="prov-name">Antigravity</span><span class="prov-pct" style="color:#A5B4FC">18%</span></div>
-            <div class="prov"><span class="mono" style="background:#F97316">O</span><span class="prov-name">OpenCode</span><span class="prov-pct" style="color:#FB923C">9%</span></div>
           </div>
-          <div class="pop-foot"><span id="popVer">v1.67</span><span class="quit" data-i18n="popQuit">종료</span></div>
+          <div class="pv-list">
+            <div class="pv-item on" style="--c:var(--cl)"><span class="pv-tag">Cl</span><div><p>Claude<span data-i18n="popR5b">2h 13m 후 초기화</span></p><div class="gz"><span class="gz-t"><i id="b5b" style="width:0%"></i><u id="o5b" style="left:56%;width:0%"></u></span><s style="left:56%"></s></div></div><b id="pClaude">0%</b></div>
+            <div class="pv-item" style="--c:var(--cx)"><span class="pv-tag">Cx</span><div><p>Codex<span data-i18n="popRcx">4h 0m 후 초기화</span></p><div class="gz"><span class="gz-t"><i style="width:20%"></i><u style="left:20%;width:17%"></u></span><s style="left:20%"></s></div></div><b>37%</b></div>
+            <div class="pv-item" style="--c:var(--oc)"><span class="pv-tag">Oc</span><div><p>OpenCode<span data-i18n="popRoc">2h 54m 후 초기화</span></p><div class="gz"><span class="gz-t"><i style="width:9%"></i><u style="left:42%;width:0%"></u></span><s style="left:42%"></s></div></div><b>9%</b></div>
+            <div class="pv-item" style="--c:var(--ag)"><span class="pv-tag">Ag</span><div><p>Antigravity<span data-i18n="popRag">3h 18m 후 초기화</span></p><div class="gz"><span class="gz-t"><i style="width:18%"></i><u style="left:34%;width:0%"></u></span><s style="left:34%"></s></div></div><b>18%</b></div>
+          </div>
+          <div class="pop-foot"><span id="popVer">v1.84.0</span><span class="quit"><svg class="ico16" viewBox="0 0 16 16"><path d="M8,2.4 V7.6 M4.9,4.4 A5,5 0 1 0 11.1,4.4"/></svg><span data-i18n="popQuit">종료</span></span></div>
         </div>
 
         <div class="toast" id="toast" aria-hidden="true">
@@ -587,7 +596,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
           </div>
           <div class="tray">
             <svg class="ico"><use href="#i-up"/></svg>
-            <span class="ti-wrap"><span class="ti"><i id="trayFill"></i></span></span>
+            <span class="ti-wrap"><svg class="ti" viewBox="0 0 100 100"><path d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/><path id="trayFill" style="visibility:hidden" pathLength="100" d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/></svg></span>
             <svg class="ico"><use href="#i-wifi"/></svg>
             <svg class="ico"><use href="#i-vol"/></svg>
             <span class="clock"><span id="clkT">14:23</span><br><span id="clkD">2026-11-18</span></span>
@@ -615,7 +624,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
     </div>
     <div class="prov-grid">
       <article class="pcard reveal" style="--c:#8B5CF6;--c2:#A78BFA">
-        <div class="pc-top"><span class="pc-mono">C</span><div><h3>Claude</h3><p class="pc-plan">Pro · Max · Team</p></div></div>
+        <div class="pc-top"><span class="pc-mono">Cl</span><div><h3>Claude</h3><p class="pc-plan">Pro · Max · Team</p></div></div>
         <div class="mini">
           <div><div class="mrow"><span data-i18n="w5h">5시간</span><em>52%</em></div><div class="mbar"><i style="--w:52%"></i><s style="--x:58%"></s></div></div>
           <div><div class="mrow"><span data-i18n="w7d">7일</span><em>41%</em></div><div class="mbar"><i style="--w:41%"></i><s style="--x:54%"></s></div></div>
@@ -623,7 +632,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
         <p data-i18n="cClaude">5시간·7일 한도와 모델별 한도, 오늘 쓴 토큰(입력·출력·캐시)과 비용 참고치, 7일·24시간 추이까지.</p>
       </article>
       <article class="pcard reveal" style="--c:#10B981;--c2:#6EE7B7">
-        <div class="pc-top"><span class="pc-mono">X</span><div><h3>Codex</h3><p class="pc-plan">ChatGPT Plus · Pro</p></div></div>
+        <div class="pc-top"><span class="pc-mono">Cx</span><div><h3>Codex</h3><p class="pc-plan">ChatGPT Plus · Pro</p></div></div>
         <div class="mini">
           <div><div class="mrow"><span data-i18n="wShort">단기</span><em>37%</em></div><div class="mbar"><i style="--w:37%"></i><s style="--x:30%"></s></div></div>
           <div><div class="mrow"><span data-i18n="wLong">장기</span><em>60%</em></div><div class="mbar"><i style="--w:60%"></i><s style="--x:71%"></s></div></div>
@@ -631,7 +640,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
         <p data-i18n="cCodex">ChatGPT 요금제의 단기·장기 한도와 모델별 추가 한도, ChatGPT 이미지 생성 남은 횟수.</p>
       </article>
       <article class="pcard reveal" style="--c:#6366F1;--c2:#A5B4FC">
-        <div class="pc-top"><span class="pc-mono">A</span><div><h3>Antigravity</h3><p class="pc-plan" data-i18n="agPlan">Google 계정</p></div></div>
+        <div class="pc-top"><span class="pc-mono">Ag</span><div><h3>Antigravity</h3><p class="pc-plan" data-i18n="agPlan">Google 계정</p></div></div>
         <div class="mini">
           <div><div class="mrow"><span data-i18n="wGemW">Gemini · 주간</span><em>18%</em></div><div class="mbar"><i style="--w:18%"></i><s style="--x:40%"></s></div></div>
           <div><div class="mrow"><span data-i18n="wGem5">Gemini · 5시간</span><em>7%</em></div><div class="mbar"><i style="--w:7%"></i><s style="--x:22%"></s></div></div>
@@ -639,7 +648,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
         <p data-i18n="cAg">Antigravity 앱의 Models &amp; Usage와 같은 주간·5시간 한도, 모델 한정 한도, Google AI 크레딧 잔액.</p>
       </article>
       <article class="pcard reveal" style="--c:#F97316;--c2:#FB923C">
-        <div class="pc-top"><span class="pc-mono">O</span><div><h3>OpenCode</h3><p class="pc-plan">Go · Go Plus</p></div></div>
+        <div class="pc-top"><span class="pc-mono">Oc</span><div><h3>OpenCode</h3><p class="pc-plan">Go · Go Plus</p></div></div>
         <div class="mini">
           <div><div class="mrow"><span data-i18n="wRoll">롤링</span><em>9%</em></div><div class="mbar"><i style="--w:9%"></i><s style="--x:35%"></s></div></div>
           <div><div class="mrow"><span data-i18n="wMonth">월간</span><em>31%</em></div><div class="mbar"><i style="--w:31%"></i><s style="--x:48%"></s></div></div>
@@ -737,7 +746,7 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
       <h2 data-i18n="mH2">자리를 비워도,<br>한도는 <span class="grad">주머니 속에.</span></h2>
       <p class="lead" data-i18n="mLead">QR 한 번이면 PC와 휴대폰이 연결됩니다. 집 PC와 회사 PC가 같은 계정이면 한 카드로 묶어 보여 주고, 다른 계정은 절대 섞지 않습니다.</p>
       <ol class="steps">
-        <li><div><b data-i18n="ms1b">PC에서 QR 띄우기</b><span data-i18n="ms1">트레이 팝업 <span class="kbd">⚙ 설정</span> → <span class="kbd">연결</span> → <span class="kbd">휴대폰 연결… (QR 표시)</span></span></div></li>
+        <li><div><b data-i18n="ms1b">PC에서 QR 띄우기</b><span data-i18n="ms1">트레이 팝업 <span class="kbd">설정</span> → <span class="kbd">연결</span> → <span class="kbd">휴대폰 연결… (QR 표시)</span></span></div></li>
         <li><div><b data-i18n="ms2b">휴대폰으로 스캔</b><span data-i18n="ms2">앱의 <span class="kbd">+ PC 추가</span>로 찍습니다. 앱이 없으면 기본 카메라로 찍어도 설치 안내가 열립니다.</span></div></li>
         <li><div><b data-i18n="ms3b">끝</b><span data-i18n="ms3">사용량은 바뀔 때마다 실시간으로, 알림도 자동으로 연결됩니다.</span></div></li>
       </ol>
@@ -809,17 +818,17 @@ footer{padding:64px 0 48px;color:var(--muted);font-size:.88rem}
       <div class="bc big reveal">
         <svg class="ico"><use href="#i-chart"/></svg>
         <h3 data-i18n="b1h">트레이 아이콘이 곧 게이지</h3>
-        <p data-i18n="b1">작업 표시줄의 16px 아이콘이 사용량만큼 차오릅니다. 60%에서 주황, 85%에서 빨강. 팝업을 열지 않아도 압니다.</p>
+        <p data-i18n="b1">작업 표시줄의 작은 게이지가 사용량만큼 차오릅니다. 60%에서 노랑, 85%에서 빨강. 팝업을 열지 않아도 압니다.</p>
         <div class="icons-demo" aria-hidden="true">
-          <figure><span class="big-ti"><i style="height:35%;background:#8B5CF6"></i></span>35%</figure>
-          <figure><span class="big-ti"><i style="height:70%;background:#F59E0B"></i></span>70%</figure>
-          <figure><span class="big-ti"><i style="height:92%;background:#EF4444"></i></span>92%</figure>
+          <figure><svg class="ti" viewBox="0 0 100 100"><path d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/><path style="stroke:#A78BFA;stroke-dasharray:35 200" pathLength="100" d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/></svg>35%</figure>
+          <figure><svg class="ti" viewBox="0 0 100 100"><path d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/><path style="stroke:#FFC533;stroke-dasharray:70 200" pathLength="100" d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/></svg>70%</figure>
+          <figure><svg class="ti" viewBox="0 0 100 100"><path d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/><path style="stroke:#FF6161;stroke-dasharray:92 200" pathLength="100" d="M23.13 80.87A38 38 0 1 1 76.87 80.87"/></svg>92%</figure>
         </div>
       </div>
       <div class="bc reveal">
         <svg class="ico"><use href="#i-coin"/></svg>
         <h3 data-i18n="b2h">오늘의 토큰과 비용</h3>
-        <p data-i18n="b2">입력·출력·캐시 읽기·캐시 쓰기를 색으로 나누고, 달러 비용 참고치로 환산합니다.</p>
+        <p data-i18n="b2">입력·출력·캐시 읽기·캐시 쓰기로 나눠 보여 주고, 달러 비용 참고치로 환산합니다.</p>
       </div>
       <div class="bc reveal">
         <svg class="ico"><use href="#i-chart"/></svg>
@@ -959,8 +968,9 @@ dotnet run --project ClaudeUsageTray</pre></div>
     dlAndroid: 'Android app', dlAndroidSub: 'Pairs with one QR scan',
     meta1: 'Windows 10 or later', meta2: 'No API keys to paste', meta3: 'No ads, no tracking',
     t1: 'Refactoring the payment module…', t2: 'Working on the next step',
-    popTitle: 'AI Agent Usage', popUpdated: 'Updated', popQuota: 'API Quota', pop5h: '5-Hour Window', pop7d: '7-Day Window',
-    popTokens: "Today's Tokens", popSessions: '4 sessions', popIn: 'Input', popOut: 'Output', popCr: 'Cache Read', popCw: 'Cache Write', popQuit: 'Quit',
+    popTitle: 'AI Agent Usage', popUpdated: 'Updated', pop5h: '5h', pop7d: '7d',
+    popR5: 'resets 2h 13m', popR5b: 'resets 2h 13m', popR7: 'resets 3d 4h', popRcx: 'resets 4h 0m', popRoc: 'resets 2h 54m', popRag: 'resets 3h 18m',
+    popTokens: "Today's Tokens", popIn: 'Input', popOut: 'Output', popCr: 'Cache Read', popCw: 'Cache Write', popQuit: 'Quit',
     toastTag: 'Usage alert', toastApp: 'AI Usage', toastNow: 'now', toastTitle: 'Claude 5h usage 75%',
     st1: 'AI tools on one screen', st2b: '2 min', st2: 'default refresh (1–10 min)', st3: 'languages · KO·EN·JA·ZH', st4: 'developer servers · no data collected',
     provEyebrow: 'Supported tools', provH2: 'Four AI tools,<br>one tray icon.',
@@ -992,7 +1002,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
     altAccounts: 'Phone app accounts screen: Claude 5-hour 73%, 7-day 41%, Opus 94%', altPcs: 'Phone app PCs screen: status of three paired PCs', altAlerts: 'Phone app notification center: usage alert, weather, quota reset',
     mEyebrow: 'Android app · AI Usage', mH2: 'Away from your desk,<br>limits <span class="grad">in your pocket.</span>',
     mLead: 'One QR scan pairs your PC and phone. If your home and work PCs share an account they show up as one card — and different accounts are never mixed.',
-    ms1b: 'Show the QR on your PC', ms1: 'Tray popup <span class="kbd">⚙ Settings</span> → <span class="kbd">Connect</span> → <span class="kbd">Connect phone… (show QR)</span>',
+    ms1b: 'Show the QR on your PC', ms1: 'Tray popup <span class="kbd">Settings</span> → <span class="kbd">Connect</span> → <span class="kbd">Connect phone… (show QR)</span>',
     ms2b: 'Scan it with your phone', ms2: 'Tap <span class="kbd">+ Add PC</span> in the app. No app yet? The regular camera opens an install page.',
     ms3b: 'Done', ms3: 'Usage streams in live as it changes, and alerts are connected automatically.',
     mf1b: 'Grouped by account', mf1: '3 PCs on 2 accounts = 2 cards.', mf2b: 'Works away from home', mf2: 'Same Wi-Fi · Tailscale.',
@@ -1012,8 +1022,8 @@ dotnet run --project ClaudeUsageTray</pre></div>
     p4b: 'All code is open', p4: 'See exactly what it does on GitHub.',
     pvLink: 'Phone app privacy policy →',
     moEyebrow: 'And more', moH2: 'The small things, too.',
-    b1h: 'The tray icon is a gauge', b1: 'The 16px taskbar icon fills up with your usage — orange at 60%, red at 85%. You know without opening anything.',
-    b2h: 'Today’s tokens and cost', b2: 'Input, output, cache reads and cache writes in their own colors, with a dollar estimate.',
+    b1h: 'The tray icon is a gauge', b1: 'The small taskbar gauge fills up with your usage — yellow at 60%, red at 85%. You know without opening anything.',
+    b2h: 'Today’s tokens and cost', b2: 'Input, output, cache reads and cache writes side by side, with a dollar estimate.',
     b3h: '7-day and 24-hour trends', b3: 'Which days and hours you used the most, at a glance.',
     b4h: 'Which account am I on?', b4: 'Switching between a personal Max and a work Team plan? The account name sits next to the plan badge.',
     b5h: 'Safe auto-update', b5: 'Only versions signed with a key kept outside GitHub are installed; a bad signature gets the download deleted.',
@@ -1052,7 +1062,8 @@ dotnet run --project ClaudeUsageTray</pre></div>
       tight: function (p) { return '이 속도면 초기화 때 약 <b>' + p + '%</b>. 빠듯하니 속도를 조금 늦추세요.'; },
       over: function (a, b, w5) { return '이 속도면 <b>' + a + '</b> 뒤 바닥납니다 — 초기화보다 <b>' + b + '</b> 먼저.' + (w5 ? ' 앱은 이때 조기 소진 알림을 보냅니다.' : ' 앱은 팝업에 예상 소진 시각을 보여 줍니다.'); },
       perH: function (x) { return x + '%<small>/시간</small>'; }, perD: function (x) { return x + '%<small>/일</small>'; },
-      now: '지금', copied: '복사됨'
+      now: '지금', copied: '복사됨',
+      popPace: function (d) { return d > 0 ? '시간보다 ' + d + '%p 빠름' : d < 0 ? '시간보다 ' + -d + '%p 여유' : '적정 페이스'; }
     },
     en: {
       title: 'Claude Usage Tray — your AI coding limits, in the Windows tray',
@@ -1063,7 +1074,8 @@ dotnet run --project ClaudeUsageTray</pre></div>
       tight: function (p) { return 'At this pace you’ll be at about <b>' + p + '%</b> when it resets. Cutting it close.'; },
       over: function (a, b, w5) { return 'At this pace you run out in <b>' + a + '</b> — <b>' + b + '</b> before the reset.' + (w5 ? ' This is when the app sends an early-depletion alert.' : ' The app shows the expected time in the popup.'); },
       perH: function (x) { return x + '%<small>/h</small>'; }, perD: function (x) { return x + '%<small>/day</small>'; },
-      now: 'now', copied: 'Copied'
+      now: 'now', copied: 'Copied',
+      popPace: function (d) { return d > 0 ? d + ' pts ahead of pace' : d < 0 ? -d + ' pts under pace' : 'On pace'; }
     }
   };
 
@@ -1094,7 +1106,7 @@ dotnet run --project ClaudeUsageTray</pre></div>
     document.querySelectorAll('.lang button').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang));
     });
-    tickClock(); renderToast(); renderPace();
+    tickClock(); renderToast(); renderPace(); renderPop();
   }
   document.querySelectorAll('.lang button').forEach(function (b) {
     b.addEventListener('click', function () { var l = b.getAttribute('data-lang'); store('cut-lang', l); setLang(l); });
@@ -1121,19 +1133,22 @@ dotnet run --project ClaudeUsageTray</pre></div>
     var now = new Date();
     $('clkT').textContent = hhmm(now);
     $('clkD').textContent = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-    $('popTime').textContent = hhmm(now) + ':' + pad(now.getSeconds());
+    $('popTime').textContent = hhmm(now);
   }
   function renderToast() {
     var at = new Date(Date.now() + RESET_MIN * 60000);
     $('toastBody').textContent = S[lang].resetBody(dur(RESET_MIN), hhmm(at));
   }
   var p5 = 0, p7 = 0;
-  function trayColor(p) { return p < 60 ? '#8B5CF6' : p < 85 ? '#F59E0B' : '#EF4444'; }
+  var T5 = 56; // 5시간 창이 지난 비율(시간선 자리)
+  function trayColor(p) { return p < 60 ? '#A78BFA' : p < 85 ? '#FFC533' : '#FF6161'; }
+  function fill(id, over, p) { $(id).style.width = Math.min(p, T5) + '%'; $(over).style.width = Math.max(0, p - T5) + '%'; }
   function renderPop() {
-    $('b5').style.width = p5 + '%'; $('p5').textContent = p5 + '%';
+    fill('b5', 'o5', p5); fill('b5b', 'o5b', p5);
+    $('p5').textContent = $('pClaude').textContent = p5 + '%';
     $('b7').style.width = p7 + '%'; $('p7').textContent = p7 + '%';
-    $('pClaude').textContent = p5 + '%';
-    var f = $('trayFill'); f.style.height = p5 + '%'; f.style.background = trayColor(p5);
+    var f = $('trayFill'); f.style.strokeDasharray = p5 + ' 200'; f.style.stroke = trayColor(p5); f.style.visibility = p5 ? 'visible' : 'hidden';
+    var pc = $('pace5'); pc.textContent = p5 ? S[lang].popPace(p5 - T5) : ''; pc.classList.toggle('over', p5 > T5);
     if (p5 >= 75) $('toast').classList.add('show');
   }
   var tokIn = 120000, tokOut = 34000, tokCr = 2500000, tokCw = 80000;
