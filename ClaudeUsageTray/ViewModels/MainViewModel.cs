@@ -613,6 +613,7 @@ namespace ClaudeUsageTray.ViewModels;
     public string LblHistory         => Loc.HistoryTitle;
     public string LblRefresh         => Loc.Refresh;
     public string LblSettings        => Loc.Settings;
+    public string LblCollapse        => Loc.Collapse;
     public string LblQuit            => Loc.Quit;
     public string LblRefreshing      => Loc.Refreshing;
     public string LblNotifications   => Loc.Notifications;

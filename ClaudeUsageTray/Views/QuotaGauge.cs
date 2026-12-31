@@ -6,7 +6,7 @@ using Brush = System.Windows.Media.Brush;
 namespace ClaudeUsageTray.Views;
 
 /// <summary>
-/// 한도 하나를 그리는 줄(#403) — 이름 · 초기화 · 퍼센트와 <see cref="GaugeTrack"/>, 그 아래 페이스 문장. 세 모양이 있다(<c>Views/Theme.xaml</c>):
+/// 한도 하나를 그리는 줄(#403) — 이름 · 초기화 · 퍼센트와 <see cref="GaugeTrack"/>, 그 아래 페이스 문장. 세 모양이 있다(<c>Views/Controls.xaml</c>):
 /// <list type="bullet">
 /// <item><see cref="IsLead"/>: 공급자 화면 맨 위의 큰 게이지 — 큰 숫자, 굵은 막대, 페이스 문장.</item>
 /// <item>기본: 이름을 자르지 않는 줄. 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈한다(#234).</item>

@@ -2,11 +2,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Shapes;
 using ClaudeUsageTray.Services;
 using ClaudeUsageTray.ViewModels;
-using WRect   = System.Windows.Shapes.Rectangle;
-using GSB     = System.Windows.Media.GradientStop;
 
 namespace ClaudeUsageTray.Views;
 
@@ -125,6 +122,17 @@ public partial class UsagePopup : Window, IDisposable
             return;
         }
 
+        // 언어가 바뀌면 전체 갱신(빈 이름)이 온다 — 코드에서 넣은 차트 제목·전환 글자도 다시 쓴다.
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            Dispatcher.Invoke(() =>
+            {
+                UpdateToggleStyle();
+                RefreshChart();
+            });
+            return;
+        }
+
         if (e.PropertyName is nameof(MainViewModel.KeepPopupAboveTaskbar) or nameof(MainViewModel.UsagePanelOpacity))
             Dispatcher.Invoke(ApplyPopupMode);
     }
@@ -165,17 +173,10 @@ public partial class UsagePopup : Window, IDisposable
 
     private void UpdateToggleStyle()
     {
-        var activeBg   = Theme.Brush("RaisedBrush");
-        var inactiveBg = System.Windows.Media.Brushes.Transparent;
-        var activeFg   = Theme.Brush("TextPrimary");
-        var inactiveFg = Theme.Brush("TextDim");
-
-        Toggle7DayBtn.Background   = _showHourly ? inactiveBg : activeBg;
-        Toggle7DayText.Foreground  = _showHourly ? inactiveFg : activeFg;
-        Toggle7DayText.Text        = Loc.SevenDayToggle;
-        ToggleHourlyBtn.Background = _showHourly ? activeBg : inactiveBg;
-        ToggleHourlyText.Foreground = _showHourly ? activeFg : inactiveFg;
-        ToggleHourlyText.Text      = Loc.TodayToggle;
+        Toggle7DayBtn.Content   = Loc.SevenDayToggle;
+        ToggleHourlyBtn.Content = Loc.TodayToggle;
+        Toggle7DayBtn.IsChecked   = !_showHourly;
+        ToggleHourlyBtn.IsChecked = _showHourly;
 
         ChartTitleLabel.Text = _showHourly
             ? Services.Loc.HourlyChartTitle
@@ -184,171 +185,47 @@ public partial class UsagePopup : Window, IDisposable
 
     private void RefreshChart()
     {
-        if (_showHourly) DrawHourlyChart();
-        else DrawHistoryChart();
+        // 캔버스 폭이 잡히기 전에 그리면 막대가 카드 밖으로 나간다 — SizeChanged 가 올 때 다시 그린다.
+        if (HistoryCanvas.ActualWidth < 10) return;
+
+        UsageBars.Draw(HistoryCanvas, _showHourly ? HourlyBars() : DailyBars());
     }
 
     private void HistoryCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        // 캔버스 폭이 잡히는 시점(또는 변할 때) 정확한 크기로 다시 그림 — Loaded/PropertyChanged 단계에서
-        // ActualWidth 가 0 이라 폴백 폭으로 그린 자식이 카드 밖으로 튀어나오는 문제 방지
         if (e.WidthChanged) RefreshChart();
     }
 
-    private void DrawHourlyChart()
+    /// <summary>오늘 0시부터 지금까지 시간별 토큰. 이름표는 6시간마다와 지금 시각에만 단다.</summary>
+    private IReadOnlyList<UsageBar> HourlyBars()
     {
-        HistoryCanvas.Children.Clear();
         var data = _vm.HourlyTokens;
-        if (data == null) return;
+        if (data is null) return [];
 
-        const double canvasH  = 60;
-        const double barAreaH = 46;
-        double canvasW = HistoryCanvas.ActualWidth;
-        // 레이아웃 전에 그리면 폴백 폭이 카드 밖으로 삐져나옴 — SizeChanged 가 올 때 다시 그림
-        if (canvasW < 10) return;
-
-        int currentHour = DateTime.Now.Hour;
-        int slotCount   = currentHour + 1; // 0 ~ 현재시각
-
-        long maxVal = 0;
-        for (int h = 0; h <= currentHour; h++)
-            if (data[h] > maxVal) maxVal = data[h];
-        if (maxVal == 0) maxVal = 1;
-
-        double slot = canvasW / slotCount;
-        double gap  = Math.Max(1, slot * 0.12);
-        double barW = slot - gap;
-
-        var track = Theme.Brush("TrackBrush");
-        var current = Theme.Brush("ClaudeBrush");
-        var past = Theme.Brush("ClaudeDimBrush");
-
-        for (int h = 0; h <= currentHour; h++)
-        {
-            double ratio = (double)data[h] / maxVal;
-            double barH  = Math.Max(data[h] > 0 ? 3 : 0, ratio * barAreaH);
-            double x     = h * slot + gap / 2;
-            bool isNow   = h == currentHour;
-
-            // Background bar
-            var bg = new WRect
-            {
-                Width = barW, Height = barAreaH,
-                Fill = track,
-                RadiusX = 2, RadiusY = 2
-            };
-            Canvas.SetLeft(bg, x); Canvas.SetTop(bg, 0);
-            HistoryCanvas.Children.Add(bg);
-
-            // Fill bar
-            if (barH > 0)
-            {
-                var fill = new WRect
-                {
-                    Width = barW, Height = barH,
-                    Fill = isNow ? current : past,
-                    RadiusX = 2, RadiusY = 2
-                };
-                Canvas.SetLeft(fill, x); Canvas.SetTop(fill, barAreaH - barH);
-                HistoryCanvas.Children.Add(fill);
-            }
-
-            // Hour label — 0, 6, 12, 18시 + 현재 시간
-            bool showLabel = h % 6 == 0 || isNow;
-            if (showLabel && slot >= 8)
-            {
-                var label = new TextBlock
-                {
-                    Text = $"{h}",
-                    FontSize = 9,
-                    Foreground = isNow
-                        ? Theme.Brush("TextPrimary")
-                        : Theme.Brush("TextDim"),
-                    Width = slot,
-                    TextAlignment = TextAlignment.Center
-                };
-                Canvas.SetLeft(label, h * slot);
-                Canvas.SetTop(label, barAreaH + 2);
-                HistoryCanvas.Children.Add(label);
-            }
-        }
-
-        HistoryCanvas.Height = canvasH;
+        var now = DateTime.Now.Hour;
+        return Enumerable.Range(0, now + 1)
+            .Select(h => new UsageBar(
+                Label: h == now || (h % 6 == 0 && now - h >= 2) ? $"{h}" : "",
+                Tip: $"{h:00}:00 – {h:00}:59\n{data[h]:N0} {Loc.Tokens}",
+                Value: data[h],
+                IsCurrent: h == now))
+            .ToList();
     }
 
-    private void DrawHistoryChart()
+    private IReadOnlyList<UsageBar> DailyBars()
     {
-        HistoryCanvas.Children.Clear();
-        var data = _vm.HistoryData;
-        if (data == null || data.Count == 0) return;
-
-        const double canvasH   = 60;
-        const double barAreaH  = 46;
-        double canvasW         = HistoryCanvas.ActualWidth;
-        // 레이아웃 전에 그리면 폴백 폭이 카드 밖으로 삐져나옴 — SizeChanged 가 올 때 다시 그림
-        if (canvasW < 10) return;
-
-        int count   = data.Count;
-        double slot = canvasW / count;
-        double gap  = Math.Max(2, slot * 0.15);
-        double barW = slot - gap;
-
-        long maxTotal = data.Max(s => s.InputTokens + s.OutputTokens + s.CacheReadTokens + s.CacheWriteTokens);
-        if (maxTotal == 0) maxTotal = 1;
-
-        var track = Theme.Brush("TrackBrush");
-        var current = Theme.Brush("ClaudeBrush");
-        var past = Theme.Brush("ClaudeDimBrush");
-
-        var todayKey = DateTime.Now.ToString("yyyy-MM-dd");
-
-        for (int i = 0; i < count; i++)
-        {
-            var s = data[i];
-            long total = s.InputTokens + s.OutputTokens + s.CacheReadTokens + s.CacheWriteTokens;
-            double ratio   = (double)total / maxTotal;
-            double barH    = Math.Max(3, ratio * barAreaH);
-            double x       = i * slot + gap / 2;
-
-            // Background bar
-            var bg = new WRect
+        var today = DateTime.Now.ToString("yyyy-MM-dd");
+        return (_vm.HistoryData ?? [])
+            .Select(s =>
             {
-                Width = barW, Height = barAreaH,
-                Fill = track,
-                RadiusX = 3, RadiusY = 3
-            };
-            Canvas.SetLeft(bg, x);
-            Canvas.SetTop(bg, 0);
-            HistoryCanvas.Children.Add(bg);
-
-            // Fill bar
-            var fill = new WRect
-            {
-                Width = barW, Height = barH,
-                Fill = s.Date == todayKey ? current : past,
-                RadiusX = 3, RadiusY = 3
-            };
-            Canvas.SetLeft(fill, x);
-            Canvas.SetTop(fill, barAreaH - barH);
-            HistoryCanvas.Children.Add(fill);
-
-            // Date label (MM/dd)
-            var label = new TextBlock
-            {
-                Text = s.Date.Length >= 10 ? s.Date[5..] : s.Date,
-                FontSize = 9,
-                Foreground = s.Date == todayKey
-                    ? Theme.Brush("TextPrimary")
-                    : Theme.Brush("TextDim"),
-                Width = slot,
-                TextAlignment = TextAlignment.Center
-            };
-            Canvas.SetLeft(label, i * slot);
-            Canvas.SetTop(label, barAreaH + 2);
-            HistoryCanvas.Children.Add(label);
-        }
-
-        HistoryCanvas.Height = canvasH;
+                var total = s.InputTokens + s.OutputTokens + s.CacheReadTokens + s.CacheWriteTokens;
+                return new UsageBar(
+                    Label: s.Date.Length >= 10 ? s.Date[5..] : s.Date,
+                    Tip: $"{s.Date}\n{total:N0} {Loc.Tokens}",
+                    Value: total,
+                    IsCurrent: s.Date == today);
+            })
+            .ToList();
     }
 
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -499,6 +376,8 @@ public partial class UsagePopup : Window, IDisposable
         }
     }
     private void AntigravityFocus_Click(object sender, RoutedEventArgs e) => SetFocusedProvider(Models.UsageProviderKind.Antigravity);
+    /// <summary>펼친 카드의 접기 버튼 — 목록만 남긴다.</summary>
+    private void Collapse_Click(object sender, RoutedEventArgs e) => SetFocusedProvider(_vm.FocusedProvider);
     private void HmsFocus_Click(object sender, RoutedEventArgs e) => SetFocusedProvider(MainViewModel.HmsFocusKey);
 
     private void SetFocusedProvider(string provider)

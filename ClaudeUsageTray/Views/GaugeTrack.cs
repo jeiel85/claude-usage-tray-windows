@@ -5,7 +5,7 @@ using Brush = System.Windows.Media.Brush;
 namespace ClaudeUsageTray.Views;
 
 /// <summary>
-/// 게이지 막대 하나(#403) — 바탕, 사용량, 시간보다 앞선 부분, 시간선 마커를 겹친 틀. 모양은 <c>Views/Theme.xaml</c> 의 기본 스타일이 그린다.
+/// 게이지 막대 하나(#403) — 바탕, 사용량, 시간보다 앞선 부분, 시간선 마커를 겹친 틀. 모양은 <c>Views/Controls.xaml</c> 의 기본 스타일이 그린다.
 /// 예전에는 막대마다 <c>ProgressBar</c> 두 개와 마커를 창 XAML 에 복사해, 앞선 부분을 경고색으로 그리는 것도 Claude 에만 있었다.
 /// 앱의 모든 게이지(큰 게이지·목록 행·크레딧·공급자 목록)는 이 요소를 쓴다.
 /// </summary>
@@ -41,7 +41,7 @@ public class GaugeTrack : System.Windows.Controls.Control
 
     static GaugeTrack()
     {
-        // 기본 스타일은 앱 리소스(Theme.xaml)의 암시적 스타일로 준다 — themes/generic.xaml 을 따로 두지 않는다.
+        // 기본 스타일은 앱 리소스(Controls.xaml)의 암시적 스타일로 준다 — themes/generic.xaml 을 따로 두지 않는다.
         FocusableProperty.OverrideMetadata(typeof(GaugeTrack), new FrameworkPropertyMetadata(false));
         IsTabStopProperty.OverrideMetadata(typeof(GaugeTrack), new FrameworkPropertyMetadata(false));
     }

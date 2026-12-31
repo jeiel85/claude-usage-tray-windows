@@ -295,6 +295,15 @@ public static class Loc
         _ => "Refresh"
     };
 
+    /// <summary>펼친 공급자 카드의 접기 버튼(#403).</summary>
+    public static string Collapse => Lang switch
+    {
+        "ko" => "접기",
+        "zh" => "收起",
+        "ja" => "折りたたむ",
+        _ => "Collapse"
+    };
+
     public static string Settings => Lang switch
     {
         "ko" => "설정",
