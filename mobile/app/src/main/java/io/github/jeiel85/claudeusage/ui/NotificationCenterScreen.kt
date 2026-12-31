@@ -137,7 +137,7 @@ fun NotificationCenterScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
+internal fun HistoryRow(entry: HistoryEntry, unread: Boolean) {
     val context = LocalContext.current
     val dot = when (entry.priority) {
         "critical" -> Palette.Danger

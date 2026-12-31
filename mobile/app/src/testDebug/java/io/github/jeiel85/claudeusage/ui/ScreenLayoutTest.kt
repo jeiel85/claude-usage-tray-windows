@@ -32,20 +32,25 @@ import io.github.jeiel85.claudeusage.domain.PcStatus
 import io.github.jeiel85.claudeusage.domain.SampleData
 import io.github.jeiel85.claudeusage.net.CodexCredits
 import io.github.jeiel85.claudeusage.net.ConsoleCredits
+import io.github.jeiel85.claudeusage.push.HistoryEntry
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 /**
- * Screen checks on the JVM (#246, docs/DECISIONS.md D-2): the account cards, the credit rows (#367), the PC list and the
- * display settings in every app language, at the default and the largest font size, on a 360 dp wide phone.
+ * Screen checks on the JVM (#246, docs/DECISIONS.md D-2): the account cards, the credit rows (#367), the PC list, the
+ * display settings and the notification rows (#409) in every app language, at the default and the largest font size, on a 360 dp wide phone.
  *
  * What fails a case: a text cut off or ended with "…", or a line broken inside a Latin word or a number (a sign that a
  * row squeezed its label to a sliver). Also the accessibility rules of #246/#272: the service mark is not read out,
@@ -61,7 +66,7 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}-x{2}")
         fun cases(): List<Array<Any>> =
-            listOf("accounts", "credits", "pcs", "settings").flatMap { screen ->
+            listOf("accounts", "credits", "pcs", "settings", "history").flatMap { screen ->
                 listOf("en", "ko", "ja", "zh").flatMap { language -> listOf(1.0f, 2.0f).map { arrayOf<Any>(screen, language, it) } }
             }
     }
@@ -69,6 +74,17 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
     @get:Rule val compose = createComposeRule()
 
     private val now = System.currentTimeMillis()
+
+    private val defaultLocale = Locale.getDefault()
+
+    /** DateUtils writes dates in the process's default language, not the composition's, so the rows' times need it set. */
+    @Before
+    fun useLanguageForDates() {
+        if (screen == "history") Locale.setDefault(Locale.forLanguageTag(language))
+    }
+
+    @After
+    fun restoreLocale() = Locale.setDefault(defaultLocale)
 
     private val sampleCards: List<AccountCard> by lazy {
         AccountAggregator.aggregate(SampleData.status(now).values.map { it.toView() }, now)
@@ -95,6 +111,19 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
         return sample.copy(
             pc = sample.pc.copy(endpoints = emptyList()), connection = PcConnection.RETRYING, endpointLabel = null,
             detail = "no endpoints", retryInSeconds = 30, snapshot = null, receivedAtMs = null,
+        )
+    }
+
+    /** Alerts from today and from last year (#409): each January the list still holds December's. */
+    private fun alerts(): List<HistoryEntry> {
+        val lastYear = LocalDate.now().withDayOfYear(1).minusDays(1).atTime(22, 10).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun alert(id: String, category: String, atMs: Long, account: String? = null) =
+            HistoryEntry(id, "DESKTOP-STUDIO", category, "info", "Claude 90%", null, null, atMs, atMs, account)
+        return listOf(
+            alert("today", "usage", now),
+            alert("last-year-usage", "usage", lastYear),
+            alert("last-year-rate-limit", "rate_limit", lastYear),
+            alert("last-year-account", "exhaustion", lastYear, account = "Kim Minjun · Acme Corp"),
         )
     }
 
@@ -130,6 +159,7 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
                                 PcRow(it, now, onRemove = {}, onRename = { _, _ -> })
                             }
                             "settings" -> DisplaySettings()
+                            "history" -> alerts().forEach { HistoryRow(it, unread = true) }
                         }
                     }
                 }
@@ -150,6 +180,11 @@ class ScreenLayoutTest(private val screen: String, private val language: String,
         if (screen == "pcs") {
             // #381: only the PC without a path says that it has none.
             compose.onAllNodesWithText("Cloudflare Tunnel", substring = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        }
+        if (screen == "history") {
+            // #409: a 30-day list needs no year, and writing one pushed the PC's name off the row.
+            val lastYear = (LocalDate.now().year - 1).toString()
+            assertEquals(0, compose.onAllNodesWithText(lastYear, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         }
         if (screen == "accounts" || screen == "credits") {
             // #246: the monogram is decoration — the card already says the provider's name.
