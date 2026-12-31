@@ -295,6 +295,15 @@ public static class Loc
         _ => "Refresh"
     };
 
+    /// <summary>펼친 공급자 카드의 접기 버튼(#403).</summary>
+    public static string Collapse => Lang switch
+    {
+        "ko" => "접기",
+        "zh" => "收起",
+        "ja" => "折りたたむ",
+        _ => "Collapse"
+    };
+
     public static string Settings => Lang switch
     {
         "ko" => "설정",
@@ -599,6 +608,28 @@ public static class Loc
         };
     }
 
+    /// <summary>게이지 아래에 그대로 보이는 페이스 한 문장(#403). 견줄 수 없으면 빈 문자열이라 줄이 접힌다.</summary>
+    public static string PaceSentence(PaceKind kind, int points) => (kind, Lang) switch
+    {
+        (PaceKind.Unknown, _) => "",
+        (PaceKind.Measuring, "ko") => "페이스 측정 중",
+        (PaceKind.Measuring, "zh") => "正在计算节奏",
+        (PaceKind.Measuring, "ja") => "ペース測定中",
+        (PaceKind.Measuring, _) => "Measuring pace",
+        (PaceKind.Under, "ko") => $"시간보다 {points}%p 여유",
+        (PaceKind.Under, "zh") => $"比时间进度慢 {points}%p",
+        (PaceKind.Under, "ja") => $"経過時間より {points}%p 余裕",
+        (PaceKind.Under, _) => $"{points} pts under pace",
+        (PaceKind.Over, "ko") => $"시간보다 {points}%p 빠름",
+        (PaceKind.Over, "zh") => $"比时间进度快 {points}%p",
+        (PaceKind.Over, "ja") => $"経過時間より {points}%p 速い",
+        (PaceKind.Over, _) => $"{points} pts ahead of pace",
+        (_, "ko") => "적정 페이스",
+        (_, "zh") => "节奏适中",
+        (_, "ja") => "適正ペース",
+        _ => "On pace"
+    };
+
     public static string UpdatedAt(string time) => Lang switch
     {
         "ko" => $"업데이트 {time}",
@@ -763,36 +794,12 @@ public static class Loc
         _ => "ntfy topic (without the app)"
     };
 
-    public static string NtfyDesc => Lang switch
-    {
-        "ko" => "ntfy.sh는 무료 오픈소스 푸시 알림 서비스예요. 앱을 설치하고 토픽을 구독하면 에이전트 사용량 알림을 스마트폰에서 바로 받을 수 있어요.",
-        "zh" => "ntfy.sh 是免费的开源推送通知服务。安装应用并订阅主题后，即可在手机上接收智能体用量提醒。",
-        "ja" => "ntfy.sh は無料のオープンソース Push 通知サービスです。アプリをインストールしてトピックを購読すると、エージェントの使用量アラートをスマホで受け取れます。",
-        _ => "ntfy.sh is a free, open-source push notification service. Install the app, subscribe to a topic, and receive agent usage alerts directly on your phone."
-    };
-
     public static string NtfyDownload => Lang switch
     {
         "ko" => "ntfy 앱 다운로드 (iOS · Android) →",
         "zh" => "下载 ntfy 应用（iOS · Android）→",
         "ja" => "ntfy アプリをダウンロード（iOS · Android）→",
         _ => "Download ntfy app (iOS · Android) →"
-    };
-
-    public static string NtfyStep2 => Lang switch
-    {
-        "ko" => "② 앱에서 + 버튼 → 아래 토픽 이름으로 구독",
-        "zh" => "② 在应用中点击 + → 用下方主题名称订阅",
-        "ja" => "② アプリで + ボタン → 下のトピック名で購読",
-        _ => "② In the app tap + → subscribe with the topic below"
-    };
-
-    public static string NtfyStep3 => Lang switch
-    {
-        "ko" => "③ 아래 입력창에 토픽 이름 입력 후 Enter",
-        "zh" => "③ 在下方输入主题名称后按 Enter",
-        "ja" => "③ 下の入力欄にトピック名を入力して Enter",
-        _ => "③ Enter the same topic name in the field below"
     };
 
     public static string NtfyTopic => Lang switch
@@ -1515,6 +1522,14 @@ public static class Loc
     };
 
     /// <summary>대기 시간 슬라이더의 현재 값 표시.</summary>
+    public static string MinutesValue(int minutes) => Lang switch
+    {
+        "ko" => $"{minutes}분",
+        "zh" => $"{minutes} 分钟",
+        "ja" => $"{minutes} 分",
+        _ => $"{minutes} min"
+    };
+
     public static string SecondsValue(int seconds) => Lang switch
     {
         "ko" => $"{seconds}초",
@@ -1629,10 +1644,10 @@ public static class Loc
 
     public static string DepletionAt(string time) => Lang switch
     {
-        "ko" => $"⚡ 이 속도면 {time}경 조기 소진",
-        "zh" => $"⚡ 按此速度 {time} 提前耗尽",
-        "ja" => $"⚡ このペースなら {time} 頃に早期枯渇",
-        _ => $"⚡ at this rate, depletes early ~{time}"
+        "ko" => $"이 속도면 {time}경 조기 소진",
+        "zh" => $"按此速度 {time} 提前耗尽",
+        "ja" => $"このペースなら {time} 頃に早期枯渇",
+        _ => $"At this rate, depletes early ~{time}"
     };
 
     public static string CostEstimate(double usd) => Lang switch
@@ -3514,12 +3529,40 @@ public static class Loc
         _ => "Get the phone app (Android)"
     };
 
-    public static string MobileClose => Lang switch
+    /// <summary>트레이 메뉴의 상태 줄 — 첫 값을 받기 전(#403).</summary>
+    public static string LoadingShort => Lang switch
     {
-        "ko" => "닫기",
-        "zh" => "关闭",
-        "ja" => "閉じる",
-        _ => "Close"
+        "ko" => "불러오는 중…",
+        "zh" => "加载中…",
+        "ja" => "読み込み中…",
+        _ => "Loading…"
+    };
+
+    /// <summary>트레이 메뉴의 다음 새로고침까지 남은 시간.</summary>
+    public static string TrayNextRefresh(string remaining) => Lang switch
+    {
+        "ko" => $"다음 새로고침까지 {remaining}",
+        "zh" => $"距下次刷新 {remaining}",
+        "ja" => $"次の更新まで {remaining}",
+        _ => $"Next refresh in {remaining}"
+    };
+
+    /// <summary>트레이 메뉴의 Claude 줄.</summary>
+    public static string TrayClaudeUsage(string shortPercent, string longPercent) => Lang switch
+    {
+        "ko" => $"5시간 {shortPercent} · 7일 {longPercent}",
+        "zh" => $"5小时 {shortPercent} · 7天 {longPercent}",
+        "ja" => $"5時間 {shortPercent} · 7日 {longPercent}",
+        _ => $"5h {shortPercent} · 7d {longPercent}"
+    };
+
+    /// <summary>트레이 메뉴의 OpenCode 줄(토큰 기준).</summary>
+    public static string TrayOpenCodeUsage(string requests, string input, string output) => Lang switch
+    {
+        "ko" => $"{requests} · 입력 {input} · 출력 {output}",
+        "zh" => $"{requests} · 输入 {input} · 输出 {output}",
+        "ja" => $"{requests} · 入力 {input} · 出力 {output}",
+        _ => $"{requests} · in {input} · out {output}"
     };
 
     public static string TestNotificationSentApp => Lang switch
@@ -3536,6 +3579,33 @@ public static class Loc
         "zh" => "连接",
         "ja" => "接続",
         _ => "Connect"
+    };
+
+    /// <summary>설정 알림 페이지의 첫 묶음 제목(#403).</summary>
+    public static string UsageAlertsSection => Lang switch
+    {
+        "ko" => "사용량 알림",
+        "zh" => "用量提醒",
+        "ja" => "使用量の通知",
+        _ => "Usage alerts"
+    };
+
+    /// <summary>키나 앱 전용 로그인이 필요한 공급자 묶음 제목(#403).</summary>
+    public static string ServiceConnectionsSection => Lang switch
+    {
+        "ko" => "서비스 연결",
+        "zh" => "服务连接",
+        "ja" => "サービス接続",
+        _ => "Service connections"
+    };
+
+    /// <summary>창 닫기 버튼 설명.</summary>
+    public static string Close => Lang switch
+    {
+        "ko" => "닫기",
+        "zh" => "关闭",
+        "ja" => "閉じる",
+        _ => "Close"
     };
 
     public static string PhoneAlertsTitle => Lang switch

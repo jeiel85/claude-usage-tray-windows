@@ -31,7 +31,8 @@ public partial class ConsoleKeyCostWindow : Window
         PeriodText.Text = Loc.ConsoleKeyCostsPeriod(MonthStartLabel(DateTimeOffset.UtcNow));
         TotalLabel.Text = Loc.ConsoleKeyCostsTotal;
         NoteText.Text = Loc.ConsoleKeyCostsNote;
-        OpenConsoleText.Text = Loc.ConsoleKeyCostsOpenConsole;
+        OpenConsoleBtn.Content = Loc.ConsoleKeyCostsOpenConsole;
+        CloseBtn.ToolTip = Loc.Close;
 
         MouseLeftButtonDown += (_, e) =>
         {
@@ -84,7 +85,7 @@ public partial class ConsoleKeyCostWindow : Window
     }
 
     /// <summary>창 그림자 여백만큼 팝업과 겹쳐, 눈에는 바로 옆에 붙어 보이게 한다.</summary>
-    private const double OwnerOverlapDip = 6;
+    private const double OwnerOverlapDip = 8;
 
     /// <summary>
     /// Input : 팝업 사각형, 창 폭, 팝업이 놓인 모니터의 작업 영역, 겹칠 폭(모두 픽셀)

@@ -2,47 +2,15 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="업데이트 사용 가능"
-        Width="450" Height="400"
+        Width="480" Height="440"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         WindowStartupLocation="CenterScreen"
         ShowInTaskbar="True">
 
-    <Window.Resources>
-
-        <!-- 헤더 아이콘 버튼 (최소화 / 닫기) — Content 를 그대로 글리프로 그린다 -->
-        <Style x:Key="HeaderIconBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Width="28" Height="28">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                       FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-
-    <Border Margin="15">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="15" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-        </Border.Effect>
-        <Border Background="{StaticResource BgBrush}" 
-                CornerRadius="10"
-                BorderBrush="{StaticResource LineBrush}"
-                BorderThickness="1">
+    <Border Style="{StaticResource WindowShell}">
+        <Border Style="{StaticResource WindowFrame}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -50,31 +18,26 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0" Padding="20,15">
-                    <Grid>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🚀" FontSize="20" Foreground="{StaticResource TextPrimary}" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TitleText" Text="새로운 버전이 준비되었습니다" 
-                                       Foreground="{StaticResource TextPrimary}" 
-                                       FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <!-- 창을 치워둘 수 있도록 최소화 버튼 제공 (WindowStyle=None 이라 기본 제목표시줄이 없다) -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="MinimizeBtn" Style="{StaticResource HeaderIconBtn}"
-                                    Content="—" Click="Minimize_Click"/>
-                            <Button Style="{StaticResource HeaderIconBtn}"
-                                    Content="✕" Click="Close_Click"/>
-                        </StackPanel>
-                    </Grid>
+                <!-- 머리: 창을 치워둘 수 있도록 최소화도 둔다 (WindowStyle=None 이라 기본 제목표시줄이 없다) -->
+                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,10,10,10">
+                    <DockPanel>
+                        <Button x:Name="CloseBtn" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}"/>
+                        </Button>
+                        <Button x:Name="MinimizeBtn" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Minimize_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconMinimize}"/>
+                        </Button>
+                        <Image DockPanel.Dock="Left" Source="{StaticResource AppMark}" Width="22" Height="22" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="TitleText" Style="{StaticResource WindowTitle}"/>
+                    </DockPanel>
                 </Border>
 
                 <!-- Release Notes -->
-                <ScrollViewer Grid.Row="1" Margin="20,15" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="1" Margin="0,0,4,0" Padding="20,16,14,16" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <RichTextBox x:Name="NotesRichText" Background="Transparent" BorderThickness="0"
+                        <RichTextBox x:Name="NotesRichText" Margin="-5,0" Background="Transparent" BorderThickness="0"
                                      IsReadOnly="True" IsDocumentEnabled="True" Focusable="False"
-                                     Foreground="{StaticResource TextPrimary}" FontSize="13"
+                                     Foreground="{StaticResource TextBody}" FontSize="12.5"
                                      CaretBrush="{StaticResource TextPrimary}" SelectionBrush="{StaticResource TextSecondary}">
                             <RichTextBox.Resources>
                                 <Style TargetType="Paragraph">
@@ -96,7 +59,7 @@
                 </ScrollViewer>
 
                 <!-- Footer / Action Area -->
-                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10" Padding="20,15">
+                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,14">
                     <Grid>
                         <!-- 안내/오류 문구는 액션 영역과 겹치지 않도록 별도 행에 둔다 -->
                         <Grid.RowDefinitions>
@@ -105,9 +68,7 @@
                         </Grid.RowDefinitions>
 
                         <!-- Error Message (shown by ShowError) -->
-                        <TextBlock Grid.Row="0" x:Name="ErrorText" Foreground="{StaticResource DangerBrush}"
-                                   FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
-                                   Visibility="Collapsed" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Row="0" x:Name="ErrorText" Style="{StaticResource NoticeError}" Margin="0,0,0,12" Visibility="Collapsed"/>
 
                         <!-- Normal State -->
                         <Grid Grid.Row="1" x:Name="ActionPanel">
@@ -123,30 +84,9 @@
                                        VerticalAlignment="Center" Margin="0,0,10,0"
                                        TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
 
-                            <Button Grid.Column="1" x:Name="SkipBtn" Margin="0,0,10,0" Cursor="Hand" Click="Skip_Click">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="BorderThickness" Value="0"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <TextBlock x:Name="Lbl" Text="{TemplateBinding Content}"
-                                                               TextDecorations="Underline" Foreground="{StaticResource TextSecondary}"
-                                                               VerticalAlignment="Center"/>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextBody}"/>
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                            <Button Grid.Column="1" x:Name="SkipBtn" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="Skip_Click"/>
 
-                            <Button Grid.Column="2" x:Name="UpdateBtn" Padding="20,8"
+                            <Button Grid.Column="2" x:Name="UpdateBtn"
                                     Style="{StaticResource PrimaryButton}" Click="Update_Click"/>
                         </Grid>
 
@@ -160,42 +100,14 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="StatusText" Text="다운로드 중..." Foreground="{StaticResource TextSecondary}" FontSize="12"
-                                               TextTrimming="CharacterEllipsis"/>
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Column="1" x:Name="PercentText" Text="0%" Foreground="{StaticResource TextPrimary}"
-                                               FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                               FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                     <!-- 받는 도중 멈출 수 있게(#89). 교체·재시작 단계에 들어가면 숨긴다. -->
-                                    <Button Grid.Column="2" x:Name="CancelDownloadBtn" Margin="12,0,0,0" Cursor="Hand"
-                                            Click="CancelDownload_Click">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <TextBlock x:Name="Lbl" Text="{TemplateBinding Content}" FontSize="12"
-                                                           TextDecorations="Underline" Foreground="{StaticResource TextSecondary}"/>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Lbl" Property="Foreground" Value="{StaticResource TextBody}"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
+                                    <Button Grid.Column="2" x:Name="CancelDownloadBtn" Style="{StaticResource QuietButton}" Margin="8,-4,-8,-4"
+                                            Click="CancelDownload_Click"/>
                                 </Grid>
-                                <ProgressBar x:Name="ProgressBar" Height="6" Maximum="100" Background="{StaticResource TrackBrush}" BorderThickness="0">
-                                    <ProgressBar.Style>
-                                        <Style TargetType="ProgressBar">
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ProgressBar">
-                                                        <Grid>
-                                                            <Border Background="{TemplateBinding Background}" CornerRadius="3"/>
-                                                            <Border x:Name="PART_Track" CornerRadius="3"/>
-                                                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="3" Background="{StaticResource TextPrimary}"/>
-                                                        </Grid>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ProgressBar.Style>
-                                </ProgressBar>
+                                <ProgressBar x:Name="ProgressBar" Style="{StaticResource GaugeBar}" Foreground="{StaticResource PrimaryBrush}" Height="6" Maximum="100"/>
                             </StackPanel>
                         </Grid>
                     </Grid>

@@ -20,6 +20,7 @@ public partial class DarkMessageBox : Window
         TitleText.Text = title;
         MessageText.Text = message;
         ConfirmBtn.Content = confirmText;
+        CloseBtn.ToolTip = Services.Loc.Close;
 
         if (cancelText != null)
         {

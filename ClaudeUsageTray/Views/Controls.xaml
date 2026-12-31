@@ -1,0 +1,1019 @@
+<!-- 화면 부품의 유일한 정의(DESIGN.md "컴포넌트"). 색은 Theme.xaml, 아이콘은 Icons.xaml 에서 가져온다 — 여기에도 색을 직접 적지 않는다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:views="clr-namespace:ClaudeUsageTray.Views">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme.xaml"/>
+        <ResourceDictionary Source="Icons.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ============================== 게이지 ============================== -->
+
+    <!-- 게이지 막대: 높이 4, 단색. 새 서비스는 GaugeBar 를 이어받아 Foreground 만 정한다 -->
+    <Style x:Key="GaugeBar" TargetType="ProgressBar">
+        <Setter Property="Height" Value="4"/>
+        <Setter Property="Background" Value="{StaticResource TrackBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+                        <Border x:Name="PART_Track" CornerRadius="2"/>
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2"
+                                Background="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Value" Value="0">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- GaugeTrack 안의 막대: 두께·둥글기를 바깥 GaugeTrack 에서 받는다 -->
+    <Style x:Key="GaugeTrackBar" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
+        <Setter Property="Height" Value="{Binding Thickness, RelativeSource={RelativeSource AncestorType=views:GaugeTrack}}"/>
+        <Setter Property="Maximum" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource AncestorType=views:GaugeTrack}}"/>
+                        <Border x:Name="PART_Track"/>
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource AncestorType=views:GaugeTrack}}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Value" Value="0">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 막대 하나: 사용량 전부(시간을 앞섰으면 경고색) → 시간 이내 사용분(서비스 색) → 시간선 마커 순으로 겹친다.
+         값은 GaugeAnimation.Value 로 묶어 바뀔 때 차오르게 한다(#322). 마커는 창 길이를 모르면 숨는다. -->
+    <Style TargetType="views:GaugeTrack">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="views:GaugeTrack">
+                    <Grid x:Name="Frame" Height="{TemplateBinding FrameHeight}" Background="Transparent">
+                        <ProgressBar x:Name="PART_UsageBar" Style="{StaticResource GaugeTrackBar}"
+                                     views:GaugeAnimation.Key="{Binding GaugeKey, RelativeSource={RelativeSource TemplatedParent}}"
+                                     views:GaugeAnimation.Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Foreground="{Binding Fill, RelativeSource={RelativeSource TemplatedParent}}"
+                                     AutomationProperties.Name="{TemplateBinding Caption}"/>
+                        <ProgressBar x:Name="PART_WithinBar" Style="{StaticResource GaugeTrackBar}" Background="Transparent" Visibility="Collapsed"
+                                     views:GaugeAnimation.Key="{Binding WithinKey, RelativeSource={RelativeSource TemplatedParent}}"
+                                     views:GaugeAnimation.Value="{Binding WithinTime, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Foreground="{Binding Fill, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <views:TimelineMarker x:Name="PART_Marker" VerticalAlignment="Stretch" Visibility="Collapsed"
+                                              Percent="{Binding TimePercent, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasTimeline" Value="True">
+                            <Setter TargetName="PART_Marker" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsOver" Value="True"/>
+                                <Condition Property="HasTimeline" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_UsageBar" Property="Foreground" Value="{StaticResource WarningBrush}"/>
+                            <Setter TargetName="PART_WithinBar" Property="Visibility" Value="Visible"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 큰 게이지: 공급자 화면 맨 위 하나. 큰 숫자 → 창 이름 → 오른쪽 초기화, 굵은 막대, 페이스 문장 -->
+    <ControlTemplate x:Key="LeadGaugeTemplate" TargetType="views:QuotaGauge">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PART_Percent" Grid.Column="0" Text="{TemplateBinding DisplayPercent}" Foreground="{StaticResource TextPrimary}"
+                           FontSize="34" FontWeight="SemiBold" LineHeight="38" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Bottom"/>
+                <TextBlock x:Name="PART_Label" Grid.Column="1" Text="{TemplateBinding Label}" ToolTip="{TemplateBinding LabelTip}"
+                           Foreground="{StaticResource TextBody}" FontSize="13" Margin="8,0,0,5" VerticalAlignment="Bottom"/>
+                <TextBlock x:Name="PART_Reset" Grid.Column="2" Text="{TemplateBinding ResetText}" Foreground="{StaticResource TextSecondary}"
+                           FontSize="11.5" Margin="12,0,0,6" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+            </Grid>
+            <views:GaugeTrack x:Name="PART_Track" Thickness="10" Margin="0,5,0,0" Caption="{TemplateBinding Label}"
+                              Value="{TemplateBinding Value}" Fill="{TemplateBinding Fill}" GaugeKey="{TemplateBinding GaugeKey}"
+                              TimePercent="{TemplateBinding TimePercent}" HasTimeline="{TemplateBinding HasTimeline}"
+                              IsOver="{Binding Pace.IsOver, RelativeSource={RelativeSource TemplatedParent}}"
+                              ToolTip="{Binding Pace.Tip, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <TextBlock x:Name="PART_Pace" Text="{Binding Pace.Text, RelativeSource={RelativeSource TemplatedParent}}"
+                       Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,7,0,0" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PART_Warning" Text="{TemplateBinding Warning}" Foreground="{StaticResource WarningBrush}"
+                       FontSize="11.5" Margin="0,7,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="PART_Note" Text="{TemplateBinding Note}" Foreground="{StaticResource TextSecondary}"
+                       FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Pace.IsOver, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter TargetName="PART_Pace" Property="Foreground" Value="{StaticResource WarningBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Pace.Text, RelativeSource={RelativeSource Self}}" Value="">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <Trigger Property="HasWarning" Value="True">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_Warning" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="Note" Value="">
+                <Setter TargetName="PART_Note" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- 줄 게이지: 이름은 자르지 않고, 폭이 모자라면 초기화 문구만 오른쪽 정렬로 줄바꿈한다(#234). 퍼센트는 오른쪽 끝에 한 열로 선다.
+         페이스 문장은 시간을 앞섰을 때만 — 줄마다 붙이면 큰 게이지와 다투고, 여유일 때는 막대와 마커로 충분하다. -->
+    <ControlTemplate x:Key="RowGaugeTemplate" TargetType="views:QuotaGauge">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto" MinWidth="42"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PART_Label" Grid.Column="0" Text="{TemplateBinding Label}" ToolTip="{TemplateBinding LabelTip}"
+                           Foreground="{StaticResource TextPrimary}" FontSize="12"/>
+                <TextBlock x:Name="PART_Reset" Grid.Column="1" Text="{TemplateBinding ResetText}" Foreground="{StaticResource TextSecondary}"
+                           FontSize="11" Margin="10,1,0,0" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="PART_Percent" Grid.Column="2" Text="{TemplateBinding DisplayPercent}" Foreground="{StaticResource TextPrimary}"
+                           FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" HorizontalAlignment="Right"/>
+            </Grid>
+            <views:GaugeTrack x:Name="PART_Track" Margin="0,3,0,0" Caption="{TemplateBinding Label}"
+                              Value="{TemplateBinding Value}" Fill="{TemplateBinding Fill}" GaugeKey="{TemplateBinding GaugeKey}"
+                              TimePercent="{TemplateBinding TimePercent}" HasTimeline="{TemplateBinding HasTimeline}"
+                              IsOver="{Binding Pace.IsOver, RelativeSource={RelativeSource TemplatedParent}}"
+                              ToolTip="{Binding Pace.Tip, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <TextBlock x:Name="PART_Pace" Text="{Binding Pace.Text, RelativeSource={RelativeSource TemplatedParent}}"
+                       Foreground="{StaticResource WarningBrush}" FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="PART_Warning" Text="{TemplateBinding Warning}" Foreground="{StaticResource WarningBrush}"
+                       FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="PART_Note" Text="{TemplateBinding Note}" Foreground="{StaticResource TextSecondary}"
+                       FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Pace.IsOver, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+            <Trigger Property="HasWarning" Value="True">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_Warning" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="Note" Value="">
+                <Setter TargetName="PART_Note" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- 목록 게이지: 이름이 길 수 있는 한도(모델 한정·추가 한도). 이름만 말줄임하고 전체 이름을 툴팁에 두며, 초기화·퍼센트는 한 줄로 온전히 둔다 -->
+    <ControlTemplate x:Key="ListGaugeTemplate" TargetType="views:QuotaGauge">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto" MinWidth="42"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PART_Label" Grid.Column="0" Text="{TemplateBinding Label}" ToolTip="{TemplateBinding LabelTip}"
+                           Foreground="{StaticResource TextPrimary}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="PART_Reset" Grid.Column="1" Text="{TemplateBinding ResetText}" Foreground="{StaticResource TextSecondary}"
+                           FontSize="11" Margin="10,1,0,0" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="PART_Percent" Grid.Column="2" Text="{TemplateBinding DisplayPercent}" Foreground="{StaticResource TextPrimary}"
+                           FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" HorizontalAlignment="Right"/>
+            </Grid>
+            <views:GaugeTrack x:Name="PART_Track" Margin="0,3,0,0" Caption="{TemplateBinding Label}"
+                              Value="{TemplateBinding Value}" Fill="{TemplateBinding Fill}" GaugeKey="{TemplateBinding GaugeKey}"
+                              TimePercent="{TemplateBinding TimePercent}" HasTimeline="{TemplateBinding HasTimeline}"
+                              IsOver="{Binding Pace.IsOver, RelativeSource={RelativeSource TemplatedParent}}"
+                              ToolTip="{Binding Pace.Tip, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <TextBlock x:Name="PART_Pace" Text="{Binding Pace.Text, RelativeSource={RelativeSource TemplatedParent}}"
+                       Foreground="{StaticResource WarningBrush}" FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="PART_Warning" Text="{TemplateBinding Warning}" Foreground="{StaticResource WarningBrush}"
+                       FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="PART_Note" Text="{TemplateBinding Note}" Foreground="{StaticResource TextSecondary}"
+                       FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Pace.IsOver, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+            <Trigger Property="HasWarning" Value="True">
+                <Setter TargetName="PART_Pace" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_Warning" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="Note" Value="">
+                <Setter TargetName="PART_Note" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="views:QuotaGauge">
+        <Setter Property="Template" Value="{StaticResource RowGaugeTemplate}"/>
+        <Style.Triggers>
+            <Trigger Property="IsLead" Value="True">
+                <Setter Property="Template" Value="{StaticResource LeadGaugeTemplate}"/>
+            </Trigger>
+            <Trigger Property="TrimLabel" Value="True">
+                <Setter Property="Template" Value="{StaticResource ListGaugeTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 서비스 표식: 두 글자(Cl·Cx·Oc·Ds·Ag). 바탕은 서비스 색을 옅게 깔고 글자만 서비스 색이다 -->
+    <Style TargetType="views:ServiceMark">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="views:ServiceMark">
+                    <Border Background="{TemplateBinding Tint}" CornerRadius="7">
+                        <TextBlock Text="{TemplateBinding Mark}" Foreground="{TemplateBinding Fill}" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 공급자 목록 줄 -->
+    <Style TargetType="views:ProviderRow">
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="views:ProviderRow">
+                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8"
+                            Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" MinWidth="50"/>
+                            </Grid.ColumnDefinitions>
+                            <views:ServiceMark Mark="{TemplateBinding Mark}" Fill="{TemplateBinding Fill}" Tint="{TemplateBinding Tint}"
+                                               VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" Foreground="{StaticResource TextPrimary}"
+                                               FontSize="12" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="PART_Caption" Grid.Column="1" Text="{TemplateBinding CaptionText}" ToolTip="{TemplateBinding CaptionText}"
+                                               Foreground="{StaticResource TextDim}" FontSize="10.5" Margin="8,1,0,0"
+                                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                                <views:GaugeTrack x:Name="PART_Track" Margin="0,2,0,0" Caption="{TemplateBinding Title}"
+                                                  Value="{TemplateBinding Value}" Fill="{TemplateBinding Fill}" IsOver="{TemplateBinding IsOver}"
+                                                  TimePercent="{TemplateBinding TimePercent}" HasTimeline="{TemplateBinding HasTimeline}"/>
+                            </StackPanel>
+                            <TextBlock x:Name="PART_Percent" Grid.Column="2" Text="{TemplateBinding DisplayPercent}" Foreground="{StaticResource TextPrimary}"
+                                       FontSize="15" FontWeight="SemiBold" Margin="8,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 게이지가 없으면 그 자리에 상태 문구를 둔다 — 이름 옆에서는 문장이 잘린다 -->
+                        <Trigger Property="HasGauge" Value="False">
+                            <Setter TargetName="PART_Track" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_Caption" Property="Grid.Row" Value="1"/>
+                            <Setter TargetName="PART_Caption" Property="Grid.Column" Value="0"/>
+                            <Setter TargetName="PART_Caption" Property="Grid.ColumnSpan" Value="2"/>
+                            <Setter TargetName="PART_Caption" Property="HorizontalAlignment" Value="Left"/>
+                            <Setter TargetName="PART_Caption" Property="Margin" Value="0,1,0,0"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 앱 표식: 앱 아이콘(docs/assets/icon.svg)의 할당량 다이얼을 토큰 색으로 단순하게 그린 것. 머리글에만 쓴다 -->
+    <DrawingImage x:Key="AppMark">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M38.57,72.39 A24,24 0 1 1 69.43,72.39">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource LineStrongBrush}" Thickness="11" StartLineCap="Round" EndLineCap="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M38.57,72.39 A24,24 0 0 1 71.83,37.94">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource ClaudeBrush}" Thickness="11" StartLineCap="Round" EndLineCap="Round"/>
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{StaticResource WarningBrush}"
+                                 Geometry="M49.83,51.22 C47.7,53.55 48,57.3 50.5,59.4 C52.8,61.4 56.2,61.1 58.1,58.7 L66.1,46.1 C67.2,44.4 65.3,42.4 63.6,43.4 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- ============================== 버튼 ============================== -->
+
+    <!-- 주 버튼: 창마다 하나. 비활성일 때 기본 WPF 템플릿은 흰 상자로 그려져 직접 그린다 -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource OnPrimaryBrush}"/>
+        <Setter Property="Padding" Value="17,8"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- 테두리를 Bg 에 두면 흰 바탕과의 경계에 가는 선이 비친다. 포커스·비활성일 때만 위에 그린다 -->
+                        <Border x:Name="Ring" BorderThickness="1" CornerRadius="8" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource PrimaryPressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource InputBrush}"/>
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                            <Setter TargetName="Bg" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 보조 버튼: 투명 바탕에 선 -->
+    <Style x:Key="SecondaryButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="16,7"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8"
+                            Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                            <Setter TargetName="Bg" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 아이콘만 있는 버튼(머리글·창 닫기). ToolTip 이 화면 읽기 이름도 된다 -->
+    <Style x:Key="IconButton" TargetType="Button">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7"
+                            TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 글자만 있는 조용한 버튼(버전·종료·접기·바닥글). 가리키면 바탕이 뜬다 -->
+    <Style x:Key="QuietButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6"
+                            Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 두세 개 가운데 하나를 고르는 칸(7일 / 오늘). 감싸는 틀은 SegmentFrame -->
+    <Style x:Key="SegmentFrame" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource InputBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="2"/>
+    </Style>
+    <Style x:Key="SegmentButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="9,2"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5"
+                            Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                            <Setter TargetName="Bd" Property="TextElement.Foreground" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============================== 입력 ============================== -->
+
+    <!-- 켬/끔 스위치: 이름은 왼쪽, 스위치는 오른쪽. 줄 전체가 눌린다 -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0" RecognizesAccessKey="False">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                        <Border x:Name="Rail" Grid.Column="1" Width="34" Height="20" CornerRadius="10" VerticalAlignment="Center"
+                                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1">
+                            <Ellipse x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Margin="3,0,0,0"
+                                     Fill="{StaticResource TextSecondary}"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Rail" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Rail" Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                            <Setter TargetName="Rail" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource OnPrimaryBrush}"/>
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Rail" Property="BorderBrush" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
+                            <Setter TargetName="Rail" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 여러 개를 고르는 칩(알림 기준 50·75·90·100) -->
+    <Style x:Key="ChipToggle" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Padding" Value="14,6"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Bd" Background="{StaticResource InputBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <Path x:Name="Tick" Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" Width="16" Margin="-4,0,4,0" Visibility="Collapsed"/>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 글 입력 칸. 비밀 칸(SecretInput)도 같은 모양 — 저장된 값을 다시 보여 주지 않는다 -->
+    <Style x:Key="TextInput" TargetType="TextBox">
+        <Setter Property="Background" Value="{StaticResource InputBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SecretInput" TargetType="PasswordBox">
+        <Setter Property="Background" Value="{StaticResource InputBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 고르기 칸 -->
+    <Style x:Key="SelectItem" TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource TextBody}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Margin="4,1" Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <Path x:Name="Tick" Grid.Column="1" Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" Visibility="Hidden"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource RaisedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Select" TargetType="ComboBox">
+        <Setter Property="Background" Value="{StaticResource InputBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="10,0,0,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource SelectItem}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="28"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                                <Path Grid.Column="1" Style="{StaticResource Icon}" Data="{StaticResource IconChevronDown}" Stroke="{StaticResource TextSecondary}"/>
+                            </Grid>
+                        </Border>
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent"/>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+                            <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1"
+                                    CornerRadius="8" Margin="0,4,0,0" Padding="0,4" MinWidth="{TemplateBinding ActualWidth}">
+                                <ScrollViewer MaxHeight="240">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource TextPrimary}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{StaticResource TextDisabled}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 밀기 막대 -->
+    <Style x:Key="RangeThumb" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Knob" Width="16" Height="16" CornerRadius="8" Background="{StaticResource PrimaryBrush}"
+                            BorderBrush="{StaticResource CardBrush}" BorderThickness="2"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Background" Value="{StaticResource PrimaryPressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Knob" Property="BorderBrush" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Range" TargetType="Slider">
+        <Setter Property="Background" Value="{StaticResource TrackBrush}"/>
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="Root" VerticalAlignment="Center" Height="24" Background="Transparent">
+                        <Border x:Name="Rail" Height="4" Background="{TemplateBinding Background}" CornerRadius="2" VerticalAlignment="Center"/>
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent">
+                                                <Border Height="4" Background="{StaticResource TextPrimary}" CornerRadius="2" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource RangeThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Rail" Property="Background" Value="{StaticResource LineStrongBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============================== 틀 ============================== -->
+
+    <!-- 카드: 바탕보다 한 단계 밝은 면 + 1px 선 -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="16"/>
+    </Style>
+
+    <!-- 브라우저로 여는 링크: 글자 뒤에 바깥 화살표 -->
+    <Style x:Key="ExternalButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconExternal}" Margin="5,0,0,0"/>
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 창 바깥 틀: 바탕화면 위에 뜨므로 그림자를 둔다(그림자를 쓰는 유일한 자리). 안쪽 WindowFrame 이 면과 선이다 -->
+    <Style x:Key="WindowShell" TargetType="Border">
+        <Setter Property="Margin" Value="8"/>
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5" Color="Black"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="WindowFrame" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource BgBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+
+    <!-- 글자 -->
+    <Style x:Key="WindowTitle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="LineHeight" Value="17"/>
+    </Style>
+
+    <!-- 팝업 안내 줄(docs/UI_GUIDELINES.md 4절): 정보·조치 필요·오류·출처 -->
+    <Style x:Key="NoticeInfo" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,10,0,0"/>
+    </Style>
+    <Style x:Key="NoticeAction" TargetType="TextBlock" BasedOn="{StaticResource NoticeInfo}">
+        <Setter Property="Foreground" Value="{StaticResource WarningBrush}"/>
+    </Style>
+    <Style x:Key="NoticeError" TargetType="TextBlock" BasedOn="{StaticResource NoticeInfo}">
+        <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+    </Style>
+    <Style x:Key="NoticeSource" TargetType="TextBlock" BasedOn="{StaticResource NoticeInfo}">
+        <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
+        <Setter Property="FontSize" Value="10.5"/>
+    </Style>
+
+    <!-- ============== 전역 다크 ScrollBar (얇은 핵심선만 노출) ============== -->
+    <Style x:Key="DarkScrollBarThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Bd" Background="{StaticResource LineBrush}" CornerRadius="3" Margin="2,0"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource LineStrongBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="MinWidth" Value="10"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource DarkScrollBarThumb}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Height" Value="10"/>
+                <Setter Property="MinHeight" Value="10"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============== 전역 다크 ToolTip ============== -->
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

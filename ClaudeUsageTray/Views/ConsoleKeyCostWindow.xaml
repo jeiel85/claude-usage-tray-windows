@@ -15,41 +15,16 @@
     <!-- Console API 키별 이번 달 비용(#382). 크레딧 차감 내역이 아니다 — 지급 이후 키별 비용 합계와 실제 차감이 맞지 않았다(2026-12-10 실측). -->
     <Window.Resources>
 
-        <!-- 팝업 막대와 같은 막대(Theme.xaml GaugeBar)에 Claude 색. -->
+        <!-- 팝업 막대와 같은 막대(Controls.xaml GaugeBar)에 Claude 색. -->
         <Style x:Key="ShareBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource GaugeBar}">
             <Setter Property="Foreground" Value="{StaticResource ClaudeBrush}"/>
             <Setter Property="Minimum" Value="0"/>
             <Setter Property="Maximum" Value="1"/>
         </Style>
-
-        <Style x:Key="FlatBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
-    <Border Margin="12">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-        </Border.Effect>
-        <Border Background="{StaticResource BgBrush}" CornerRadius="10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+    <Border Style="{StaticResource WindowShell}">
+        <Border Style="{StaticResource WindowFrame}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -58,28 +33,26 @@
                 </Grid.RowDefinitions>
 
                 <!-- 머리 -->
-                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" CornerRadius="10,10,0,0" Padding="16,12">
-                    <Grid>
-                        <StackPanel Margin="0,0,30,0">
-                            <TextBlock x:Name="TitleText" Foreground="{StaticResource TextPrimary}" FontSize="13.5" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="PeriodText" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Button x:Name="CloseBtn" Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                Width="24" Height="24" Click="CloseBtn_Click">
-                            <TextBlock Text="✕" FontSize="11"/>
+                <Border Grid.Row="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="18,12,10,12">
+                    <DockPanel>
+                        <Button x:Name="CloseBtn" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="CloseBtn_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}"/>
                         </Button>
-                    </Grid>
+                        <StackPanel>
+                            <TextBlock x:Name="TitleText" Style="{StaticResource WindowTitle}"/>
+                            <TextBlock x:Name="PeriodText" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <!-- 본문 -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,10,16,6">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="18,14,18,4">
                     <StackPanel>
-                        <TextBlock x:Name="StatusText" Foreground="{StaticResource TextSecondary}" FontSize="10" FontStyle="Italic"
-                                   TextWrapping="Wrap" Margin="0,4,0,6" Visibility="Collapsed"/>
+                        <TextBlock x:Name="StatusText" Style="{StaticResource NoticeInfo}" Margin="0,0,0,12" Visibility="Collapsed"/>
                         <ItemsControl x:Name="KeyRows">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,10" ToolTip="{Binding Name}">
+                                    <Grid Margin="0,0,0,14" ToolTip="{Binding Name}">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
@@ -89,14 +62,14 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="{StaticResource TextPrimary}" FontSize="11"
+                                        <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="{StaticResource TextPrimary}" FontSize="12"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Amount}" Foreground="{StaticResource TextPrimary}" FontSize="11"
+                                        <TextBlock Grid.Column="1" Text="{Binding Amount}" Foreground="{StaticResource TextPrimary}" FontSize="12"
                                                    FontWeight="SemiBold" Margin="8,0,0,0"/>
                                         <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Value="{Binding Share, Mode=OneWay}"
-                                                     Style="{StaticResource ShareBarStyle}" Margin="0,4,0,0"/>
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Requests}" Foreground="{StaticResource TextDim}" FontSize="10" Margin="0,3,0,0"/>
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ShareText}" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="8,3,0,0"/>
+                                                     Style="{StaticResource ShareBarStyle}" Margin="0,5,0,0"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Requests}" Foreground="{StaticResource TextDim}" FontSize="10.5" Margin="0,4,0,0"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ShareText}" Foreground="{StaticResource TextSecondary}" FontSize="10.5" Margin="8,4,0,0" HorizontalAlignment="Right"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -105,23 +78,21 @@
                 </ScrollViewer>
 
                 <!-- 꼬리 -->
-                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10" Padding="16,10">
+                <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="18,12">
                     <StackPanel>
                         <Grid x:Name="TotalRow" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TotalLabel" Foreground="{StaticResource TextPrimary}" FontSize="11"/>
-                            <TextBlock x:Name="TotalText" Grid.Column="1" Foreground="{StaticResource TextPrimary}" FontSize="11.5" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TotalLabel" Foreground="{StaticResource TextPrimary}" FontSize="12.5" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TotalText" Grid.Column="1" Foreground="{StaticResource TextPrimary}" FontSize="16" FontWeight="SemiBold"/>
                         </Grid>
-                        <TextBlock x:Name="NoteText" Foreground="{StaticResource TextDim}" FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="NoteText" Foreground="{StaticResource TextDim}" FontSize="10.5" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <Grid Margin="0,8,0,0">
-                            <TextBlock x:Name="UpdatedText" Foreground="{StaticResource TextDim}" FontSize="10" VerticalAlignment="Center"/>
-                            <Button x:Name="OpenConsoleBtn" Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" Padding="8,3"
-                                    Click="OpenConsoleBtn_Click">
-                                <TextBlock x:Name="OpenConsoleText" FontSize="10.5"/>
-                            </Button>
+                            <TextBlock x:Name="UpdatedText" Foreground="{StaticResource TextDim}" FontSize="10.5" VerticalAlignment="Center"/>
+                            <Button x:Name="OpenConsoleBtn" Style="{StaticResource ExternalButton}" HorizontalAlignment="Right" Margin="0,0,-8,0"
+                                    Click="OpenConsoleBtn_Click"/>
                         </Grid>
                     </StackPanel>
                 </Border>

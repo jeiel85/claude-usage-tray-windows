@@ -36,7 +36,7 @@ public class ThemeRuleTests
     {
         var files = Directory.GetFiles(ViewsDir(), "*.xaml").Where(f => Path.GetFileName(f) != "Theme.xaml")
             .Append(Path.Combine(RepoRoot(), "ClaudeUsageTray", "App.xaml"))
-            .Concat(Directory.GetFiles(ViewsDir(), "*.cs"));
+            .Concat(Directory.GetFiles(ViewsDir(), "*.cs").Where(f => Path.GetFileName(f) != "Theme.cs")); // 토큰을 읽어 바꾸는 통로
         var raw = new Regex("\"#[0-9A-Fa-f]{3,8}\"|Color\\.From(Rgb|Argb)\\(|Foreground=\"White\"");
         var found = files.SelectMany(f => File.ReadLines(f).Select((line, i) => (f, line, i)))
             .Where(l => raw.IsMatch(l.line))

@@ -17,6 +17,10 @@
     <string name="gauge_unused">unused</string>
     <string name="gauge_a11y">%1$d%% used</string>
     <string name="gauge_a11y_time">%1$d%% used, %2$d%% of the period elapsed</string>
+    <string name="pace_measuring">Measuring pace</string>
+    <string name="pace_under">%1$d pts under pace</string>
+    <string name="pace_on">On pace</string>
+    <string name="pace_over">%1$d pts ahead of pace</string>
     <string name="antigravity_ai_credits">Google AI Credits</string>
     <string name="antigravity_ai_credits_min">Requires %1$s+ for overage use</string>
     <string name="console_credits">Console credits</string>

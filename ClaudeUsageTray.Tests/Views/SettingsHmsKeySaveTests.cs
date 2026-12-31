@@ -86,8 +86,7 @@ public class SettingsHmsKeySaveTests : IDisposable
             {
                 settings = new SettingsWindow(vm);
                 var tab = Assert.IsType<System.Windows.Controls.TabItem>(settings.FindName(tabName));
-                var card = Assert.IsType<System.Windows.Controls.Border>(tab.Content);
-                var scroll = Assert.IsType<System.Windows.Controls.ScrollViewer>(card.Child);
+                var scroll = Assert.IsType<System.Windows.Controls.ScrollViewer>(tab.Content);
                 // 탭 본문 높이는 창 MaxHeight 한 곳에서 정한다(#97) — 탭마다 고정 상한을 두면 창 상한·작은 화면과 어긋난다.
                 Assert.True(double.IsPositiveInfinity(scroll.MaxHeight), $"{tabName} 의 ScrollViewer 에 MaxHeight 가 있다");
             }
@@ -102,7 +101,7 @@ public class SettingsHmsKeySaveTests : IDisposable
 
     // #97: 작업 영역이 창 상한보다 낮으면 창을 줄인다(모든 탭이 스크롤되므로 내용은 잘리지 않는다).
     [Theory]
-    [InlineData(1040, 720)]  // 1080p 100% — 디자인 상한 그대로
+    [InlineData(1040, 624)]  // 1080p 100% — 디자인 상한 그대로
     [InlineData(472, 456)]   // 1366×768 150%(작업 영역 ≈ 472 DIP) — 작업 영역에 맞춤
     [InlineData(100, 200)]   // 못 읽은 값 — 하한
     public void WindowHeight_FitsTheWorkArea(double workAreaHeight, double expected) =>

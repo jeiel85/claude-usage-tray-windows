@@ -14,6 +14,7 @@ public sealed class TimelineMarker : FrameworkElement
 {
     public const double LineWidth = 1.5;
     public const double LineHeight = 8;
+    private const double HaloWidth = 1;
 
     public static readonly DependencyProperty PercentProperty = DependencyProperty.Register(
         nameof(Percent), typeof(double), typeof(TimelineMarker),
@@ -51,6 +52,11 @@ public sealed class TimelineMarker : FrameworkElement
     protected override void OnRender(DrawingContext drawingContext)
     {
         var rect = LineRect(ActualWidth, ActualHeight, Percent);
-        if (!rect.IsEmpty) drawingContext.DrawRoundedRectangle(Theme.Brush("TextPrimary"), null, rect, 1, 1);
+        if (rect.IsEmpty) return;
+
+        // 선 양옆 1 을 바탕색으로 비운다 — 밝은 막대 위에서도 선이 묻히지 않는다(#403).
+        var halo = Rect.Intersect(new Rect(rect.X - HaloWidth, 0, rect.Width + HaloWidth * 2, ActualHeight), new Rect(0, 0, ActualWidth, ActualHeight));
+        drawingContext.DrawRectangle(Theme.Brush("CardBrush"), null, halo);
+        drawingContext.DrawRoundedRectangle(Theme.Brush("TextPrimary"), null, rect, 1, 1);
     }
 }

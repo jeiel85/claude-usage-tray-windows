@@ -31,15 +31,8 @@ object Palette {
     val Warn = Color(0xFFFFC533)
     val Danger = Color(0xFFFF6161)
 
-    /** Bar colour: the service's own ([normal]) until the window runs short, then amber and red. */
-    fun forUsage(usage: Double, normal: Color): Color = when {
-        usage >= 0.9 -> Danger
-        usage >= 0.7 -> Warn
-        else -> normal
-    }
-
-    /** The number next to a bar: plain until the bar turns amber or red, then the bar's colour. */
-    fun usageText(usage: Double): Color = forUsage(usage, normal = Text)
+    /** The number next to a bar: plain, red once the window has nearly run out. Amber belongs to "ahead of pace" only. */
+    fun usageText(usage: Double): Color = if (usage >= 0.9) Danger else Text
 
     /** One colour per service for its monogram and bars — the same table as the PC popup (`DESIGN.md`). */
     fun forProvider(provider: String): Color = when (provider) {
@@ -74,6 +67,16 @@ fun AppTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+}
+
+/** Two letters per service, the same marks as the PC popup (`ServiceMark`): "C" alone was both Claude and Codex. */
+fun providerMark(provider: String): String = when (provider) {
+    "claude" -> "Cl"
+    "codex" -> "Cx"
+    "opencode" -> "Oc"
+    "100milionseek" -> "Ds"
+    "antigravity" -> "Ag"
+    else -> provider.take(2).replaceFirstChar { it.uppercase() }
 }
 
 /** Provider names are product names — the same in every language. */

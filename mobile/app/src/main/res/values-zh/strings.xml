@@ -17,6 +17,10 @@
     <string name="gauge_unused">未使用</string>
     <string name="gauge_a11y">已用 %1$d%%</string>
     <string name="gauge_a11y_time">已用 %1$d%%，周期已过 %2$d%%</string>
+    <string name="pace_measuring">正在计算节奏</string>
+    <string name="pace_under">比时间进度慢 %1$d%%p</string>
+    <string name="pace_on">节奏适中</string>
+    <string name="pace_over">比时间进度快 %1$d%%p</string>
     <string name="antigravity_ai_credits">Google AI 积分</string>
     <string name="antigravity_ai_credits_min">超额使用至少需要 %1$s</string>
     <string name="console_credits">Console 积分</string>

@@ -224,45 +224,63 @@ public class WindowRowLayoutTests : IDisposable
     }
 
     /// <summary>
-    /// 한 줄(라벨 | 퍼센트 · 초기화)에서 셋이 겹치지 않고, 라벨·퍼센트는 잘리지 않으며, 초기화 문구는 줄 안에 다 들어가는지 본다.
+    /// 게이지 머리줄(이름 · 초기화 · 퍼센트)에서 셋이 겹치지 않고, 이름·퍼센트는 잘리지 않으며, 초기화 문구는 줄 안에 다 들어가는지 본다.
     /// 잘리지 않았다 = 배치된 폭이 제약 없이 잰 폭 이상이다. 초기화 문구는 폭이 모자라면(일·영 라벨, 추정 표기 등)
     /// 오른쪽 정렬로 줄바꿈하도록 했으므로 <paramref name="requireSingleLine"/> 일 때만 한 줄 폭을 요구한다.
     /// </summary>
-    private static void AssertRowFits(Window popup, string prefix, bool requireSingleLine) =>
-        AssertRowFits(prefix,
-            Assert.IsType<TextBlock>(popup.FindName(prefix + "Label")),
-            Assert.IsType<TextBlock>(popup.FindName(prefix + "Percent")),
-            Assert.IsType<TextBlock>(popup.FindName(prefix + "Reset")),
-            requireSingleLine);
+    private static void AssertRowFits(Window popup, string name, bool requireSingleLine) =>
+        AssertRowFits(name, Assert.IsType<QuotaGauge>(popup.FindName(name)), requireSingleLine);
 
-    private static void AssertRowFits(string prefix, TextBlock label, TextBlock percent, TextBlock reset, bool requireSingleLine)
+    private static void AssertRowFits(string prefix, QuotaGauge gauge, bool requireSingleLine)
     {
+        var (label, percent, reset) = Parts(gauge);
         Assert.True(label.IsVisible, $"{prefix} label not visible");
         Assert.False(string.IsNullOrEmpty(reset.Text), $"{prefix} reset text empty");
+        Assert.Equal(TextTrimming.None, label.TextTrimming);
         Assert.Equal(TextTrimming.None, reset.TextTrimming);   // 말줄임으로 시각을 숨기지 않는다
 
-        var row = (FrameworkElement)label.Parent;
+        foreach (var tb in requireSingleLine ? new[] { label, percent, reset } : new[] { label, percent })
+            AssertWhole(prefix, tb);
+        AssertInOrder(prefix, gauge.IsLead ? [percent, label, reset] : [label, reset, percent]);
+    }
+
+    private static (TextBlock Label, TextBlock Percent, TextBlock Reset) Parts(QuotaGauge gauge)
+    {
+        TextBlock Part(string name) => Assert.IsType<TextBlock>(gauge.Template.FindName(name, gauge));
+        return (Part("PART_Label"), Part("PART_Percent"), Part("PART_Reset"));
+    }
+
+    private static void AssertWhole(string prefix, TextBlock tb)
+    {
+        var need = UnconstrainedWidth(tb);
+        Assert.True(tb.ActualWidth + 0.5 >= need, $"{prefix} '{tb.Text}' squeezed: {tb.ActualWidth:F1} < {need:F1}");
+    }
+
+    /// <summary>왼쪽부터 차례로 놓이고, 이웃끼리 겹치지 않으며, 마지막까지 줄 안에 있다. 줄바꿈된 문구도 줄 높이 안이라 아래 막대를 덮지 않는다.</summary>
+    private static void AssertInOrder(string prefix, TextBlock[] parts)
+    {
+        var row = (FrameworkElement)parts[0].Parent;
         double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), row).X;
         double Right(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth, 0), row).X;
         double Bottom(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight), row).Y;
 
-        var mustBeWhole = requireSingleLine ? new[] { label, percent, reset } : new[] { label, percent };
-        foreach (var tb in mustBeWhole)
-        {
-            var need = UnconstrainedWidth(tb);
-            Assert.True(tb.ActualWidth + 0.5 >= need,
-                $"{prefix} '{tb.Text}' squeezed: {tb.ActualWidth:F1} < {need:F1}");
-        }
+        for (var i = 1; i < parts.Length; i++)
+            Assert.True(Right(parts[i - 1]) <= Left(parts[i]) + 0.5,
+                $"{prefix} '{parts[i - 1].Text}' overlaps '{parts[i].Text}': {Right(parts[i - 1]):F1} > {Left(parts[i]):F1}");
+        Assert.True(Right(parts[^1]) <= row.ActualWidth + 0.5,
+            $"{prefix} '{parts[^1].Text}' runs past the row: {Right(parts[^1]):F1} > {row.ActualWidth:F1}");
+        Assert.All(parts, p => Assert.True(Bottom(p) <= row.ActualHeight + 0.5,
+            $"{prefix} '{p.Text}' spills below the row: {Bottom(p):F1} > {row.ActualHeight:F1}"));
+    }
 
-        Assert.True(Right(label) <= Left(percent) + 0.5,
-            $"{prefix} label '{label.Text}' overlaps percent: {Right(label):F1} > {Left(percent):F1}");
-        Assert.True(Right(percent) <= Left(reset) + 0.5,
-            $"{prefix} percent overlaps reset: {Right(percent):F1} > {Left(reset):F1}");
-        Assert.True(Right(reset) <= row.ActualWidth + 0.5,
-            $"{prefix} reset '{reset.Text}' runs past the row: {Right(reset):F1} > {row.ActualWidth:F1}");
-        // 줄바꿈된 경우에도 줄(행) 안에 다 들어가 아래 게이지를 덮지 않는다.
-        Assert.True(Bottom(reset) <= row.ActualHeight + 0.5,
-            $"{prefix} reset spills below the row: {Bottom(reset):F1} > {row.ActualHeight:F1}");
+    /// <summary>막대 두께는 큰 게이지와 줄 게이지 두 가지뿐이고, 그린 막대가 그 두께 그대로다(#316 — 한 공급자만 두 배 두꺼웠다).</summary>
+    private static void AssertBarThickness(QuotaGauge gauge)
+    {
+        var track = Assert.IsType<GaugeTrack>(gauge.Template.FindName("PART_Track", gauge));
+        Assert.Equal(gauge.IsLead ? 10 : 4, track.Thickness);
+        var bars = FindDescendants<System.Windows.Controls.ProgressBar>(track).ToList();
+        Assert.Equal(2, bars.Count);
+        Assert.All(bars, b => Assert.Equal(track.Thickness, b.Height));
     }
 
     // OpenCode Go 공식 할당량 행(#237). 예전에는 라벨이 * 열이라 #234 와 같은 이유로 긴 초기화 문구에 눌릴 수 있었다.
@@ -313,7 +331,7 @@ public class WindowRowLayoutTests : IDisposable
     }
 
     // DeepSeek(100milionseek) 섹션의 주 게이지(#316). 템플릿 안의 행이라 FindName 대신 시각 트리에서 찾는다.
-    // 막대도 다른 게이지와 같은 높이(스타일 값 4)인지 본다 — v1.70.1 은 Height="8" 로 덮어써 두 배 두꺼웠다.
+    // 막대도 다른 공급자의 큰 게이지와 같은 두께인지 본다 — v1.70.1 은 Height="8" 로 덮어써 두 배 두꺼웠다.
     [Theory]
     [MemberData(nameof(Cases))]
     public async Task DeepSeekGaugeRow_LabelPercentAndResetDoNotOverlap(string lang, bool estimated)
@@ -339,17 +357,11 @@ public class WindowRowLayoutTests : IDisposable
                 popup.Show();
                 popup.UpdateLayout();
 
-                AssertRowFits("HmsGauge",
-                    FindNamed<TextBlock>(popup, "HmsGaugeLabel"),
-                    FindNamed<TextBlock>(popup, "HmsGaugePercent"),
-                    FindNamed<TextBlock>(popup, "HmsGaugeReset"),
-                    requireSingleLine: false);
-
                 var list = Assert.IsType<ItemsControl>(popup.FindName("HmsGaugeList"));
-                var bar = FindDescendants<System.Windows.Controls.ProgressBar>(list).Single();
-                var codexBar = FindDescendants<System.Windows.Controls.ProgressBar>(popup)
-                    .First(b => b.Style == popup.FindResource("CodexBarStyle"));
-                Assert.Equal(codexBar.Height, bar.Height);
+                var gauge = FindDescendants<QuotaGauge>(list).Single();
+                Assert.True(gauge.IsLead);
+                AssertRowFits("HmsGauge", gauge, requireSingleLine: false);
+                AssertBarThickness(gauge);
                 popup.Hide();
             }
             finally
@@ -422,24 +434,15 @@ public class WindowRowLayoutTests : IDisposable
                 popup.Show();
                 popup.UpdateLayout();
 
-                var labels = FindDescendants<TextBlock>(popup).Where(t => t.Name == "AntigravityGaugeLabel").ToList();
-                var percents = FindDescendants<TextBlock>(popup).Where(t => t.Name == "AntigravityGaugePercent").ToList();
-                var resets = FindDescendants<TextBlock>(popup).Where(t => t.Name == "AntigravityGaugeReset").ToList();
-                Assert.Equal(4, labels.Count);
-                Assert.Equal(4, percents.Count);
-                Assert.Equal(4, resets.Count);
-
-                for (var i = 0; i < labels.Count; i++)
-                {
-                    AssertRowFits($"Antigravity[{i}]", labels[i], percents[i], resets[i], requireSingleLine: false);
-                }
-
                 var list = Assert.IsType<ItemsControl>(popup.FindName("AntigravityGaugeList"));
-                var bars = FindDescendants<System.Windows.Controls.ProgressBar>(list).ToList();
-                var codexBar = FindDescendants<System.Windows.Controls.ProgressBar>(popup)
-                    .First(b => b.Style == popup.FindResource("CodexBarStyle"));
-                Assert.Equal(4, bars.Count);
-                Assert.All(bars, b => Assert.Equal(codexBar.Height, b.Height));
+                var gauges = FindDescendants<QuotaGauge>(list).ToList();
+                Assert.Equal(4, gauges.Count);
+                Assert.Equal([true, false, false, false], gauges.Select(g => g.IsLead));   // 큰 게이지는 맨 위 하나
+                for (var i = 0; i < gauges.Count; i++)
+                {
+                    AssertRowFits($"Antigravity[{i}]", gauges[i], requireSingleLine: false);
+                    AssertBarThickness(gauges[i]);
+                }
 
                 var note = Assert.IsType<TextBlock>(popup.FindName("AntigravityNoteText"));
                 var source = Assert.IsType<TextBlock>(popup.FindName("AntigravityDataSourceText"));
@@ -496,9 +499,7 @@ public class WindowRowLayoutTests : IDisposable
                 for (var i = 0; i < list.Items.Count; i++)
                 {
                     var item = (DependencyObject)list.ItemContainerGenerator.ContainerFromIndex(i);
-                    // 템플릿 순서: 이름 · 퍼센트 · 초기화 · (막대 아래) 요약
-                    var texts = FindDescendants<TextBlock>(item).ToList();
-                    AssertListRowFits($"CodexAdditional[{i}]", texts[0], texts[1], texts[2]);
+                    AssertListRowFits($"CodexAdditional[{i}]", FindDescendants<QuotaGauge>(item).Single());
                 }
                 popup.Hide();
             }
@@ -569,35 +570,25 @@ public class WindowRowLayoutTests : IDisposable
     private const double MinListRowNameWidth = 48;
 
     /// <summary>
-    /// 목록 행(이름 * 열 + 퍼센트·초기화 Auto): 퍼센트·초기화는 잘리지 않고 줄 안에 있고, 이름과 겹치지 않으며, 이름은 말줄임하더라도
-    /// <see cref="MinListRowNameWidth"/> 이상 보이고 전체 이름을 툴팁으로 준다.
+    /// 목록 행(이름 * 열 + 초기화·퍼센트 Auto): 초기화·퍼센트는 잘리지 않고 줄 안에 있고, 이름과 겹치지 않으며, 이름은 말줄임하더라도
+    /// <see cref="MinListRowNameWidth"/> 이상 보이고 전체 이름을 툴팁 첫 줄로 준다.
     /// </summary>
-    private static void AssertListRowFits(string prefix, TextBlock name, TextBlock percent, TextBlock reset)
+    private static void AssertListRowFits(string prefix, QuotaGauge gauge)
     {
+        Assert.True(gauge.TrimLabel);
+        var (name, percent, reset) = Parts(gauge);
         Assert.False(string.IsNullOrEmpty(reset.Text), $"{prefix} reset text empty");
         Assert.Equal(TextTrimming.None, reset.TextTrimming);
         Assert.Equal(TextTrimming.CharacterEllipsis, name.TextTrimming);
-        Assert.Equal(name.Text, name.ToolTip as string);
+        Assert.Equal(name.Text, (name.ToolTip as string)?.Split('\n')[0]);
 
-        var row = (FrameworkElement)name.Parent;
-        double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), row).X;
-        double Right(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth, 0), row).X;
-
-        foreach (var tb in new[] { percent, reset })
-        {
-            var need = UnconstrainedWidth(tb);
-            Assert.True(tb.ActualWidth + 0.5 >= need, $"{prefix} '{tb.Text}' squeezed: {tb.ActualWidth:F1} < {need:F1}");
-        }
+        AssertWhole(prefix, percent);
+        AssertWhole(prefix, reset);
         Assert.True(name.ActualWidth + 0.5 >= Math.Min(MinListRowNameWidth, UnconstrainedWidth(name)),
             $"{prefix} name '{name.Text}' squeezed to {name.ActualWidth:F1}");
-        Assert.True(Right(name) <= Left(percent) + 0.5, $"{prefix} name overlaps percent: {Right(name):F1} > {Left(percent):F1}");
-        Assert.True(Right(percent) <= Left(reset) + 0.5, $"{prefix} percent overlaps reset: {Right(percent):F1} > {Left(reset):F1}");
-        Assert.True(Right(reset) <= row.ActualWidth + 0.5,
-            $"{prefix} reset '{reset.Text}' runs past the row: {Right(reset):F1} > {row.ActualWidth:F1}");
+        AssertInOrder(prefix, [name, reset, percent]);
+        AssertBarThickness(gauge);
     }
-
-    private static T FindNamed<T>(DependencyObject root, string name) where T : FrameworkElement =>
-        FindDescendants<T>(root).Single(e => e.Name == name);
 
     private static IEnumerable<T> FindDescendants<T>(DependencyObject root) where T : DependencyObject
     {
