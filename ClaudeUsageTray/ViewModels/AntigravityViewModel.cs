@@ -216,6 +216,7 @@ public partial class AntigravityViewModel : ObservableObject
             var row = new QuotaGaugeRow
             {
                 Key = m.ModelId,
+                IsLead = rows.Count == 0,
                 DisplayName = displayName,
                 ShortLabel = ResolveShortLabel(m, groupHeader, displayName),
                 GroupHeader = isNewGroup ? groupHeader : "",

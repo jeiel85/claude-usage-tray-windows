@@ -108,8 +108,8 @@ namespace ClaudeUsageTray.ViewModels;
     // 시간선 표시 여부 — 지금이 창 밖(리셋이 이미 지났거나 창 길이가 어긋남)이면 마커를 숨긴다.
     [ObservableProperty] private bool _hasCodexShortTimeline = false;
     [ObservableProperty] private bool _hasCodexLongTimeline = false;
-    [ObservableProperty] private string _codexShortPaceTip = "";
-    [ObservableProperty] private string _codexLongPaceTip = "";
+    [ObservableProperty] private GaugePace _codexShortPace = GaugePace.Unknown;
+    [ObservableProperty] private GaugePace _codexLongPace = GaugePace.Unknown;
     // v1.26.0: PlanType 라벨 ("ChatGPT Plus"). 요금제를 모르면 비워 두고 배지를 숨긴다.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCodexPlanBadgeVisible))]
@@ -3971,7 +3971,7 @@ namespace ClaudeUsageTray.ViewModels;
     /// <summary>
     /// Claude 5시간/7일 윈도우의 "시간 진행률"을 리셋 시각으로부터 역산한다.
     /// 윈도우 시작 = 리셋 - 윈도우 길이(5h / 7d) 이므로, 경과 비율 = 1 - 남은시간/윈도우길이.
-    /// UsageCapped = min(사용량, 시간) 은 보라 레이어 폭 — 사용량이 시간을 앞지른 만큼만 주황으로 노출된다.
+    /// 페이스(<see cref="GaugePace"/>)는 게이지 아래 문장과 막대의 초과 색이 함께 쓴다.
     /// </summary>
     private void RecomputeClaudeTimeProgress(DateTimeOffset now)
     {
@@ -3981,15 +3981,13 @@ namespace ClaudeUsageTray.ViewModels;
         bool shortSettled = IsPaceSettled(shortTime, TimeSpan.FromHours(5), TimeSpan.FromMinutes(5));
         ClaudeVm.HasShortTimeline = shortTime.HasValue;
         ClaudeVm.ShortTimePercent = shortTime ?? 0;
-        ClaudeVm.ShortUsageCapped = shortSettled ? Math.Min(ClaudeVm.ShortPercent, shortTime!.Value) : ClaudeVm.ShortPercent;
-        ClaudeVm.ShortPaceTip     = Loc.PaceTip(shortTime, ClaudeVm.ShortPercent, shortSettled);
+        ClaudeVm.ShortPace = GaugePace.From(shortTime, ClaudeVm.ShortPercent, shortSettled);
 
         var longTime = UsageCalculator.TimeProgress(_rawClaudeLongResetAt, TimeSpan.FromDays(7), now);
         bool longSettled = IsPaceSettled(longTime, TimeSpan.FromDays(7), TimeSpan.FromHours(2));
         ClaudeVm.HasLongTimeline = longTime.HasValue;
         ClaudeVm.LongTimePercent = longTime ?? 0;
-        ClaudeVm.LongUsageCapped = longSettled ? Math.Min(ClaudeVm.LongPercent, longTime!.Value) : ClaudeVm.LongPercent;
-        ClaudeVm.LongPaceTip     = Loc.PaceTip(longTime, ClaudeVm.LongPercent, longSettled);
+        ClaudeVm.LongPace = GaugePace.From(longTime, ClaudeVm.LongPercent, longSettled);
     }
 
     /// <summary>
@@ -4002,13 +4000,13 @@ namespace ClaudeUsageTray.ViewModels;
         var shortTime = UsageCalculator.TimeProgress(_rawCodexShortResetAt, _rawCodexShortWindow, now);
         HasCodexShortTimeline = shortTime.HasValue;
         CodexShortTimePercent = shortTime ?? 0;
-        CodexShortPaceTip = Loc.PaceTip(shortTime, CodexPercent,
+        CodexShortPace = GaugePace.From(shortTime, CodexPercent,
             IsPaceSettled(shortTime, _rawCodexShortWindow, _rawCodexShortWindow / 60));
 
         var longTime = UsageCalculator.TimeProgress(_rawCodexLongResetAt, _rawCodexLongWindow, now);
         HasCodexLongTimeline = longTime.HasValue;
         CodexLongTimePercent = longTime ?? 0;
-        CodexLongPaceTip = Loc.PaceTip(longTime, CodexLongPercent,
+        CodexLongPace = GaugePace.From(longTime, CodexLongPercent,
             IsPaceSettled(longTime, _rawCodexLongWindow, _rawCodexLongWindow / 60));
     }
 

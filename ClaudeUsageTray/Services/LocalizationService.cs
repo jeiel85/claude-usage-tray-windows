@@ -599,6 +599,28 @@ public static class Loc
         };
     }
 
+    /// <summary>게이지 아래에 그대로 보이는 페이스 한 문장(#403). 견줄 수 없으면 빈 문자열이라 줄이 접힌다.</summary>
+    public static string PaceSentence(PaceKind kind, int points) => (kind, Lang) switch
+    {
+        (PaceKind.Unknown, _) => "",
+        (PaceKind.Measuring, "ko") => "페이스 측정 중",
+        (PaceKind.Measuring, "zh") => "正在计算节奏",
+        (PaceKind.Measuring, "ja") => "ペース測定中",
+        (PaceKind.Measuring, _) => "Measuring pace",
+        (PaceKind.Under, "ko") => $"시간보다 {points}%p 여유",
+        (PaceKind.Under, "zh") => $"比时间进度慢 {points}%p",
+        (PaceKind.Under, "ja") => $"経過時間より {points}%p 余裕",
+        (PaceKind.Under, _) => $"{points} pts under pace",
+        (PaceKind.Over, "ko") => $"시간보다 {points}%p 빠름",
+        (PaceKind.Over, "zh") => $"比时间进度快 {points}%p",
+        (PaceKind.Over, "ja") => $"経過時間より {points}%p 速い",
+        (PaceKind.Over, _) => $"{points} pts ahead of pace",
+        (_, "ko") => "적정 페이스",
+        (_, "zh") => "节奏适中",
+        (_, "ja") => "適正ペース",
+        _ => "On pace"
+    };
+
     public static string UpdatedAt(string time) => Lang switch
     {
         "ko" => $"업데이트 {time}",
@@ -1629,10 +1651,10 @@ public static class Loc
 
     public static string DepletionAt(string time) => Lang switch
     {
-        "ko" => $"⚡ 이 속도면 {time}경 조기 소진",
-        "zh" => $"⚡ 按此速度 {time} 提前耗尽",
-        "ja" => $"⚡ このペースなら {time} 頃に早期枯渇",
-        _ => $"⚡ at this rate, depletes early ~{time}"
+        "ko" => $"이 속도면 {time}경 조기 소진",
+        "zh" => $"按此速度 {time} 提前耗尽",
+        "ja" => $"このペースなら {time} 頃に早期枯渇",
+        _ => $"At this rate, depletes early ~{time}"
     };
 
     public static string CostEstimate(double usd) => Lang switch

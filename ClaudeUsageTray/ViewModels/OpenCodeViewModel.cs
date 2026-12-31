@@ -45,6 +45,9 @@ public partial class OpenCodeViewModel : ObservableObject
     [ObservableProperty] private double _rollingTimePercent = 0;
     [ObservableProperty] private double _weeklyTimePercent = 0;
     [ObservableProperty] private double _monthlyTimePercent = 0;
+    [ObservableProperty] private GaugePace _rollingPace = GaugePace.Unknown;
+    [ObservableProperty] private GaugePace _weeklyPace = GaugePace.Unknown;
+    [ObservableProperty] private GaugePace _monthlyPace = GaugePace.Unknown;
     [ObservableProperty] private bool _isUsageEmpty = true;
     [ObservableProperty] private bool _hasStaleSyncedQuota = false;
     [ObservableProperty] private string _syncedQuotaNoticeLabel = "";
@@ -307,6 +310,7 @@ public partial class OpenCodeViewModel : ObservableObject
             RollingResetLabel = WeeklyResetLabel = MonthlyResetLabel = "";
             HasRollingTimeline = HasWeeklyTimeline = HasMonthlyTimeline = false;
             RollingTimePercent = WeeklyTimePercent = MonthlyTimePercent = 0;
+            RollingPace = WeeklyPace = MonthlyPace = GaugePace.Unknown;
             Percent = 0;
             LimitReachedLabel = SubscriptionStatusLabel = BillingLabel = "";
             IsSubscriptionStatusUrgent = false;
@@ -403,7 +407,14 @@ public partial class OpenCodeViewModel : ObservableObject
         RollingTimePercent = timeline.Rolling ?? 0;
         WeeklyTimePercent = timeline.Weekly ?? 0;
         MonthlyTimePercent = timeline.Monthly ?? 0;
+        RollingPace = Pace(timeline.Rolling, RollingPercent, RollingWindowLength);
+        WeeklyPace = Pace(timeline.Weekly, WeeklyPercent, WeeklyWindowLength);
+        MonthlyPace = Pace(timeline.Monthly, MonthlyPercent, MonthlyWindowLength(_currentWebUsage.Monthly.ResetAt));
     }
+
+    // 창 초반 판정 유보는 Codex·Antigravity 와 같은 창 길이의 1/60.
+    private static GaugePace Pace(double? time, double usage, TimeSpan window) =>
+        GaugePace.From(time, usage, UsageCalculator.IsPaceSettled(time, window, window / 60));
 
     internal static (double? Rolling, double? Weekly, double? Monthly) CalculateTimeProgress(
         OpenCodeWebUsage usage, DateTimeOffset now) =>

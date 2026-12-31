@@ -50,8 +50,14 @@ public sealed partial class QuotaGaugeRow : ObservableObject
 
     [ObservableProperty] private string _resetAtLabel = "";
 
-    /// <summary>게이지 툴팁 — Claude·Codex 게이지 툴팁과 같은 페이스 문구 한 줄.</summary>
-    [ObservableProperty] private string _paceTip = "";
+    /// <summary>시간 대비 사용 속도 — Claude·Codex 게이지와 같은 문장·툴팁·초과 색.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PaceTip))] private GaugePace _pace = GaugePace.Unknown;
+
+    /// <summary>게이지 툴팁 — 시간·사용 비율까지 적은 페이스 한 줄.</summary>
+    public string PaceTip => Pace.Tip;
+
+    /// <summary>공급자 화면 맨 위에 크게 그리는 게이지인가(#403) — 목록의 첫 행 하나만 true 다.</summary>
+    public bool IsLead { get; init; }
 
     [ObservableProperty] private bool _hasTimeline = false;
     [ObservableProperty] private double _timePercent = 0.0;
@@ -107,7 +113,7 @@ public sealed partial class QuotaGaugeRow : ObservableObject
         HasTimeline = progress.HasValue;
         TimePercent = progress ?? 0;
         // 창 초반에는 페이스 판정을 유보한다 — 하한은 Codex 와 같은 창 길이의 1/60(5시간→5분, 주간→2.8시간).
-        PaceTip = Loc.PaceTip(progress, UsagePercent,
+        Pace = GaugePace.From(progress, UsagePercent,
             UsageCalculator.IsPaceSettled(progress, window, window / 60));
     }
 }
